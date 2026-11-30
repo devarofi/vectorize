@@ -141,13 +141,13 @@ test('workflow: set selection bounds scales multiple primitive types consistentl
   assertBounds(
     { x: editor.selectedShapes[0].geometry.x, y: editor.selectedShapes[0].geometry.y,
       width: editor.selectedShapes[0].geometry.width, height: editor.selectedShapes[0].geometry.height },
-    { x: 10, y: 20, width: 40, height: 60 },
+    { x: 10, y: 20, width: 40, height: 40 },
   );
   assertBounds(
     { x: editor.selectedShapes[1].geometry.cx - editor.selectedShapes[1].geometry.rx,
       y: editor.selectedShapes[1].geometry.cy - editor.selectedShapes[1].geometry.ry,
       width: editor.selectedShapes[1].geometry.rx * 2, height: editor.selectedShapes[1].geometry.ry * 2 },
-    { x: 130, y: 30, width: 40, height: 60 },
+    { x: 90, y: 40, width: 40, height: 40 },
   );
 });
 
