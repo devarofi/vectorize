@@ -615,7 +615,7 @@ The dedicated test plan and current audit live in:
 - [x] Initial create → fill/stroke → transform → undo/redo scenario
 - [x] Node built-in `node:test` retained; no new dependency
 - [x] Execute `pnpm test` locally and resolve any failures (44/44 passing, user-reported)
-- [ ] Dedicated behavioral test for every enabled toolbar tool
+- [x] Add controller-level synthetic event behavior tests for every enabled toolbar tool (local execution pending)
 - [ ] Browser pointer/keyboard and renderer tests
 - [ ] Boolean/path operation tests after the geometry engine is implemented
 
@@ -641,3 +641,11 @@ Still pending: dedicated browser gesture tests for every active toolbar tool, re
 - User-reported local `pnpm test` result: **44 passed, 0 failed**.
 - The Node test foundation, pure geometry, hit-testing, viewport math, and selected editor workflows are now locally verified.
 - Browser-driven tool gestures, SVG renderer output, browser import/export, PNG canvas output, and Boolean operations remain outside this verification scope.
+
+
+### 2026-11-30 — Active toolbar behavior tests added
+
+- Added `tests/integration/toolbar-interactions.test.js` against the real InteractionController and editor store with a deterministic synthetic event target; no package dependency was added.
+- Coverage includes every active tool route plus selection move/resize/marquee, additive selection, create previews, pointer cancellation, pan/zoom, keyboard shortcuts, and representative undo behavior.
+- The new suite was added after the user's 44/44 baseline run. **Local execution is pending**; do not mark its cases PASS until the user runs `pnpm test`.
+- Native browser event behavior, real SVG renderer output, import/export, and visual regression remain future browser-test work.
