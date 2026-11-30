@@ -11,6 +11,11 @@ import { resetIdCounter } from '../../src/core/id.js';
 export function createEditorTestContext() {
   resetIdCounter();
   store.newDocument();
+  store.activeTool.value = 'select';
+  store.gridSize.value = 0;
+  store.dragPreview.value = null;
+  store.resizePreview.value = null;
+  store.isGesturing.value = false;
 
   return {
     store,
