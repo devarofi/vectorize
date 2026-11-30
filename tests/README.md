@@ -23,14 +23,15 @@ npm test
 - `unit/hit-testing.test.js`: hit tests, visibility, stacking order, marquee and handles.
 - `unit/viewport.test.js`: coordinate mapping, pan and zoom math.
 - `integration/editor-workflows.test.js`: multi-command document workflows and history assertions.
+- `integration/toolbar-interactions.test.js`: synthetic pointer/keyboard events routed through the real InteractionController, covering active toolbar tools, selection gestures, previews, cancellation, pan/zoom, and history.
 
 ## Latest local run
 
-As reported by the user on 2026-11-30, `pnpm test` completed with **44 passed, 0 failed**. This is the current Node-suite baseline; it does not cover real DOM pointer/keyboard gestures, SVG renderer output, or browser file/canvas exports.
+As reported by the user on 2026-11-30, `pnpm test` completed with **44 passed, 0 failed** before `integration/toolbar-interactions.test.js` was added. The new controller-level suite is committed but still requires a local run.
 
 ## Current coverage boundary
 
-The Node suites exercise pure geometry and store/document workflows. They do not yet dispatch real DOM pointer/keyboard events or validate the SVG renderer and browser file/canvas exports. Those require a browser automation layer and remain tracked in `docs/testing/TOOL-TESTING-PLAN.md`.
+The new toolbar suite dispatches deterministic synthetic events through the real InteractionController, but it does not use a browser DOM. Native pointer capture/bubbling, SVG renderer output, browser file APIs, canvas exports, and visual regression still require a browser automation layer; see `docs/testing/TOOL-TESTING-PLAN.md`.
 
 ## Test isolation
 
