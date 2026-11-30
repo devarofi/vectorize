@@ -67,7 +67,7 @@ Direct Selection, Group Selection, Curvature, Path Eraser, Join, Anchor Point/Ad
 | Divide / Trim / Merge / Crop / Outline | no operation implementation | operation-specific output regions, style and topology | DISABLED / NOT IMPLEMENTED |
 | Type / Effects | no text/effect model | object model and rendering semantics first | DISABLED / NOT IMPLEMENTED |
 
-## 3. Test inventory (runtime verification pending)
+## 3. Test inventory (Node runtime verified locally — user-reported 2026-11-30)
 
 - Existing suite: `src/store/editorStore.test.js` (store/document/history-focused).
 - Foundation suite: `tests/foundation.test.js`.
@@ -78,7 +78,7 @@ Direct Selection, Group Selection, Curvature, Path Eraser, Join, Anchor Point/Ad
 - Shared helpers: `tests/helpers/editorTestContext.js`, `shapeFactory.js`, `geometryAssertions.js`, `documentAssertions.js`, `svgAssertions.js`.
 - Fixture: `tests/fixtures/basic-shapes.js`.
 - Runner: Node built-in `node:test`, invoked by `npm test` / `pnpm test`.
-- The current execution environment has GitHub repository read/write access but no checked-out working tree or installed project dependencies. Therefore the newly added suites have **not been executed here**. Run `pnpm test` in a local clone before treating these new cases as PASS. The user previously reported the 14-test baseline passing after the duplicate translation fix; that report predates these additions.
+- User ran `pnpm test` locally on 2026-11-30 and reported **44 tests, 44 passed, 0 failed** after the integration assertion corrections. This verifies the listed Node suites at the time of that run; browser-only behaviors below remain untested.
 
 ## 4. Browser-only boundaries
 
@@ -90,7 +90,7 @@ The following behaviors require a DOM/browser test layer because they depend on 
 - Browser SVG import/export and PNG canvas output.
 - Screenshot/pixel regression.
 
-Pure geometry, document validation, store mutations, selection, history, and viewport math should remain Node-testable without a browser. The new suites cover these pure/store layers, but do not yet simulate the interaction controller's DOM pointer/keyboard gestures.
+Pure geometry, document validation, store mutations, selection, history, and viewport math should remain Node-testable without a browser. The 44/44 Node run covers these pure/store layers, but does not yet simulate the interaction controller's DOM pointer/keyboard gestures.
 
 ## 5. Audit findings
 
@@ -102,3 +102,10 @@ Pure geometry, document validation, store mutations, selection, history, and vie
 6. The renderer is DOM-dependent (`document.createElementNS`), so it cannot be covered by pure Node tests without a DOM implementation. Keep that dependency out of the initial test foundation.
 7. The store is a module singleton. Test contexts reset document/history and must run sequentially unless store construction is refactored to support independent instances.
 8. Existing `node:test` is sufficient for current pure-JS foundation; no test framework or browser automation dependency is added in this phase.
+
+
+## 6. Latest execution result — 2026-11-30
+
+- `pnpm test`: **44 passed / 44 total**, 0 failed, 0 cancelled, 0 skipped, 0 todo (user-reported local run).
+- Coverage remains partial by design: enabled toolbar gesture behavior, DOM renderer, browser import/export, PNG canvas output, and visual regression still require browser-level tests.
+- Do not interpret the green Node suite as full Illustrator-tool coverage; use the per-tool statuses above as the source of truth.
