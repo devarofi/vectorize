@@ -599,3 +599,24 @@ This is the per-button inventory for the current left toolbar. A visible button 
 - Fill, stroke color, opacity, stroke weight and selection bounds are now data-driven inspector controls; each edit is committed as a single undoable operation.
 - Controls are grouped by user intent, not by a promise of exact Adobe Illustrator behavior.
 - Feature parity is not a goal by itself; each item must be justified by a useful vector-design workflow and a maintainable document model.
+
+
+## 10. Automated tool testing readiness
+
+The dedicated test plan and current audit live in:
+- `docs/testing/TOOL-TESTING-PLAN.md`
+- `docs/testing/TOOL-COVERAGE-MATRIX.md`
+
+### Foundation added (runtime verification pending)
+- [x] Shared editor test context around the real singleton store
+- [x] Deterministic fixture shape factory and basic-shapes fixture
+- [x] Geometry and document assertion helpers
+- [x] Lightweight serialized-SVG safety/structure assertions
+- [x] Initial create → fill/stroke → transform → undo/redo scenario
+- [x] Node built-in `node:test` retained; no new dependency
+- [ ] Execute `pnpm test` locally and resolve any failures
+- [ ] Dedicated behavioral test for every enabled toolbar tool
+- [ ] Browser pointer/keyboard and renderer tests
+- [ ] Boolean/path operation tests after the geometry engine is implemented
+
+**Important:** Pathfinder Boolean operations (Unite, Subtract, Intersect, Exclude, Divide, Trim, Merge, Crop, Outline) and Cut/Copy/Paste are not implemented. Their test status is BLOCKED / NOT IMPLEMENTED, not PASS. See the coverage matrix for the audited tool-to-code mapping and required cases.
