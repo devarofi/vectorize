@@ -272,7 +272,7 @@ The runner should produce:
 - Failure detail (assertion, geometry delta, or screenshot diff).
 - Optional SVG/PNG artifact for visual diagnosis.
 
-Initial implementation should use Node's `node:test` for pure logic and store tests. Browser-based interaction and screenshot tests can be added in a later phase with a browser automation tool (for example Playwright), after choosing and pinning a compatible dependency.
+Initial implementation uses Node's `node:test` for pure logic, store tests, and controller-level interaction tests with a deterministic synthetic event target. Browser-based native event, renderer, and screenshot tests still need a browser automation tool (for example Playwright), after assessing and pinning a compatible dependency.
 
 ## 10. Implementation phases
 
@@ -293,17 +293,17 @@ Initial implementation should use Node's `node:test` for pure logic and store te
 - [x] Ensure test isolation: each context resets the shared document, selection, history, and ID sequence.
 - [x] Keep the runner compatible with the existing `node --test` command; no dependency was added.
 
-**Exit criteria:** implementation is in place with a foundation suite and a multi-command scenario. Runtime verification remains pending because this session has no checked-out working tree or installed project dependencies.
+**Exit criteria:** met. The user reported a local `pnpm test` run with 44/44 passing on 2026-11-30; subsequent suites must be verified separately.
 
 ### Phase 2 — Individual tests for implemented tools
 - [x] Add initial unit coverage for pure geometry, hit-testing, viewport math, primitive transforms, visibility, stacking order, and handles.
 - [x] Add integration coverage for multi-shape creation, appearance changes, duplicate/align/distribute/arrange, layer visibility, smooth paths, selection bounds, deletion, and undo/redo.
 - [x] Link current implementation/test status in `docs/testing/TOOL-COVERAGE-MATRIX.md`.
-- [ ] Add dedicated behavior tests for every enabled toolbar tool, including gesture-driven tools.
-- [ ] Add edge cases, cancellation behavior, and undo/redo checks for every mutating command.
+- [x] Add controller-level synthetic pointer/keyboard behavior tests for every currently enabled toolbar tool (`tests/integration/toolbar-interactions.test.js`).
+- [x] Add representative edge cases, cancellation behavior, and undo/redo checks for mutating gestures; expand per-tool edge cases after the first run.
 - [x] Execute the expanded suite locally and resolve any failures (user-reported: 44/44 passing on 2026-11-30).
 
-**Exit criteria:** PARTIALLY MET. The expanded Node suite is green at 44/44 in the user's local run. This verifies the current pure geometry, hit-testing, viewport, and selected store workflows only; pointer gestures, all active toolbar tools, cancellation, import/export, and renderer behavior still need dedicated tests.
+**Exit criteria:** PARTIALLY MET. The 44/44 baseline is user-verified. Controller-level synthetic gesture tests now cover all active toolbar routes and representative cancellation/history paths, but the new suite has not yet been run locally. Native browser event behavior, renderer, import/export, and visual output remain untested.
 
 ### Phase 3 — Combination and workflow tests
 - [x] Add initial store-level multi-tool integration workflows for appearance, transform, duplicate, align, distribute, arrange, layers, smoothing, deletion, and history.
@@ -428,3 +428,12 @@ A feature must not be marked complete solely because:
 - Reported result: **44 tests, 44 passed, 0 failed, 0 skipped, 0 todo** (duration approximately 185 ms).
 - This closes local runtime verification for the current Node test inventory only; it does not imply coverage of browser gestures, renderer/export behavior, or unimplemented features.
 - Next priority: add focused behavioral tests for active toolbar tools, then select and configure a browser automation approach for pointer/keyboard, renderer, and export tests.
+
+
+### 2026-11-30 — Controller-level toolbar behavior suite added
+
+- Added `tests/integration/toolbar-interactions.test.js` against the actual `InteractionController` and editor store. The harness supplies deterministic synthetic event targets and renderer spies without adding a dependency.
+- Covers all currently enabled toolbar routes: Selection, Magic Wand, Lasso, Pen, Pencil, Smooth, Rectangle, Rounded Rectangle, Ellipse, Polygon, Star, Line, Arc, Spiral, Rectangular Grid, Polar Grid, Paintbrush, Eyedropper, Eraser, Hand, and Zoom.
+- Adds representative tests for create previews, geometry, sampling, selection, transform resize/move, cancellation, pan/zoom, keyboard shortcuts, and undo.
+- **Execution pending:** this suite was committed after the user's 44/44 run. Run `pnpm test` locally and resolve any failures before marking these cases PASS.
+- The synthetic event harness tests controller routing, not native browser pointer capture/bubbling, actual SVG DOM updates, or visual rendering.
