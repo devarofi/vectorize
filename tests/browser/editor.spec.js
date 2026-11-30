@@ -24,7 +24,10 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('browser boots the editor shell and exposes implemented toolbar tools', async ({ page }) => {
-  await expect(page.getByRole('button', { name: 'Selection Tool' })).toBeVisible();
+  const selectionTool = page.locator('#toolbar [data-tool="select"]');
+  await expect(selectionTool).toHaveCount(1);
+  await expect(selectionTool).toBeVisible();
+  await expect(selectionTool).toBeEnabled();
   await expect(page.getByRole('button', { name: 'Rectangle Tool' })).toBeEnabled();
   await expect(page.getByRole('button', { name: 'Ellipse Tool' })).toBeEnabled();
   await expect(page.getByRole('button', { name: 'Line Segment Tool' })).toBeEnabled();
