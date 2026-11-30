@@ -277,23 +277,23 @@ Initial implementation should use Node's `node:test` for pure logic and store te
 ## 10. Implementation phases
 
 ### Phase 0 — Audit and test contract
-- [ ] Inventory current tools, store commands, geometry helpers, renderer behavior, and existing tests.
-- [ ] Map each enabled UI tool to its actual implementation entry point.
-- [ ] Define document invariants and expected semantics for each operation.
-- [ ] Identify browser-only behavior versus pure logic.
-- [ ] Establish stable fixture conventions and floating-point tolerances.
+- [x] Inventory current tools, store commands, geometry helpers, renderer behavior, and existing tests.
+- [x] Map each enabled UI tool to its actual implementation entry point.
+- [x] Define document invariants and expected semantics for each operation.
+- [x] Identify browser-only behavior versus pure logic.
+- [x] Establish stable fixture conventions and floating-point tolerances.
 
-**Exit criteria:** no enabled tool is unaccounted for; every planned capability has a documented status and test target.
+**Exit criteria:** met by the audit and `docs/testing/TOOL-COVERAGE-MATRIX.md`. The matrix records each active tool/command, its implementation route, test target, and implementation/test status.
 
 ### Phase 1 — Testing foundation
-- [ ] Create shared editor test context around the real store/document APIs.
-- [ ] Create shape/document fixtures and deterministic factories.
-- [ ] Add document, geometry, selection, history, and SVG assertion helpers.
-- [ ] Add test categorization and consistent naming conventions.
-- [ ] Ensure test isolation: every test starts with a fresh document/state.
-- [ ] Keep the runner compatible with the existing `node --test` command unless a justified change is approved.
+- [x] Create shared editor test context around the real store/document APIs.
+- [x] Create shape/document fixtures and deterministic factories.
+- [x] Add document, geometry, selection, history, and lightweight serialized-SVG assertion helpers.
+- [x] Add test naming/category conventions and status semantics.
+- [x] Ensure test isolation: each context resets the shared document, selection, history, and ID sequence.
+- [x] Keep the runner compatible with the existing `node --test` command; no dependency was added.
 
-**Exit criteria:** a small sample unit test and a multi-command scenario can run deterministically without a browser.
+**Exit criteria:** implementation is in place with a foundation suite and a multi-command scenario. Runtime verification remains pending because this session has no checked-out working tree or installed project dependencies.
 
 ### Phase 2 — Individual tests for implemented tools
 - [ ] Add tests for every currently enabled toolbar tool.
@@ -363,19 +363,35 @@ A feature must not be marked complete solely because:
 
 - The project currently uses JavaScript ES modules, Jetz, SVG rendering, and Node's built-in `node:test` runner.
 - Existing tests are concentrated in `src/store/editorStore.test.js`; they cover several store, history, style, layer, transform, gradient, and document-validation behaviors.
+- Phase 1 adds `tests/foundation.test.js`, shared test helpers, a deterministic basic-shapes fixture, and `tests/README.md`.
+- `docs/testing/TOOL-COVERAGE-MATRIX.md` is the audited mapping from active tools/commands to their implementation routes and future test targets.
 - The current package script is `"test": "node --test"`.
-- The current test suite has not been independently executed as part of writing this plan. Do not infer that tests/build pass from source inspection.
+- Neither the existing suite nor the new foundation suite has been executed in this session. Repository access is through GitHub file operations without a checked-out working tree or installed project dependencies. Do not infer that tests/build pass from source inspection.
 - Some visible controls are placeholders or disabled; only actual enabled behavior should be included in the implemented-tool test set.
 - Boolean/pathfinder operations, robust path editing, and clipboard workflows may require implementation work before meaningful tests can be written.
 - Do not create tests against speculative APIs. Build helpers around the actual store, geometry, renderer, and interaction contracts after auditing them.
 
-## 13. Immediate next steps
+## 13. Execution log
 
-1. Audit the current `main` branch and reconcile the feature inventory with actual enabled controls and implementation entry points.
-2. Create Phase 1 test helpers using the existing Node test runner.
-3. Expand store/document tests into individual tool tests for currently implemented operations.
-4. Add the first scenario: rectangle + centered circle → subtract specification. Keep it BLOCKED until a real Boolean engine and API exist.
-5. Add a fill/stroke/transform/export scenario that can be exercised with the current capabilities.
+### 2026-11-30 — Phase 0 complete; Phase 1 foundation implemented
+
+- Audited document schema, store commands, history manager, geometry helpers, viewport math, SVG renderer, interaction controller, active toolbar routes, menu commands, and current test files.
+- Added `docs/testing/TOOL-COVERAGE-MATRIX.md` with the implementation route and required tests for every active toolbar tool and major menu/inspector command.
+- Confirmed that the document model currently supports rect, ellipse, line, and polyline path only; Bézier segments and compound subpaths are not yet represented.
+- Confirmed Pathfinder/Boolean operations and Cut/Copy/Paste are not implemented; those cases remain DISABLED / NOT IMPLEMENTED, not PASS.
+- Added `tests/helpers/editorTestContext.js`, `shapeFactory.js`, `geometryAssertions.js`, `documentAssertions.js`, and `svgAssertions.js`.
+- Added `tests/fixtures/basic-shapes.js` and `tests/foundation.test.js` with a multi-command create → fill/stroke → transform → undo/redo scenario.
+- Added `tests/README.md` documenting execution, test isolation, and status semantics.
+- Kept the existing Node `node:test` runner; no test dependency or browser automation dependency was added.
+- Runtime execution is pending. The GitHub connector can inspect and commit repository files but does not provide a checked-out project environment with installed dependencies in this session.
+
+## 14. Immediate next steps
+
+1. Run `pnpm test` (or `npm test`) in a local checkout to validate the foundation and correct any runtime issues.
+2. Add focused tests for each enabled tool, starting with pure store/document/geometry behavior.
+3. Add browser-driven pointer tests for gesture-only behavior after choosing a browser automation setup.
+4. Add the first Boolean scenario specification: rectangle + centered circle → subtract. Keep it BLOCKED until a real Boolean engine and API exist.
+5. Expand fill/stroke/transform/export coverage; SVG/PNG browser export tests require browser execution.
 6. Update this plan and the feature progress document as each phase is completed.
 
 ---
