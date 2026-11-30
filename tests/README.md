@@ -24,6 +24,10 @@ npm test
 - `unit/viewport.test.js`: coordinate mapping, pan and zoom math.
 - `integration/editor-workflows.test.js`: multi-command document workflows and history assertions.
 
+## Latest local run
+
+As reported by the user on 2026-11-30, `pnpm test` completed with **44 passed, 0 failed**. This is the current Node-suite baseline; it does not cover real DOM pointer/keyboard gestures, SVG renderer output, or browser file/canvas exports.
+
 ## Current coverage boundary
 
 The Node suites exercise pure geometry and store/document workflows. They do not yet dispatch real DOM pointer/keyboard events or validate the SVG renderer and browser file/canvas exports. Those require a browser automation layer and remain tracked in `docs/testing/TOOL-TESTING-PLAN.md`.
