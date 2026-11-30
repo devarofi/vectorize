@@ -615,7 +615,7 @@ The dedicated test plan and current audit live in:
 - [x] Initial create → fill/stroke → transform → undo/redo scenario
 - [x] Node built-in `node:test` retained; no new dependency
 - [x] Execute `pnpm test` locally and resolve any failures (44/44 passing, user-reported)
-- [x] Add controller-level synthetic event behavior tests for every enabled toolbar tool (local execution pending)
+- [x] Add and execute controller-level synthetic event behavior tests for every enabled toolbar tool (included in user-reported 84/84 Node run)
 - [~] Browser pointer/keyboard and renderer tests (Playwright suite added; local execution pending)
 - [ ] Boolean/path operation tests after the geometry engine is implemented
 
@@ -647,6 +647,6 @@ Still pending: dedicated browser gesture tests for every active toolbar tool, re
 
 - Added `tests/integration/toolbar-interactions.test.js` against the real InteractionController and editor store with a deterministic synthetic event target; no package dependency was added.
 - Coverage includes every active tool route plus selection move/resize/marquee, additive selection, create previews, pointer cancellation, pan/zoom, keyboard shortcuts, and representative undo behavior.
-- The new suite was added after the user's 44/44 baseline run. **Local execution is pending**; do not mark its cases PASS until the user runs `pnpm test`.
+- The suite is included in the user's subsequent **84/84 passing** Node run.
 - Native browser event behavior, real SVG renderer output, import/export, and visual regression remain future browser-test work.
 \n\n### 2026-11-30 — Browser test layer added\n\n- Added Playwright + Chromium browser automation with `pnpm test:browser`; the Node `pnpm test` command remains separate.\n- Added real-browser scenarios for editor boot, toolbar availability, mouse-driven rectangle creation and ghost preview, selection handles, move, keyboard undo/redo, ellipse/line-specific previews, pointer-cancel cleanup, and SVG import/export download.\n- Added Playwright Vite webServer configuration and ignored generated test reports/results.\n- User-reported Node test result is now **84/84 passing**.\n- Browser tests are committed but have **not yet been executed locally**; install Chromium and run `pnpm test:browser` before marking this milestone verified. PNG canvas export and screenshot baseline comparisons remain future coverage.\n
