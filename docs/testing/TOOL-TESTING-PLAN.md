@@ -1,6 +1,6 @@
 # Vectorize — Automated Tool Testing Plan
 
-> Status: **IN PROGRESS — expanded Node suite verified locally: 44/44 passing (user-reported, 2026-11-30)**
+> Status: **IN PROGRESS — Node suite verified locally: 84/84 passing (user-reported, 2026-11-30); Playwright browser suite added, first execution pending**
 > Scope: a dedicated, repeatable test system for verifying individual tools, combinations of tools, geometry results, rendered output, and end-to-end editing workflows.
 > Guiding principle: tests must verify the resulting document and artwork, not merely that a command was invoked without throwing.
 
@@ -272,7 +272,7 @@ The runner should produce:
 - Failure detail (assertion, geometry delta, or screenshot diff).
 - Optional SVG/PNG artifact for visual diagnosis.
 
-Initial implementation uses Node's `node:test` for pure logic, store tests, and controller-level interaction tests with a deterministic synthetic event target. Browser-based native event, renderer, and screenshot tests still need a browser automation tool (for example Playwright), after assessing and pinning a compatible dependency.
+Pure logic, store tests, and controller-level interaction tests use Node's `node:test` with deterministic synthetic events. Browser-level tests use Playwright + Chromium; they exercise real DOM/SVG rendering, mouse input, keyboard history, pointer-cancel dispatch, and SVG file import/export.
 
 ## 10. Implementation phases
 
@@ -437,3 +437,4 @@ A feature must not be marked complete solely because:
 - Adds representative tests for create previews, geometry, sampling, selection, transform resize/move, cancellation, pan/zoom, keyboard shortcuts, and undo.
 - **Execution pending:** this suite was committed after the user's 44/44 run. Run `pnpm test` locally and resolve any failures before marking these cases PASS.
 - The synthetic event harness tests controller routing, not native browser pointer capture/bubbling, actual SVG DOM updates, or visual rendering.
+\n\n## 11. Browser automation phase — Playwright\n\n- [x] Add `@playwright/test` as a development dependency and `pnpm test:browser` script.\n- [x] Add `playwright.config.js` with a managed Vite dev server at `127.0.0.1:4173`.\n- [x] Add Chromium browser tests for application boot, enabled toolbar controls, rectangle ghost and geometry, selection outline/handles, move, keyboard undo/redo, ellipse and line-specific previews, pointer-cancel cleanup, SVG import, and SVG download/export content.\n- [x] Ignore Playwright report and test-results output.\n- [ ] Install dependencies and Chromium locally, run browser tests, and fix any real browser failures.\n- [ ] Add PNG canvas export coverage.\n- [ ] Add screenshot baselines and reviewed visual-regression checks.\n\nRun locally:\n\n```bash\npnpm install\npnpm exec playwright install chromium\npnpm test\npnpm test:browser\n```\n\nThe Playwright suite is committed but **not yet executed** in this environment. Do not mark browser scenarios PASS until the user reports a successful run.\n\n## 12. Current verification snapshot — 2026-11-30\n\n- Node `pnpm test`: **84 passed, 0 failed, 0 skipped** (user-reported).\n- Playwright browser suite: scaffold and scenarios committed; first local execution pending.\n- PNG canvas output and screenshot/pixel regression: not yet covered.\n- Boolean/pathfinder tests: BLOCKED until the corresponding geometry engine exists.\n
