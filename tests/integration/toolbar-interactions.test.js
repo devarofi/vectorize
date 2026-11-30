@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { InteractionController } from '../../src/engine/interactions.js';
 import { worldToScreen } from '../../src/core/viewport.js';
 import { createEditorTestContext } from '../helpers/editorTestContext.js';
-import { rect, ellipse, path as fixturePath } from '../helpers/shapeFactory.js';
+import { rect, path as fixturePath } from '../helpers/shapeFactory.js';
 
 class FakeEventTarget {
   constructor() { this.listeners = new Map(); }
@@ -153,6 +153,7 @@ test('toolbar: arc and spiral generate sampled open paths', async (t) => {
     const h = createHarness(st);
     h.useTool('arc');
     h.down({ x: 100, y: 100 });
+    h.move({ x: 200, y: 160 });
     h.up({ x: 200, y: 160 });
     const shape = h.shapes()[0];
     assert.equal(shape.name, 'Arc');
@@ -163,6 +164,7 @@ test('toolbar: arc and spiral generate sampled open paths', async (t) => {
     const h = createHarness(st);
     h.useTool('spiral');
     h.down({ x: 100, y: 100 });
+    h.move({ x: 200, y: 160 });
     h.up({ x: 200, y: 160 });
     const shape = h.shapes()[0];
     assert.equal(shape.name, 'Spiral');
@@ -175,6 +177,7 @@ test('toolbar: rectangular grid creates five rows and five columns as line objec
   const h = createHarness(t);
   h.useTool('rectGrid');
   h.down({ x: 100, y: 100 });
+  h.move({ x: 200, y: 180 });
   h.up({ x: 200, y: 180 });
   assert.equal(h.shapes().length, 10);
   assert.ok(h.shapes().every((shape) => shape.kind === 'line' && shape.style.fill === null));
@@ -184,6 +187,7 @@ test('toolbar: polar grid creates four rings and twelve radial lines', (t) => {
   const h = createHarness(t);
   h.useTool('polarGrid');
   h.down({ x: 100, y: 100 });
+  h.move({ x: 200, y: 180 });
   h.up({ x: 200, y: 180 });
   assert.equal(h.shapes().length, 16);
   assert.equal(h.shapes().filter((shape) => shape.kind === 'ellipse').length, 4);
