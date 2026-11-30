@@ -28,9 +28,12 @@ test('browser boots the editor shell and exposes implemented toolbar tools', asy
   await expect(selectionTool).toHaveCount(1);
   await expect(selectionTool).toBeVisible();
   await expect(selectionTool).toBeEnabled();
-  await expect(page.getByRole('button', { name: 'Rectangle Tool' })).toBeEnabled();
-  await expect(page.getByRole('button', { name: 'Ellipse Tool' })).toBeEnabled();
-  await expect(page.getByRole('button', { name: 'Line Segment Tool' })).toBeEnabled();
+  await expect(page.locator('button[data-tool="rect"]')).toHaveCount(1);
+  await expect(page.locator('button[data-tool="rect"]')).toBeEnabled();
+  await expect(page.locator('button[data-tool="ellipse"]')).toHaveCount(1);
+  await expect(page.locator('button[data-tool="ellipse"]')).toBeEnabled();
+  await expect(page.locator('button[data-tool="line"]')).toHaveCount(1);
+  await expect(page.locator('button[data-tool="line"]')).toBeEnabled();
   await expect(page.locator('#object-count')).toHaveText('0 objects');
   await expect(page.locator('#editor-canvas .scene')).toHaveAttribute('transform', /translate/);
 });
