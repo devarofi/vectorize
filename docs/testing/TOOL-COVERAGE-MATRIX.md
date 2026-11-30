@@ -102,13 +102,13 @@ Pure geometry, document validation, store mutations, selection, history, and vie
 5. SVG import is a deliberately limited safe subset; SVG export is browser-side code in `main.js`; PNG export requires browser canvas.
 6. The renderer is DOM-dependent (`document.createElementNS`), so it cannot be covered by pure Node tests without a DOM implementation. Keep that dependency out of the initial test foundation.
 7. The store is a module singleton. Test contexts reset document/history and must run sequentially unless store construction is refactored to support independent instances.
-8. Existing `node:test` is sufficient for current pure-JS foundation; no test framework or browser automation dependency is added in this phase.
+8. Node `node:test` remains the foundation for pure-JS logic; Playwright + Chromium now covers browser-only interaction, SVG rendering, and file workflows.
 
 
 ## 6. Latest execution result — 2026-11-30
 
-- `pnpm test`: **44 passed / 44 total**, 0 failed, 0 cancelled, 0 skipped, 0 todo (user-reported local run).
-- Coverage remains partial by design: enabled toolbar gesture behavior, DOM renderer, browser import/export, PNG canvas output, and visual regression still require browser-level tests.
+- `pnpm test`: **84 passed / 84 total**, 0 failed, 0 cancelled, 0 skipped, 0 todo (user-reported local run).
+- Coverage remains partial by design: Node controller behavior is verified. Playwright browser tests are now added for DOM renderer, mouse/keyboard interactions, pointer-cancel cleanup, and SVG import/export; first execution is pending. PNG canvas output and visual regression remain untested.
 - Do not interpret the green Node suite as full Illustrator-tool coverage; use the per-tool statuses above as the source of truth.
 
 
@@ -126,3 +126,4 @@ Pure geometry, document validation, store mutations, selection, history, and vie
 - Covered active tool routes: Selection, Magic Wand, Lasso, Pen, Pencil, Smooth, Rectangle, Rounded Rectangle, Ellipse, Polygon, Star, Line, Arc, Spiral, Rectangular Grid, Polar Grid, Paintbrush, Eyedropper, Eraser, Hand, and Zoom.
 - Also covered move/resize/marquee, additive selection, Space-pan, wheel zoom, keyboard tool shortcuts, preview lifecycle, pointer cancellation, minimum-size rejection, and undo for transforms/smoothing.
 - **Status: execution pending.** These tests are Node-level controller tests with synthetic events; they are not a substitute for browser DOM, renderer, or visual regression tests.
+\n\n## 8. Playwright browser coverage — added 2026-11-30\n\n| Browser scenario | Assertions | Status |\n|---|---|---|\n| App boot | Editor shell, canvas, enabled toolbar controls, initial object count | ADDED / EXECUTION PENDING |\n| Rectangle | Native mouse drag, visible ghost rectangle, committed geometry and count | ADDED / EXECUTION PENDING |\n| Selection and transform | Selection outline/handles, move geometry, Ctrl+Z/Ctrl+Y | ADDED / EXECUTION PENDING |\n| Ellipse and Line | Ellipse-specific and line-specific SVG ghost nodes; created shape kinds | ADDED / EXECUTION PENDING |\n| Pointer cancellation | Dispatch pointercancel during drawing; preview hidden and no object committed | ADDED / EXECUTION PENDING |\n| SVG import/export | Upload fixture SVG, inspect imported shapes, download export and inspect markup | ADDED / EXECUTION PENDING |\n| PNG export | Raster dimensions, browser canvas rendering and download | NOT COVERED |\n| Visual regression | Approved screenshots/pixel diffs across supported browsers | NOT COVERED |\n\nRunner: `pnpm test:browser` using `@playwright/test` and Chromium. Install browser once with `pnpm exec playwright install chromium`. The tests are committed but no local Playwright execution result has been reported yet.\n
