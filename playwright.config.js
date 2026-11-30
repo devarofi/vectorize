@@ -15,7 +15,7 @@ export default defineConfig({
     ...devices['Desktop Chrome'],
   },
   webServer: {
-    command: 'pnpm dev -- --host 127.0.0.1 --port 4173 --strictPort',
+    command: 'pnpm exec vite --host 127.0.0.1 --port 4173 --strictPort',
     url: 'http://127.0.0.1:4173/editor',
     reuseExistingServer: !process.env.CI,
     timeout: 30_000,
