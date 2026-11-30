@@ -11,7 +11,8 @@
 - **DISABLED / NOT IMPLEMENTED** — UI affordance is disabled or the feature has no implementation.
 - **FOUNDATION COVERED** — reusable test infrastructure or an initial scenario exists; full feature coverage is not implied.
 - **PARTIALLY TESTED** — meaningful pure-logic/store behavior is covered, but gesture/browser or edge-case coverage remains.
-- **CONTROLLER TEST VERIFIED (user-reported 84/84)** — controller-level synthetic event tests have been committed; local execution is not yet confirmed.
+- **CONTROLLER TEST VERIFIED (user-reported 84/84)** — controller-level synthetic event suite passed in the user's local Node run.
+- **BROWSER TEST VERIFIED (user-reported 5/5)** — Playwright + Chromium browser suite passed in the user's local run.
 
 ## 1. Enabled toolbar tools
 
@@ -68,7 +69,7 @@ Direct Selection, Group Selection, Curvature, Path Eraser, Join, Anchor Point/Ad
 | Divide / Trim / Merge / Crop / Outline | no operation implementation | operation-specific output regions, style and topology | DISABLED / NOT IMPLEMENTED |
 | Type / Effects | no text/effect model | object model and rendering semantics first | DISABLED / NOT IMPLEMENTED |
 
-## 3. Test inventory (44-test baseline verified; toolbar suite execution pending)
+## 3. Test inventory (Node 84/84 and Playwright 5/5 verified by user)
 
 - Existing suite: `src/store/editorStore.test.js` (store/document/history-focused).
 - Foundation suite: `tests/foundation.test.js`.
@@ -80,7 +81,7 @@ Direct Selection, Group Selection, Curvature, Path Eraser, Join, Anchor Point/Ad
 - Shared helpers: `tests/helpers/editorTestContext.js`, `shapeFactory.js`, `geometryAssertions.js`, `documentAssertions.js`, `svgAssertions.js`.
 - Fixture: `tests/fixtures/basic-shapes.js`.
 - Runner: Node built-in `node:test`, invoked by `npm test` / `pnpm test`.
-- User ran `pnpm test` locally on 2026-11-30 and reported **44 tests, 44 passed, 0 failed** before the toolbar interaction suite was added. The new controller-level suite is committed but has not yet been run locally.
+- User ran `pnpm test` locally on 2026-11-30 and reported **44 tests, 44 passed, 0 failed** before the toolbar interaction suite was added. The controller-level suite was subsequently included in the user's reported 84/84 passing Node run.
 
 ## 4. Browser-only boundaries
 
@@ -91,7 +92,7 @@ The following behaviors still require a real DOM/browser test layer because they
 - Browser SVG import/export and PNG canvas output.
 - Screenshot/pixel regression.
 
-Pure geometry, document validation, store mutations, selection, history, and viewport math should remain Node-testable without a browser. The 44/44 Node run predates the new toolbar suite. The new suite exercises the real InteractionController through a deterministic synthetic event target (not a browser DOM); run it locally before treating those cases as PASS. Native browser event behavior and visual rendering remain unverified.
+Pure geometry, document validation, store mutations, selection, history, and viewport math should remain Node-testable without a browser. The user's later 84/84 Node run includes the controller suite. Playwright now verifies the listed browser interactions and SVG import/export; PNG canvas output and screenshot/pixel regression remain unverified.
 
 ## 5. Audit findings
 
@@ -105,10 +106,10 @@ Pure geometry, document validation, store mutations, selection, history, and vie
 8. Node `node:test` remains the foundation for pure-JS logic; Playwright + Chromium now covers browser-only interaction, SVG rendering, and file workflows.
 
 
-## 6. Latest execution result — 2026-11-30
+## 6. Latest execution result — 2026-11-30 (updated)
 
 - `pnpm test`: **84 passed / 84 total**, 0 failed, 0 cancelled, 0 skipped, 0 todo (user-reported local run).
-- Coverage remains partial by design: Node controller behavior is verified. Playwright browser tests are now added for DOM renderer, mouse/keyboard interactions, pointer-cancel cleanup, and SVG import/export; first execution is pending. PNG canvas output and visual regression remain untested.
+- Coverage remains partial by design: Node controller behavior is verified. Playwright browser tests for DOM rendering, mouse/keyboard interactions, pointer-cancel cleanup, and SVG import/export passed **5/5** in the user's local run. PNG canvas output and visual regression remain untested.
 - Do not interpret the green Node suite as full Illustrator-tool coverage; use the per-tool statuses above as the source of truth.
 
 
@@ -127,3 +128,17 @@ Pure geometry, document validation, store mutations, selection, history, and vie
 - Also covered move/resize/marquee, additive selection, Space-pan, wheel zoom, keyboard tool shortcuts, preview lifecycle, pointer cancellation, minimum-size rejection, and undo for transforms/smoothing.
 - **Status: execution pending.** These tests are Node-level controller tests with synthetic events; they are not a substitute for browser DOM, renderer, or visual regression tests.
 \n\n## 8. Playwright browser coverage — added 2026-11-30\n\n| Browser scenario | Assertions | Status |\n|---|---|---|\n| App boot | Editor shell, canvas, enabled toolbar controls, initial object count | ADDED / EXECUTION PENDING |\n| Rectangle | Native mouse drag, visible ghost rectangle, committed geometry and count | ADDED / EXECUTION PENDING |\n| Selection and transform | Selection outline/handles, move geometry, Ctrl+Z/Ctrl+Y | ADDED / EXECUTION PENDING |\n| Ellipse and Line | Ellipse-specific and line-specific SVG ghost nodes; created shape kinds | ADDED / EXECUTION PENDING |\n| Pointer cancellation | Dispatch pointercancel during drawing; preview hidden and no object committed | ADDED / EXECUTION PENDING |\n| SVG import/export | Upload fixture SVG, inspect imported shapes, download export and inspect markup | ADDED / EXECUTION PENDING |\n| PNG export | Raster dimensions, browser canvas rendering and download | NOT COVERED |\n| Visual regression | Approved screenshots/pixel diffs across supported browsers | NOT COVERED |\n\nRunner: `pnpm test:browser` using `@playwright/test` and Chromium. Install browser once with `pnpm exec playwright install chromium`. The tests are committed but no local Playwright execution result has been reported yet.\n\n\nLatest Node result: user-reported `pnpm test` passed **84/84** on 2026-11-30, including the active toolbar controller tests.
+
+## 9. Browser execution verified — 2026-11-30
+
+User-reported local command: `pnpm exec playwright test` — **5 passed, 0 failed**.
+
+| Browser scenario | Verified result |
+|---|---|
+| App boot and toolbar | Editor shell, canvas and exact enabled tool controls verified |
+| Rectangle workflow | Native drag, visible ghost, geometry, selection, move and undo/redo verified |
+| Ellipse and Line | Geometry-specific SVG previews and created shape kinds verified |
+| Pointer cancellation | Preview cleared and no artwork committed |
+| SVG import/export | Two fixture shapes imported and downloaded SVG content validated |
+
+PNG export and screenshot/pixel visual regression are still NOT COVERED. This browser result does not change the status of unimplemented tools or Boolean/pathfinder operations.
