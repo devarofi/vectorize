@@ -10,17 +10,18 @@
 - **PARTIAL / TEST PENDING** — only the stated subset is implemented.
 - **DISABLED / NOT IMPLEMENTED** — UI affordance is disabled or the feature has no implementation.
 - **FOUNDATION COVERED** — reusable test infrastructure or an initial scenario exists; full feature coverage is not implied.
+- **PARTIALLY TESTED** — meaningful pure-logic/store behavior is covered, but gesture/browser or edge-case coverage remains.
 
 ## 1. Enabled toolbar tools
 
 | UI tool | Active tool ID / interaction route | Current implementation | Required test target | Status |
 |---|---|---|---|---|
-| Selection | `select` | `InteractionController`: hit test, click select, move, resize, marquee | click, additive toggle, deselect, topmost hit, move, resize, cancel, history | IMPLEMENTED / TEST PENDING |
+| Selection | `select` | `InteractionController`: hit test, click select, move, resize, marquee | click, additive toggle, deselect, topmost hit, move, resize, cancel, history | PARTIALLY TESTED (hit-test/store; gestures pending) |
 | Magic Wand | `magicWand` | Interaction controller matches fill, stroke, stroke width, opacity | exact match, partial mismatch, hidden layer, no hit, additive selection | IMPLEMENTED / TEST PENDING |
 | Lasso | `lasso` | Interaction controller selects visible objects whose centers fall in polygon | inside/outside, boundary, open/short lasso, additive mode | IMPLEMENTED / TEST PENDING |
 | Pen | `pen` | Click-to-add polyline points; Enter/double-click/close-to-first finishes | anchor order, finish, close, Escape cancel, minimum points | PARTIAL / TEST PENDING |
 | Pencil | `pencil` | Freehand pointer samples create open path | sample filtering, minimum points, style, cancel, document validity | IMPLEMENTED / TEST PENDING |
-| Smooth | `smooth` | Store Chaikin pass on selected polyline paths | endpoints, point count, open/closed paths, unsupported selections, undo/redo | IMPLEMENTED / TEST PENDING |
+| Smooth | `smooth` | Store Chaikin pass on selected polyline paths | endpoints, point count, open/closed paths, unsupported selections, undo/redo | PARTIALLY TESTED (store workflow) |
 | Rectangle | `rect` | Drag creates normalized rectangle | normal/reverse drag, exact dimensions, minimum-size rejection, history | IMPLEMENTED / TEST PENDING |
 | Rounded Rectangle | `roundRect` | Rectangle with default proportional corner radius | bounds, radius, style, drag direction | PARTIAL / TEST PENDING |
 | Ellipse | `ellipse` | Drag creates ellipse from bounding box | center/radii, circle constraint behavior, reverse drag, degenerate input | IMPLEMENTED / TEST PENDING |
@@ -34,8 +35,8 @@
 | Paintbrush | `brush` | Freehand path with fixed 5-unit stroke width | point sampling, width, stroke, cancellation | PARTIAL / TEST PENDING |
 | Eyedropper | `eyedropper` | Samples fill/stroke and other style fields from hit object | source selection, style copy, no hit, target multi-selection | IMPLEMENTED / TEST PENDING |
 | Eraser | `eraser` | Deletes the hit object; not segment erasing | topmost hit, delete selection, no hit, undo/redo | PARTIAL / TEST PENDING |
-| Hand | `hand` | Pointer drag pans viewport | pan delta, world/screen mapping, pointer cancel | IMPLEMENTED / TEST PENDING |
-| Zoom | `zoom` | Click zoom-in; Shift-click zoom-out | anchor preservation, zoom bounds, reverse zoom | IMPLEMENTED / TEST PENDING |
+| Hand | `hand` | Pointer drag pans viewport | pan delta, world/screen mapping, pointer cancel | PARTIALLY TESTED (viewport math; pointer gesture pending) |
+| Zoom | `zoom` | Click zoom-in; Shift-click zoom-out | anchor preservation, zoom bounds, reverse zoom | PARTIALLY TESTED (viewport math; pointer gesture pending) |
 
 ### Disabled toolbar tools
 
@@ -66,14 +67,18 @@ Direct Selection, Group Selection, Curvature, Path Eraser, Join, Anchor Point/Ad
 | Divide / Trim / Merge / Crop / Outline | no operation implementation | operation-specific output regions, style and topology | DISABLED / NOT IMPLEMENTED |
 | Type / Effects | no text/effect model | object model and rendering semantics first | DISABLED / NOT IMPLEMENTED |
 
-## 3. Existing test baseline
+## 3. Test inventory (runtime verification pending)
 
 - Existing suite: `src/store/editorStore.test.js` (store/document/history-focused).
-- New foundation suite: `tests/foundation.test.js`.
-- New helpers: `tests/helpers/editorTestContext.js`, `shapeFactory.js`, `geometryAssertions.js`, `documentAssertions.js`, `svgAssertions.js`.
+- Foundation suite: `tests/foundation.test.js`.
+- Geometry suite: `tests/unit/geometry.test.js` (boxes, distances, snapping, resize math, primitive bounds/translation/resizing).
+- Hit-testing suite: `tests/unit/hit-testing.test.js` (primitive hit behavior, visibility, z-order, zoom tolerance, marquee, handles).
+- Viewport suite: `tests/unit/viewport.test.js` (coordinate conversion, pan, anchored zoom, clamping, wheel factor).
+- Editor workflow suite: `tests/integration/editor-workflows.test.js` (primitive creation, appearance, duplicate/align/distribute/arrange, layers, smooth, transform, delete, history).
+- Shared helpers: `tests/helpers/editorTestContext.js`, `shapeFactory.js`, `geometryAssertions.js`, `documentAssertions.js`, `svgAssertions.js`.
 - Fixture: `tests/fixtures/basic-shapes.js`.
 - Runner: Node built-in `node:test`, invoked by `npm test` / `pnpm test`.
-- The current execution environment has repository read/write access but no checked-out working tree or installed project dependencies. Therefore the new suite has **not been executed here**. Run it in a local clone before treating any case as PASS.
+- The current execution environment has GitHub repository read/write access but no checked-out working tree or installed project dependencies. Therefore the newly added suites have **not been executed here**. Run `pnpm test` in a local clone before treating these new cases as PASS. The user previously reported the 14-test baseline passing after the duplicate translation fix; that report predates these additions.
 
 ## 4. Browser-only boundaries
 
@@ -85,7 +90,7 @@ The following behaviors require a DOM/browser test layer because they depend on 
 - Browser SVG import/export and PNG canvas output.
 - Screenshot/pixel regression.
 
-Pure geometry, document validation, store mutations, selection, history, and viewport math should remain Node-testable without a browser.
+Pure geometry, document validation, store mutations, selection, history, and viewport math should remain Node-testable without a browser. The new suites cover these pure/store layers, but do not yet simulate the interaction controller's DOM pointer/keyboard gestures.
 
 ## 5. Audit findings
 
