@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { InteractionController } from '../../src/engine/interactions.js';
-import { createPath } from '../../src/core/document.js';
 import { worldToScreen } from '../../src/core/viewport.js';
 import { createEditorTestContext } from '../helpers/editorTestContext.js';
 import { rect, ellipse, path as fixturePath } from '../helpers/shapeFactory.js';
@@ -96,17 +95,19 @@ test('toolbar: rounded rectangle stores a proportional corner radius', (t) => {
   const h = createHarness(t);
   h.useTool('roundRect');
   h.down({ x: 100, y: 100 });
+  h.move({ x: 200, y: 160 });
   h.up({ x: 200, y: 160 });
   const shape = h.shapes()[0];
   assert.equal(shape.name, 'Rounded Rectangle');
-  assert.equal(shape.geometry.rx, 7.2);
-  assert.equal(shape.geometry.ry, 7.2);
+  assert.ok(Math.abs(shape.geometry.rx - 7.2) < 1e-9);
+  assert.ok(Math.abs(shape.geometry.ry - 7.2) < 1e-9);
 });
 
 test('toolbar: ellipse drag creates the expected center and radii', (t) => {
   const h = createHarness(t);
   h.useTool('ellipse');
   h.down({ x: 100, y: 120 });
+  h.move({ x: 220, y: 200 });
   h.up({ x: 220, y: 200 });
   assert.deepEqual(h.shapes()[0].geometry, { cx: 160, cy: 160, rx: 60, ry: 40 });
 });
@@ -127,6 +128,7 @@ test('toolbar: polygon and star create closed paths with expected vertex counts'
     const h = createHarness(st);
     h.useTool('polygon');
     h.down({ x: 100, y: 100 });
+    h.move({ x: 200, y: 180 });
     h.up({ x: 200, y: 180 });
     assert.equal(h.shapes()[0].kind, 'path');
     assert.equal(h.shapes()[0].geometry.closed, true);
@@ -136,6 +138,7 @@ test('toolbar: polygon and star create closed paths with expected vertex counts'
     const h = createHarness(st);
     h.useTool('star');
     h.down({ x: 100, y: 100 });
+    h.move({ x: 200, y: 180 });
     h.up({ x: 200, y: 180 });
     const shape = h.shapes()[0];
     assert.equal(shape.name, 'Star');
