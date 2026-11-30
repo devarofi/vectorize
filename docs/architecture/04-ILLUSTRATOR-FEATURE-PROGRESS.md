@@ -620,3 +620,17 @@ The dedicated test plan and current audit live in:
 - [ ] Boolean/path operation tests after the geometry engine is implemented
 
 **Important:** Pathfinder Boolean operations (Unite, Subtract, Intersect, Exclude, Divide, Trim, Merge, Crop, Outline) and Cut/Copy/Paste are not implemented. Their test status is BLOCKED / NOT IMPLEMENTED, not PASS. See the coverage matrix for the audited tool-to-code mapping and required cases.
+
+
+## 11. Expanded automated test coverage — 2026-11-30
+
+Added and committed the next Node `node:test` suites:
+
+- `tests/unit/geometry.test.js`: box normalization, point containment, box union, segment distance, grid snapping, resize math, primitive bounds, translation, and target-box resizing.
+- `tests/unit/hit-testing.test.js`: rectangle/ellipse/line/path hit behavior, hidden shapes, z-order, zoom tolerance, marquee intersection, and resize handles.
+- `tests/unit/viewport.test.js`: world/screen conversion, pan, anchored zoom, zoom limits, and wheel zoom helpers.
+- `tests/integration/editor-workflows.test.js`: create/style, duplicate, align, distribute, arrange, layer visibility, select-all, smooth path, multi-selection transform, delete, and undo/redo scenarios.
+
+**Verification status:** implementation is committed, but these newly added tests have not yet been run in the user's local checkout. The previously reported 14/14 result applies to the earlier baseline only. Do not treat the expanded suite as passing until `pnpm test` is run again.
+
+Still pending: dedicated browser gesture tests for every active toolbar tool, renderer and SVG/PNG export tests, and Boolean geometry tests after a real Boolean engine is implemented.
