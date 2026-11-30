@@ -68,7 +68,7 @@ Direct Selection, Group Selection, Curvature, Path Eraser, Join, Anchor Point/Ad
 | Divide / Trim / Merge / Crop / Outline | no operation implementation | operation-specific output regions, style and topology | DISABLED / NOT IMPLEMENTED |
 | Type / Effects | no text/effect model | object model and rendering semantics first | DISABLED / NOT IMPLEMENTED |
 
-## 3. Test inventory (Node runtime verified locally — user-reported 2026-11-30)
+## 3. Test inventory (44-test baseline verified; toolbar suite execution pending)
 
 - Existing suite: `src/store/editorStore.test.js` (store/document/history-focused).
 - Foundation suite: `tests/foundation.test.js`.
@@ -76,7 +76,6 @@ Direct Selection, Group Selection, Curvature, Path Eraser, Join, Anchor Point/Ad
 - Hit-testing suite: `tests/unit/hit-testing.test.js` (primitive hit behavior, visibility, z-order, zoom tolerance, marquee, handles).
 - Viewport suite: `tests/unit/viewport.test.js` (coordinate conversion, pan, anchored zoom, clamping, wheel factor).
 - Editor workflow suite: `tests/integration/editor-workflows.test.js` (primitive creation, appearance, duplicate/align/distribute/arrange, layers, smooth, transform, delete, history).
-- Toolbar interaction suite: `tests/integration/toolbar-interactions.test.js` (controller-level synthetic pointer/keyboard events for active tool routes, selection gestures, preview calls, cancellation, pan/zoom, and history).
 - Toolbar interaction suite: `tests/integration/toolbar-interactions.test.js` (controller-level synthetic pointer/keyboard events for all currently active tool routes, selection gestures, preview calls, cancellation, pan/zoom, and history).
 - Shared helpers: `tests/helpers/editorTestContext.js`, `shapeFactory.js`, `geometryAssertions.js`, `documentAssertions.js`, `svgAssertions.js`.
 - Fixture: `tests/fixtures/basic-shapes.js`.
