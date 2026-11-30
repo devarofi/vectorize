@@ -607,14 +607,14 @@ The dedicated test plan and current audit live in:
 - `docs/testing/TOOL-TESTING-PLAN.md`
 - `docs/testing/TOOL-COVERAGE-MATRIX.md`
 
-### Foundation added (runtime verification pending)
+### Foundation added (Node runtime verified locally — user-reported 2026-11-30)
 - [x] Shared editor test context around the real singleton store
 - [x] Deterministic fixture shape factory and basic-shapes fixture
 - [x] Geometry and document assertion helpers
 - [x] Lightweight serialized-SVG safety/structure assertions
 - [x] Initial create → fill/stroke → transform → undo/redo scenario
 - [x] Node built-in `node:test` retained; no new dependency
-- [ ] Execute `pnpm test` locally and resolve any failures
+- [x] Execute `pnpm test` locally and resolve any failures (44/44 passing, user-reported)
 - [ ] Dedicated behavioral test for every enabled toolbar tool
 - [ ] Browser pointer/keyboard and renderer tests
 - [ ] Boolean/path operation tests after the geometry engine is implemented
@@ -631,6 +631,13 @@ Added and committed the next Node `node:test` suites:
 - `tests/unit/viewport.test.js`: world/screen conversion, pan, anchored zoom, zoom limits, and wheel zoom helpers.
 - `tests/integration/editor-workflows.test.js`: create/style, duplicate, align, distribute, arrange, layer visibility, select-all, smooth path, multi-selection transform, delete, and undo/redo scenarios.
 
-**Verification status:** implementation is committed, but these newly added tests have not yet been run in the user's local checkout. The previously reported 14/14 result applies to the earlier baseline only. Do not treat the expanded suite as passing until `pnpm test` is run again.
+**Verification status:** the user ran `pnpm test` locally on 2026-11-30 and reported 44/44 passing (0 failures). This verifies the current Node suite, not browser gesture, renderer/export, or full feature coverage.
 
 Still pending: dedicated browser gesture tests for every active toolbar tool, renderer and SVG/PNG export tests, and Boolean geometry tests after a real Boolean engine is implemented.
+
+
+### 2026-11-30 — Node test suite verified green
+
+- User-reported local `pnpm test` result: **44 passed, 0 failed**.
+- The Node test foundation, pure geometry, hit-testing, viewport math, and selected editor workflows are now locally verified.
+- Browser-driven tool gestures, SVG renderer output, browser import/export, PNG canvas output, and Boolean operations remain outside this verification scope.
