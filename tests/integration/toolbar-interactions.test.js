@@ -319,10 +319,11 @@ test('toolbar: hand tool and Space-drag pan the viewport without changing artwor
     const h = createHarness(st);
     const before = h.context.snapshot();
     const viewportBefore = { ...h.context.store.viewport.peek() };
+    const start = worldToScreen(viewportBefore, { x: 100, y: 100 });
     h.useTool('hand');
-    h.down({ x: 100, y: 100 });
-    h.move({ x: 130, y: 145 });
-    h.up({ x: 130, y: 145 });
+    h.svg.dispatch('pointerdown', { clientX: start.x + 10, clientY: start.y + 20 });
+    h.win.dispatch('pointermove', { clientX: start.x + 40, clientY: start.y + 65 });
+    h.win.dispatch('pointerup', { clientX: start.x + 40, clientY: start.y + 65 });
     assert.equal(h.context.store.viewport.peek().x, viewportBefore.x + 30);
     assert.equal(h.context.store.viewport.peek().y, viewportBefore.y + 45);
     assert.deepEqual(h.context.snapshot(), before);
@@ -330,10 +331,11 @@ test('toolbar: hand tool and Space-drag pan the viewport without changing artwor
   await t.test('Space temporarily enables pan while Select is active', (st) => {
     const h = createHarness(st);
     const viewportBefore = { ...h.context.store.viewport.peek() };
+    const start = worldToScreen(viewportBefore, { x: 100, y: 100 });
     h.key('keydown', { code: 'Space' });
-    h.down({ x: 100, y: 100 });
-    h.move({ x: 115, y: 125 });
-    h.up({ x: 115, y: 125 });
+    h.svg.dispatch('pointerdown', { clientX: start.x + 10, clientY: start.y + 20 });
+    h.win.dispatch('pointermove', { clientX: start.x + 25, clientY: start.y + 45 });
+    h.win.dispatch('pointerup', { clientX: start.x + 25, clientY: start.y + 45 });
     h.key('keyup', { code: 'Space' });
     assert.equal(h.context.store.viewport.peek().x, viewportBefore.x + 15);
     assert.equal(h.context.store.viewport.peek().y, viewportBefore.y + 25);
@@ -378,8 +380,8 @@ test('toolbar: marquee selection and object move are committed through pointer g
     h.down({ x: 120, y: 120 });
     h.move({ x: 150, y: 145 });
     h.up({ x: 150, y: 145 });
-    assert.equal(h.shapes()[0].geometry.x, 130);
-    assert.equal(h.shapes()[0].geometry.y, 125);
+    assert.ok(Math.abs(h.shapes()[0].geometry.x - 130) < 1e-9);
+    assert.ok(Math.abs(h.shapes()[0].geometry.y - 125) < 1e-9);
     h.context.undo();
     assert.equal(h.shapes()[0].geometry.x, 100);
     assert.equal(h.shapes()[0].geometry.y, 100);
@@ -418,8 +420,8 @@ test('toolbar: selection resize commits aggregate bounds and supports undo', (t)
   h.move({ x: 160, y: 170 });
   assert.ok(h.context.store.resizePreview.peek());
   h.up({ x: 160, y: 170 });
-  assert.equal(h.shapes()[0].geometry.width, 60);
-  assert.equal(h.shapes()[0].geometry.height, 70);
+  assert.ok(Math.abs(h.shapes()[0].geometry.width - 60) < 1e-9);
+  assert.ok(Math.abs(h.shapes()[0].geometry.height - 70) < 1e-9);
   assert.equal(h.context.store.resizePreview.peek(), null);
   h.context.undo();
   assert.equal(h.shapes()[0].geometry.width, 40);
@@ -451,6 +453,7 @@ test('toolbar: Shift-click toggles an object in the current selection', (t) => {
   const first = rect({ id: 'toggle-first', x: 100, y: 100, width: 40, height: 40 });
   const second = rect({ id: 'toggle-second', x: 180, y: 100, width: 40, height: 40 });
   h.context.addShapes([first, second]);
+  h.context.clearSelection();
   h.down({ x: 120, y: 120 });
   h.up({ x: 120, y: 120 });
   assert.deepEqual(h.context.selection, [first.id]);
