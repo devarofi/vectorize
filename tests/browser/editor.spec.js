@@ -24,7 +24,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('browser boots the editor shell and exposes implemented toolbar tools', async ({ page }) => {
-  const selectionTool = page.locator('#toolbar [data-tool="select"]');
+  const selectionTool = page.locator('button[data-tool="select"][aria-label="Selection Tool"]');
   await expect(selectionTool).toHaveCount(1);
   await expect(selectionTool).toBeVisible();
   await expect(selectionTool).toBeEnabled();
