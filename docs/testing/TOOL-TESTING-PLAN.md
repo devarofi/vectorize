@@ -427,7 +427,7 @@ A feature must not be marked complete solely because:
 - User reran `pnpm test` after pulling the assertion-correction commits.
 - Reported result: **44 tests, 44 passed, 0 failed, 0 skipped, 0 todo** (duration approximately 185 ms).
 - This closes local runtime verification for the current Node test inventory only; it does not imply coverage of browser gestures, renderer/export behavior, or unimplemented features.
-- Next priority: add focused behavioral tests for active toolbar tools, then select and configure a browser automation approach for pointer/keyboard, renderer, and export tests.
+- Follow-up completed: added controller-level synthetic-event behavior tests for every active toolbar route. Next priority is local execution/failure correction, then browser automation for native pointer/keyboard behavior, renderer, and export tests.
 
 
 ### 2026-11-30 — Controller-level toolbar behavior suite added
