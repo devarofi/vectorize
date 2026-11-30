@@ -151,7 +151,7 @@ test('workflow: set selection bounds scales multiple primitive types consistentl
   );
 });
 
-test('workflow: deleting selection is undoable and does not reuse deleted identities', () => {
+test('workflow: deleting selection is undoable and restores original identities', () => {
   const editor = createEditorTestContext();
   const first = rect({ id: 'delete-first' });
   const second = rect({ id: 'delete-second', x: 150 });
