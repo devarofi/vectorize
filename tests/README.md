@@ -1,6 +1,6 @@
 # Vectorize tests
 
-The test suite uses Node's built-in `node:test` runner.
+The project has two complementary test layers: Node's built-in `node:test` runner for logic/controller tests, and Playwright + Chromium for real browser interaction, SVG rendering, and file workflows.
 
 ## Run
 
@@ -9,6 +9,23 @@ pnpm test
 # or
 npm test
 ```
+
+## Browser tests
+
+Install dependencies and the Chromium browser once:
+
+```bash
+pnpm install
+pnpm exec playwright install chromium
+```
+
+Run the browser suite separately from Node tests:
+
+```bash
+pnpm test:browser
+```
+
+The Playwright config starts the Vite dev server at `http://127.0.0.1:4173`. Browser tests live in `browser/` and are intentionally named `*.spec.js`, so Node's `pnpm test` does not collect them.
 
 ## Structure
 
@@ -24,14 +41,15 @@ npm test
 - `unit/viewport.test.js`: coordinate mapping, pan and zoom math.
 - `integration/editor-workflows.test.js`: multi-command document workflows and history assertions.
 - `integration/toolbar-interactions.test.js`: synthetic pointer/keyboard events routed through the real InteractionController, covering active toolbar tools, selection gestures, previews, cancellation, pan/zoom, and history.
+- `browser/editor.spec.js`: Playwright/Chromium tests for app boot, native mouse drawing and move, SVG ghost previews, selection handles, keyboard undo/redo, pointer cancellation, and SVG import/export.
 
 ## Latest local run
 
-As reported by the user on 2026-11-30, `pnpm test` completed with **44 passed, 0 failed** before `integration/toolbar-interactions.test.js` was added. The new controller-level suite is committed but still requires a local run.
+As reported by the user on 2026-11-30, `pnpm test` completed with **84 passed, 0 failed, 0 skipped** after the toolbar controller suite was added. The Playwright browser suite is newly committed and its first local run is pending.
 
 ## Current coverage boundary
 
-The new toolbar suite dispatches deterministic synthetic events through the real InteractionController, but it does not use a browser DOM. Native pointer capture/bubbling, SVG renderer output, browser file APIs, canvas exports, and visual regression still require a browser automation layer; see `docs/testing/TOOL-TESTING-PLAN.md`.
+The controller suite dispatches deterministic synthetic events through the real InteractionController. The Playwright suite adds real Chromium DOM/pointer input, SVG ghost and selection DOM checks, keyboard undo/redo, pointer-cancel dispatch, and SVG file import/export. PNG canvas export and screenshot-baseline visual regression are not covered yet; see `docs/testing/TOOL-TESTING-PLAN.md`.
 
 ## Test isolation
 
