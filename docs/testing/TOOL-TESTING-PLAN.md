@@ -1,6 +1,6 @@
 # Vectorize — Automated Tool Testing Plan
 
-> Status: **IN PROGRESS — Node suite verified locally: 84/84 passing (user-reported, 2026-11-30); Playwright browser suite added, first execution pending**
+> Status: **IN PROGRESS — Node suite: 84/84 passing; Playwright browser suite: 5/5 passing (user-reported local runs, 2026-11-30)**
 > Scope: a dedicated, repeatable test system for verifying individual tools, combinations of tools, geometry results, rendered output, and end-to-end editing workflows.
 > Guiding principle: tests must verify the resulting document and artwork, not merely that a command was invoked without throwing.
 
@@ -303,7 +303,7 @@ Pure logic, store tests, and controller-level interaction tests use Node's `node
 - [x] Add representative edge cases, cancellation behavior, and undo/redo checks for mutating gestures; expand per-tool edge cases after the first run.
 - [x] Execute the expanded suite locally and resolve any failures (user-reported: 44/44 passing on 2026-11-30).
 
-**Exit criteria:** PARTIALLY MET. The 44/44 baseline is user-verified. Controller-level synthetic gesture tests now cover all active toolbar routes and representative cancellation/history paths, but the new suite has not yet been run locally. Native browser event behavior, renderer, import/export, and visual output remain untested.
+**Exit criteria:** MET for the current implemented-tool test inventory. The user reported 84/84 Node tests and 5/5 Playwright browser tests passing locally on 2026-11-30. This does not imply complete feature coverage; unimplemented tools and visual regression remain outside the verified scope.
 
 ### Phase 3 — Combination and workflow tests
 - [x] Add initial store-level multi-tool integration workflows for appearance, transform, duplicate, align, distribute, arrange, layers, smoothing, deletion, and history.
@@ -325,7 +325,7 @@ Pure logic, store tests, and controller-level interaction tests use Node's `node
 
 ### Phase 5 — Visual regression and browser workflows
 - [ ] Establish deterministic SVG snapshots.
-- [ ] Add browser tests for pointer/keyboard interactions and actual rendered output.
+- [x] Add browser tests for pointer/keyboard interactions, SVG preview DOM, and browser file workflows (5/5 passing, user-reported 2026-11-30).
 - [ ] Add screenshot baselines with controlled viewport/device scale.
 - [ ] Define pixel-diff tolerance and artifact retention.
 - [ ] Verify canvas preview versus SVG/PNG exports.
@@ -334,7 +334,7 @@ Pure logic, store tests, and controller-level interaction tests use Node's `node
 
 ### Phase 6 — Continuous quality gate
 - [ ] Add a documented local command for unit/integration tests.
-- [ ] Add optional browser/visual test commands separately.
+- [x] Add an optional browser test command separately (`pnpm test:browser`).
 - [ ] Report blocked/unimplemented features distinctly.
 - [ ] Define release gate: no regression in implemented critical workflows.
 - [ ] Keep test suite deterministic and reasonably fast.
@@ -438,3 +438,11 @@ A feature must not be marked complete solely because:
 - **Verified:** after resolving the reported failures, the user ran `pnpm test` and reported 84/84 passing. This verifies controller-level synthetic-event coverage, not native browser behavior.
 - The synthetic event harness tests controller routing, not native browser pointer capture/bubbling, actual SVG DOM updates, or visual rendering.
 \n\n## 11. Browser automation phase — Playwright\n\n- [x] Add `@playwright/test` as a development dependency and `pnpm test:browser` script.\n- [x] Add `playwright.config.js` with a managed Vite dev server at `127.0.0.1:4173`.\n- [x] Add Chromium browser tests for application boot, enabled toolbar controls, rectangle ghost and geometry, selection outline/handles, move, keyboard undo/redo, ellipse and line-specific previews, pointer-cancel cleanup, SVG import, and SVG download/export content.\n- [x] Ignore Playwright report and test-results output.\n- [ ] Install dependencies and Chromium locally, run browser tests, and fix any real browser failures.\n- [ ] Add PNG canvas export coverage.\n- [ ] Add screenshot baselines and reviewed visual-regression checks.\n\nRun locally:\n\n```bash\npnpm install\npnpm exec playwright install chromium\npnpm test\npnpm test:browser\n```\n\nThe Playwright suite is committed but **not yet executed** in this environment. Do not mark browser scenarios PASS until the user reports a successful run.\n\n## 12. Current verification snapshot — 2026-11-30\n\n- Node `pnpm test`: **84 passed, 0 failed, 0 skipped** (user-reported).\n- Playwright browser suite: scaffold and scenarios committed; first local execution pending.\n- PNG canvas output and screenshot/pixel regression: not yet covered.\n- Boolean/pathfinder tests: BLOCKED until the corresponding geometry engine exists.\n\n\n### Latest browser suite status — 2026-11-30\n\n- Playwright + Chromium configuration and browser specs are committed.\n- First local browser execution is still pending; do not mark browser scenarios PASS until `pnpm test:browser` succeeds locally.\n- Current user-reported Node result: **84 passed, 0 failed**.
+
+## 12. Current verification snapshot — 2026-11-30 (updated)
+
+- Node `pnpm test`: **84 passed, 0 failed, 0 skipped** (user-reported).
+- Playwright `pnpm exec playwright test`: **5 passed, 0 failed** (user-reported).
+- Verified browser scenarios: editor boot and toolbar availability; rectangle live preview, geometry, selection, move and undo/redo; ellipse/line previews; pointer-cancel cleanup; SVG import and downloaded export content.
+- PNG canvas export and screenshot/pixel regression: not yet covered.
+- Boolean/pathfinder tests: BLOCKED until the corresponding geometry engine exists.
