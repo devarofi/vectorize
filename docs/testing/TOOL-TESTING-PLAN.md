@@ -1,6 +1,6 @@
 # Vectorize — Automated Tool Testing Plan
 
-> Status: **IN PROGRESS — expanded Node test suites committed; local execution pending**
+> Status: **IN PROGRESS — expanded Node suite verified locally: 44/44 passing (user-reported, 2026-11-30)**
 > Scope: a dedicated, repeatable test system for verifying individual tools, combinations of tools, geometry results, rendered output, and end-to-end editing workflows.
 > Guiding principle: tests must verify the resulting document and artwork, not merely that a command was invoked without throwing.
 
@@ -301,9 +301,9 @@ Initial implementation should use Node's `node:test` for pure logic and store te
 - [x] Link current implementation/test status in `docs/testing/TOOL-COVERAGE-MATRIX.md`.
 - [ ] Add dedicated behavior tests for every enabled toolbar tool, including gesture-driven tools.
 - [ ] Add edge cases, cancellation behavior, and undo/redo checks for every mutating command.
-- [ ] Execute the expanded suite locally and resolve any failures.
+- [x] Execute the expanded suite locally and resolve any failures (user-reported: 44/44 passing on 2026-11-30).
 
-**Exit criteria:** NOT YET MET. Current additions cover pure geometry/hit-testing/viewport behavior and several store workflows. Pointer gestures, all active toolbar tools, cancellation, import/export, and renderer behavior still need dedicated tests.
+**Exit criteria:** PARTIALLY MET. The expanded Node suite is green at 44/44 in the user's local run. This verifies the current pure geometry, hit-testing, viewport, and selected store workflows only; pointer gestures, all active toolbar tools, cancellation, import/export, and renderer behavior still need dedicated tests.
 
 ### Phase 3 — Combination and workflow tests
 - [x] Add initial store-level multi-tool integration workflows for appearance, transform, duplicate, align, distribute, arrange, layers, smoothing, deletion, and history.
@@ -368,7 +368,7 @@ A feature must not be marked complete solely because:
 - Phase 1 adds `tests/foundation.test.js`, shared test helpers, a deterministic basic-shapes fixture, and `tests/README.md`.
 - `docs/testing/TOOL-COVERAGE-MATRIX.md` is the audited mapping from active tools/commands to their implementation routes and future test targets.
 - The current package script is `"test": "node --test"`.
-- Neither the existing suite nor the new foundation suite has been executed in this session. Repository access is through GitHub file operations without a checked-out working tree or installed project dependencies. Do not infer that tests/build pass from source inspection.
+- The repository was not executed inside this assistant session; the user ran `pnpm test` locally and reported 44/44 passing on 2026-11-30. Treat this as user-reported local verification, not an execution performed by the assistant.
 - Some visible controls are placeholders or disabled; only actual enabled behavior should be included in the implemented-tool test set.
 - Boolean/pathfinder operations, robust path editing, and clipboard workflows may require implementation work before meaningful tests can be written.
 - Do not create tests against speculative APIs. Build helpers around the actual store, geometry, renderer, and interaction contracts after auditing them.
@@ -407,7 +407,7 @@ A feature must not be marked complete solely because:
 - Added `tests/unit/hit-testing.test.js` covering filled/outline rectangles, ellipses, lines, open/closed paths, hidden shapes, topmost hit priority, zoom-scaled tolerance, marquee intersection, and selection handles.
 - Added `tests/unit/viewport.test.js` covering world/screen coordinate round trips, pan, anchored zoom, zoom clamping, and wheel zoom helpers.
 - Added `tests/integration/editor-workflows.test.js` covering multi-primitive creation, style changes, duplicate/align/distribute/arrange, layer visibility/select-all, path smoothing, multi-selection bounds, delete, and undo/redo.
-- These tests are committed to `main`, but have not been executed in a local project environment during this session. Do not mark them PASS until the user runs `pnpm test`.
+- These tests were executed by the user locally on 2026-11-30; the latest run reports 44/44 passing.
 - Browser pointer/keyboard gestures, SVG renderer behavior, file import/export, and Boolean operations remain pending or blocked.
 
 
@@ -419,4 +419,12 @@ A feature must not be marked complete solely because:
   - Layer workflow expected an empty selection after hiding the foreground layer. Corrected it to assert that only the hidden layer's selected shape is removed while the visible background selection remains.
   - Smooth workflow expected five points. Corrected to six, matching the implemented Chaikin-like pass for a three-point open path (two interpolated points per segment plus the two endpoints).
 - Corrections committed to `main` in `926ff9cfe3ae4c2dd1e51ac9d4f50f3362d5c5a0`.
-- **Verification pending:** user must rerun `pnpm test` against this commit. The suite must not be reported as passing until then.
+- **Verification complete (user-reported):** the user reran `pnpm test` after the assertion corrections and reported 44/44 passing, 0 failures.
+
+
+### 2026-11-30 — Expanded Node suite verified green
+
+- User reran `pnpm test` after pulling the assertion-correction commits.
+- Reported result: **44 tests, 44 passed, 0 failed, 0 skipped, 0 todo** (duration approximately 185 ms).
+- This closes local runtime verification for the current Node test inventory only; it does not imply coverage of browser gestures, renderer/export behavior, or unimplemented features.
+- Next priority: add focused behavioral tests for active toolbar tools, then select and configure a browser automation approach for pointer/keyboard, renderer, and export tests.
