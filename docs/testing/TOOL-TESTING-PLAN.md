@@ -409,3 +409,14 @@ A feature must not be marked complete solely because:
 - Added `tests/integration/editor-workflows.test.js` covering multi-primitive creation, style changes, duplicate/align/distribute/arrange, layer visibility/select-all, path smoothing, multi-selection bounds, delete, and undo/redo.
 - These tests are committed to `main`, but have not been executed in a local project environment during this session. Do not mark them PASS until the user runs `pnpm test`.
 - Browser pointer/keyboard gestures, SVG renderer behavior, file import/export, and Boolean operations remain pending or blocked.
+
+
+### 2026-11-30 — First expanded-suite run and assertion corrections
+
+- User executed the expanded `pnpm test` suite: 44 tests total, 41 passed, 3 failed.
+- Failures were isolated to assumptions in `tests/integration/editor-workflows.test.js`, not runtime exceptions in editor implementation:
+  - History workflow expected the post-transform geometry after undoing the transform. Corrected it to assert the pre-transform geometry with the style command still applied, then undo/redo both commands in sequence.
+  - Layer workflow expected an empty selection after hiding the foreground layer. Corrected it to assert that only the hidden layer's selected shape is removed while the visible background selection remains.
+  - Smooth workflow expected five points. Corrected to six, matching the implemented Chaikin-like pass for a three-point open path (two interpolated points per segment plus the two endpoints).
+- Corrections committed to `main` in `926ff9cfe3ae4c2dd1e51ac9d4f50f3362d5c5a0`.
+- **Verification pending:** user must rerun `pnpm test` against this commit. The suite must not be reported as passing until then.
