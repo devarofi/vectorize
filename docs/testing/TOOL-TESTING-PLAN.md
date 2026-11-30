@@ -1,6 +1,6 @@
 # Vectorize — Automated Tool Testing Plan
 
-> Status: **PLANNED**
+> Status: **IN PROGRESS — expanded Node test suites committed; local execution pending**
 > Scope: a dedicated, repeatable test system for verifying individual tools, combinations of tools, geometry results, rendered output, and end-to-end editing workflows.
 > Guiding principle: tests must verify the resulting document and artwork, not merely that a command was invoked without throwing.
 
@@ -296,21 +296,23 @@ Initial implementation should use Node's `node:test` for pure logic and store te
 **Exit criteria:** implementation is in place with a foundation suite and a multi-command scenario. Runtime verification remains pending because this session has no checked-out working tree or installed project dependencies.
 
 ### Phase 2 — Individual tests for implemented tools
-- [ ] Add tests for every currently enabled toolbar tool.
-- [ ] Add tests for menu commands and Properties controls.
-- [ ] Add edge cases, cancellation behavior, and undo/redo checks.
-- [ ] Add a coverage matrix linking each UI affordance to test files.
+- [x] Add initial unit coverage for pure geometry, hit-testing, viewport math, primitive transforms, visibility, stacking order, and handles.
+- [x] Add integration coverage for multi-shape creation, appearance changes, duplicate/align/distribute/arrange, layer visibility, smooth paths, selection bounds, deletion, and undo/redo.
+- [x] Link current implementation/test status in `docs/testing/TOOL-COVERAGE-MATRIX.md`.
+- [ ] Add dedicated behavior tests for every enabled toolbar tool, including gesture-driven tools.
+- [ ] Add edge cases, cancellation behavior, and undo/redo checks for every mutating command.
+- [ ] Execute the expanded suite locally and resolve any failures.
 
-**Exit criteria:** every enabled tool/command has at least one positive test, one relevant negative/edge case, and history assertions for document mutations.
+**Exit criteria:** NOT YET MET. Current additions cover pure geometry/hit-testing/viewport behavior and several store workflows. Pointer gestures, all active toolbar tools, cancellation, import/export, and renderer behavior still need dedicated tests.
 
 ### Phase 3 — Combination and workflow tests
-- [ ] Add multi-tool integration tests.
+- [x] Add initial store-level multi-tool integration workflows for appearance, transform, duplicate, align, distribute, arrange, layers, smoothing, deletion, and history.
 - [ ] Add cut/copy/paste tests once clipboard semantics are implemented.
-- [ ] Add layer/selection/transform/appearance interaction tests.
+- [x] Add layer/selection/transform/appearance store interaction tests.
 - [ ] Add realistic logo, icon, compound-shape, and export scenarios.
-- [ ] Assert intermediate and final document state.
+- [x] Assert intermediate and final document state for the added workflows.
 
-**Exit criteria:** core workflows are verified end-to-end at the document/store layer.
+**Exit criteria:** PARTIALLY MET. Several core document/store workflows are asserted; pointer-driven E2E, export round-trip, and broader artwork scenarios remain.
 
 ### Phase 4 — Boolean and advanced geometry tests
 - [ ] Specify semantics and operand order for each Boolean/path operation.
@@ -387,13 +389,23 @@ A feature must not be marked complete solely because:
 
 ## 14. Immediate next steps
 
-1. Run `pnpm test` (or `npm test`) in a local checkout to validate the foundation and correct any runtime issues.
-2. Add focused tests for each enabled tool, starting with pure store/document/geometry behavior.
-3. Add browser-driven pointer tests for gesture-only behavior after choosing a browser automation setup.
+1. Run `pnpm test` (or `npm test`) in a local checkout to validate the newly committed suites and report any failures.
+2. Continue focused tests for the remaining enabled tools and menu/Properties commands, prioritizing tool gesture outcomes.
+3. Add browser-driven pointer/keyboard tests and renderer/export verification after choosing a compatible browser automation setup.
 4. Add the first Boolean scenario specification: rectangle + centered circle → subtract. Keep it BLOCKED until a real Boolean engine and API exist.
-5. Expand fill/stroke/transform/export coverage; SVG/PNG browser export tests require browser execution.
+5. Expand SVG/PNG import/export round-trip coverage; browser canvas/download tests require browser execution.
 6. Update this plan and the feature progress document as each phase is completed.
 
 ---
 
 **Definition of done for the testing initiative:** every implemented user-facing tool and command is traceable to meaningful tests; cross-tool workflows verify expected artwork; geometry and visual output are both checked where appropriate; unsupported functionality is explicitly reported rather than silently passing.
+
+
+### 2026-11-30 — Expanded geometry and editor workflow tests committed
+
+- Added `tests/unit/geometry.test.js` covering normalized boxes, containment/tolerance, unions, point-to-segment distance, grid snapping, resize behavior, primitive bounds, translation, and resizing to target bounds.
+- Added `tests/unit/hit-testing.test.js` covering filled/outline rectangles, ellipses, lines, open/closed paths, hidden shapes, topmost hit priority, zoom-scaled tolerance, marquee intersection, and selection handles.
+- Added `tests/unit/viewport.test.js` covering world/screen coordinate round trips, pan, anchored zoom, zoom clamping, and wheel zoom helpers.
+- Added `tests/integration/editor-workflows.test.js` covering multi-primitive creation, style changes, duplicate/align/distribute/arrange, layer visibility/select-all, path smoothing, multi-selection bounds, delete, and undo/redo.
+- These tests are committed to `main`, but have not been executed in a local project environment during this session. Do not mark them PASS until the user runs `pnpm test`.
+- Browser pointer/keyboard gestures, SVG renderer behavior, file import/export, and Boolean operations remain pending or blocked.
