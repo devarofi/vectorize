@@ -616,7 +616,7 @@ The dedicated test plan and current audit live in:
 - [x] Node built-in `node:test` retained; no new dependency
 - [x] Execute `pnpm test` locally and resolve any failures (44/44 passing, user-reported)
 - [x] Add and execute controller-level synthetic event behavior tests for every enabled toolbar tool (included in user-reported 84/84 Node run)
-- [~] Browser pointer/keyboard and renderer tests (Playwright suite added; local execution pending)
+- [x] Browser pointer/keyboard and SVG renderer/file workflow tests (Playwright suite 5/5 passing, user-reported 2026-11-30)
 - [ ] Boolean/path operation tests after the geometry engine is implemented
 
 **Important:** Pathfinder Boolean operations (Unite, Subtract, Intersect, Exclude, Divide, Trim, Merge, Crop, Outline) and Cut/Copy/Paste are not implemented. Their test status is BLOCKED / NOT IMPLEMENTED, not PASS. See the coverage matrix for the audited tool-to-code mapping and required cases.
@@ -650,3 +650,10 @@ Still pending: dedicated browser gesture tests for every active toolbar tool, re
 - The suite is included in the user's subsequent **84/84 passing** Node run.
 - Native browser event behavior, real SVG renderer output, import/export, and visual regression remain future browser-test work.
 \n\n### 2026-11-30 — Browser test layer added\n\n- Added Playwright + Chromium browser automation with `pnpm test:browser`; the Node `pnpm test` command remains separate.\n- Added real-browser scenarios for editor boot, toolbar availability, mouse-driven rectangle creation and ghost preview, selection handles, move, keyboard undo/redo, ellipse/line-specific previews, pointer-cancel cleanup, and SVG import/export download.\n- Added Playwright Vite webServer configuration and ignored generated test reports/results.\n- User-reported Node test result is now **84/84 passing**.\n- Browser tests are committed but have **not yet been executed locally**; install Chromium and run `pnpm test:browser` before marking this milestone verified. PNG canvas export and screenshot baseline comparisons remain future coverage.\n
+
+### 2026-11-30 — Playwright browser suite verified
+
+- User-reported local `pnpm exec playwright test`: **5 passed, 0 failed**.
+- Verified browser boot and toolbar availability; rectangle live preview, creation, selection, movement and undo/redo; ellipse/line previews; pointer cancellation; and SVG import/export download content.
+- The browser test milestone is verified for these five scenarios. PNG canvas export and screenshot-baseline visual regression remain pending.
+- Boolean/pathfinder operations remain NOT IMPLEMENTED/BLOCKED and are not covered by this result.
