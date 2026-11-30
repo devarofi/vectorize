@@ -407,3 +407,57 @@ test('toolbar: keyboard shortcuts select supported tools and ignore typing targe
   h.key('keydown', { key: 'v', target: { tagName: 'INPUT' } });
   assert.equal(h.context.store.activeTool.peek(), 'eraser');
 });
+
+
+test('toolbar: selection resize commits aggregate bounds and supports undo', (t) => {
+  const h = createHarness(t);
+  const shape = rect({ id: 'resize-target', x: 100, y: 100, width: 40, height: 40 });
+  h.context.addShape(shape);
+  h.context.select(shape.id);
+  h.down({ x: 140, y: 140 });
+  h.move({ x: 160, y: 170 });
+  assert.ok(h.context.store.resizePreview.peek());
+  h.up({ x: 160, y: 170 });
+  assert.equal(h.shapes()[0].geometry.width, 60);
+  assert.equal(h.shapes()[0].geometry.height, 70);
+  assert.equal(h.context.store.resizePreview.peek(), null);
+  h.context.undo();
+  assert.equal(h.shapes()[0].geometry.width, 40);
+  assert.equal(h.shapes()[0].geometry.height, 40);
+});
+
+test('toolbar: accidental micro-drags and cancelled creation do not add shapes', async (t) => {
+  await t.test('micro-drag below the minimum size is ignored', (st) => {
+    const h = createHarness(st);
+    h.useTool('rect');
+    h.down({ x: 100, y: 100 });
+    h.move({ x: 101, y: 101 });
+    h.up({ x: 101, y: 101 });
+    assert.equal(h.shapes().length, 0);
+  });
+  await t.test('pointer cancellation hides preview and discards creation', (st) => {
+    const h = createHarness(st);
+    h.useTool('ellipse');
+    h.down({ x: 100, y: 100 });
+    h.move({ x: 180, y: 160 });
+    h.win.dispatch('pointercancel');
+    assert.equal(h.shapes().length, 0);
+    assert.ok(h.calls.some((call) => call.name === 'hideGhost'));
+  });
+});
+
+test('toolbar: Shift-click toggles an object in the current selection', (t) => {
+  const h = createHarness(t);
+  const first = rect({ id: 'toggle-first', x: 100, y: 100, width: 40, height: 40 });
+  const second = rect({ id: 'toggle-second', x: 180, y: 100, width: 40, height: 40 });
+  h.context.addShapes([first, second]);
+  h.down({ x: 120, y: 120 });
+  h.up({ x: 120, y: 120 });
+  assert.deepEqual(h.context.selection, [first.id]);
+  h.down({ x: 200, y: 120 }, { shiftKey: true });
+  h.up({ x: 200, y: 120 }, { shiftKey: true });
+  assert.deepEqual(h.context.selection, [first.id, second.id]);
+  h.down({ x: 200, y: 120 }, { shiftKey: true });
+  h.up({ x: 200, y: 120 }, { shiftKey: true });
+  assert.deepEqual(h.context.selection, [first.id]);
+});
