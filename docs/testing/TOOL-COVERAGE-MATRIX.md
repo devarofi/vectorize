@@ -6,35 +6,36 @@
 
 ## Status legend
 
-- **BEHAVIOR TEST ADDED / EXECUTION PENDING (exact appearance match)** — tool is active; dedicated behavioral test still needs to be added.
-- **BEHAVIOR TEST ADDED / EXECUTION PENDING (anchor order, Enter/Escape, close-to-first)** — only the stated subset is implemented.
+- **IMPLEMENTED / TEST PENDING** — tool is active; dedicated behavioral test still needs to be added.
+- **PARTIAL / TEST PENDING** — only the stated subset is implemented.
 - **DISABLED / NOT IMPLEMENTED** — UI affordance is disabled or the feature has no implementation.
 - **FOUNDATION COVERED** — reusable test infrastructure or an initial scenario exists; full feature coverage is not implied.
-- **PARTIALLY TESTED** — meaningful pure-logic/store behavior is covered, but gesture/browser or edge-case coverage remains.\n- **BEHAVIOR TEST ADDED / EXECUTION PENDING** — controller-level synthetic event tests have been committed; local execution is not yet confirmed.
+- **PARTIALLY TESTED** — meaningful pure-logic/store behavior is covered, but gesture/browser or edge-case coverage remains.
+- **BEHAVIOR TEST ADDED / EXECUTION PENDING** — controller-level synthetic event tests have been committed; local execution is not yet confirmed.
 
 ## 1. Enabled toolbar tools
 
 | UI tool | Active tool ID / interaction route | Current implementation | Required test target | Status |
 |---|---|---|---|---|
 | Selection | `select` | `InteractionController`: hit test, click select, move, resize, marquee | click, additive toggle, deselect, topmost hit, move, resize, cancel, history | BEHAVIOR TEST ADDED / EXECUTION PENDING (click, additive toggle, move, resize, marquee, cancel, history) |
-| Magic Wand | `magicWand` | Interaction controller matches fill, stroke, stroke width, opacity | exact match, partial mismatch, hidden layer, no hit, additive selection | BEHAVIOR TEST ADDED / EXECUTION PENDING (freeform center-in-polygon selection) |
-| Lasso | `lasso` | Interaction controller selects visible objects whose centers fall in polygon | inside/outside, boundary, open/short lasso, additive mode | BEHAVIOR TEST ADDED / EXECUTION PENDING (pointer sampling and path creation) |
-| Pen | `pen` | Click-to-add polyline points; Enter/double-click/close-to-first finishes | anchor order, finish, close, Escape cancel, minimum points | BEHAVIOR TEST ADDED / EXECUTION PENDING (radius and bounds) |
-| Pencil | `pencil` | Freehand pointer samples create open path | sample filtering, minimum points, style, cancel, document validity | BEHAVIOR TEST ADDED / EXECUTION PENDING (reverse drag, ghost, minimum size) |
+| Magic Wand | `magicWand` | Interaction controller matches fill, stroke, stroke width, opacity | exact match, partial mismatch, hidden layer, no hit, additive selection | BEHAVIOR TEST ADDED / EXECUTION PENDING (exact appearance match) |
+| Lasso | `lasso` | Interaction controller selects visible objects whose centers fall in polygon | inside/outside, boundary, open/short lasso, additive mode | BEHAVIOR TEST ADDED / EXECUTION PENDING (freeform center-in-polygon selection) |
+| Pen | `pen` | Click-to-add polyline points; Enter/double-click/close-to-first finishes | anchor order, finish, close, Escape cancel, minimum points | BEHAVIOR TEST ADDED / EXECUTION PENDING (anchor order, Enter/Escape, close-to-first) |
+| Pencil | `pencil` | Freehand pointer samples create open path | sample filtering, minimum points, style, cancel, document validity | BEHAVIOR TEST ADDED / EXECUTION PENDING (pointer sampling and path creation) |
 | Smooth | `smooth` | Store Chaikin pass on selected polyline paths | endpoints, point count, open/closed paths, unsupported selections, undo/redo | BEHAVIOR TEST ADDED / EXECUTION PENDING (gesture dispatch and undo) |
-| Rectangle | `rect` | Drag creates normalized rectangle | normal/reverse drag, exact dimensions, minimum-size rejection, history | BEHAVIOR TEST ADDED / EXECUTION PENDING (center/radii and drag) |
-| Rounded Rectangle | `roundRect` | Rectangle with default proportional corner radius | bounds, radius, style, drag direction | BEHAVIOR TEST ADDED / EXECUTION PENDING (six vertices and closure) |
-| Ellipse | `ellipse` | Drag creates ellipse from bounding box | center/radii, circle constraint behavior, reverse drag, degenerate input | BEHAVIOR TEST ADDED / EXECUTION PENDING (line-specific ghost and endpoints) |
-| Polygon | `polygon` | Six-sided closed polyline path | vertex count, bounds, closed geometry, deterministic orientation | BEHAVIOR TEST ADDED / EXECUTION PENDING (ten vertices and closure) |
-| Star | `star` | Five-point star represented as closed polyline path | ten alternating vertices, inner/outer radii, closure | BEHAVIOR TEST ADDED / EXECUTION PENDING (33-point open path) |
-| Line | `line` | Drag creates two-point line | endpoints, reverse direction, minimum length, stroke-only appearance | BEHAVIOR TEST ADDED / EXECUTION PENDING (10 line objects) |
-| Arc | `arc` | 33-point sampled semicircle path | sample count, endpoints, bounds, open path | BEHAVIOR TEST ADDED / EXECUTION PENDING (97-point open path) |
-| Spiral | `spiral` | 97-point sampled three-turn path | point count, start/end, monotonic radial progression, bounds | BEHAVIOR TEST ADDED / EXECUTION PENDING (5-unit stroke width) |
-| Rectangular Grid | `rectGrid` | One gesture creates 10 line objects (five vertical + five horizontal) | exact count, shared bounds, single history transaction | BEHAVIOR TEST ADDED / EXECUTION PENDING (4 rings + 12 radial lines) |
-| Polar Grid | `polarGrid` | One gesture creates four ellipse rings + 12 radial lines | exact count, ring bounds, radial endpoints, single history transaction | BEHAVIOR TEST ADDED / EXECUTION PENDING (style copied to selection) |
-| Paintbrush | `brush` | Freehand path with fixed 5-unit stroke width | point sampling, width, stroke, cancellation | BEHAVIOR TEST ADDED / EXECUTION PENDING (topmost object deletion) |
-| Eyedropper | `eyedropper` | Samples fill/stroke and other style fields from hit object | source selection, style copy, no hit, target multi-selection | IMPLEMENTED / TEST PENDING |
-| Eraser | `eraser` | Deletes the hit object; not segment erasing | topmost hit, delete selection, no hit, undo/redo | PARTIAL / TEST PENDING |
+| Rectangle | `rect` | Drag creates normalized rectangle | normal/reverse drag, exact dimensions, minimum-size rejection, history | BEHAVIOR TEST ADDED / EXECUTION PENDING (reverse drag, ghost, minimum size) |
+| Rounded Rectangle | `roundRect` | Rectangle with default proportional corner radius | bounds, radius, style, drag direction | BEHAVIOR TEST ADDED / EXECUTION PENDING (radius and bounds) |
+| Ellipse | `ellipse` | Drag creates ellipse from bounding box | center/radii, circle constraint behavior, reverse drag, degenerate input | BEHAVIOR TEST ADDED / EXECUTION PENDING (center/radii and drag) |
+| Polygon | `polygon` | Six-sided closed polyline path | vertex count, bounds, closed geometry, deterministic orientation | BEHAVIOR TEST ADDED / EXECUTION PENDING (six vertices and closure) |
+| Star | `star` | Five-point star represented as closed polyline path | ten alternating vertices, inner/outer radii, closure | BEHAVIOR TEST ADDED / EXECUTION PENDING (ten vertices and closure) |
+| Line | `line` | Drag creates two-point line | endpoints, reverse direction, minimum length, stroke-only appearance | BEHAVIOR TEST ADDED / EXECUTION PENDING (line-specific ghost and endpoints) |
+| Arc | `arc` | 33-point sampled semicircle path | sample count, endpoints, bounds, open path | BEHAVIOR TEST ADDED / EXECUTION PENDING (33-point open path) |
+| Spiral | `spiral` | 97-point sampled three-turn path | point count, start/end, monotonic radial progression, bounds | BEHAVIOR TEST ADDED / EXECUTION PENDING (97-point open path) |
+| Rectangular Grid | `rectGrid` | One gesture creates 10 line objects (five vertical + five horizontal) | exact count, shared bounds, single history transaction | BEHAVIOR TEST ADDED / EXECUTION PENDING (10 line objects) |
+| Polar Grid | `polarGrid` | One gesture creates four ellipse rings + 12 radial lines | exact count, ring bounds, radial endpoints, single history transaction | BEHAVIOR TEST ADDED / EXECUTION PENDING (4 rings + 12 radial lines) |
+| Paintbrush | `brush` | Freehand path with fixed 5-unit stroke width | point sampling, width, stroke, cancellation | BEHAVIOR TEST ADDED / EXECUTION PENDING (5-unit stroke width) |
+| Eyedropper | `eyedropper` | Samples fill/stroke and other style fields from hit object | source selection, style copy, no hit, target multi-selection | BEHAVIOR TEST ADDED / EXECUTION PENDING (style copied to selection) |
+| Eraser | `eraser` | Deletes the hit object; not segment erasing | topmost hit, delete selection, no hit, undo/redo | BEHAVIOR TEST ADDED / EXECUTION PENDING (topmost object deletion) |
 | Hand | `hand` | Pointer drag pans viewport | pan delta, world/screen mapping, pointer cancel | BEHAVIOR TEST ADDED / EXECUTION PENDING (hand drag and Space-drag) |
 | Zoom | `zoom` | Click zoom-in; Shift-click zoom-out | anchor preservation, zoom bounds, reverse zoom | BEHAVIOR TEST ADDED / EXECUTION PENDING (click zoom and wheel zoom) |
 
@@ -74,7 +75,9 @@ Direct Selection, Group Selection, Curvature, Path Eraser, Join, Anchor Point/Ad
 - Geometry suite: `tests/unit/geometry.test.js` (boxes, distances, snapping, resize math, primitive bounds/translation/resizing).
 - Hit-testing suite: `tests/unit/hit-testing.test.js` (primitive hit behavior, visibility, z-order, zoom tolerance, marquee, handles).
 - Viewport suite: `tests/unit/viewport.test.js` (coordinate conversion, pan, anchored zoom, clamping, wheel factor).
-- Editor workflow suite: `tests/integration/editor-workflows.test.js` (primitive creation, appearance, duplicate/align/distribute/arrange, layers, smooth, transform, delete, history).\n- Toolbar interaction suite: `tests/integration/toolbar-interactions.test.js` (controller-level synthetic pointer/keyboard events for all currently active tool routes, selection gestures, preview calls, cancellation, pan/zoom, and history).
+- Editor workflow suite: `tests/integration/editor-workflows.test.js` (primitive creation, appearance, duplicate/align/distribute/arrange, layers, smooth, transform, delete, history).
+- Toolbar interaction suite: `tests/integration/toolbar-interactions.test.js` (controller-level synthetic pointer/keyboard events for active tool routes, selection gestures, preview calls, cancellation, pan/zoom, and history).
+- Toolbar interaction suite: `tests/integration/toolbar-interactions.test.js` (controller-level synthetic pointer/keyboard events for all currently active tool routes, selection gestures, preview calls, cancellation, pan/zoom, and history).
 - Shared helpers: `tests/helpers/editorTestContext.js`, `shapeFactory.js`, `geometryAssertions.js`, `documentAssertions.js`, `svgAssertions.js`.
 - Fixture: `tests/fixtures/basic-shapes.js`.
 - Runner: Node built-in `node:test`, invoked by `npm test` / `pnpm test`.
@@ -82,10 +85,9 @@ Direct Selection, Group Selection, Curvature, Path Eraser, Join, Anchor Point/Ad
 
 ## 4. Browser-only boundaries
 
-The following behaviors require a DOM/browser test layer because they depend on actual pointer events, SVG nodes, browser file APIs, canvas, or downloads:
+The following behaviors still require a real DOM/browser test layer because they depend on browser event dispatch, SVG nodes, browser file APIs, canvas, or downloads:
 
-- Tool gesture routing and ghost previews.
-- Pointer cancellation and keyboard shortcuts.
+- Native pointer capture/bubbling, pointer IDs, browser default behavior, and real DOM ghost/selection preview rendering.
 - SVG renderer DOM reconciliation and gradient nodes.
 - Browser SVG import/export and PNG canvas output.
 - Screenshot/pixel regression.
@@ -109,4 +111,19 @@ Pure geometry, document validation, store mutations, selection, history, and vie
 - `pnpm test`: **44 passed / 44 total**, 0 failed, 0 cancelled, 0 skipped, 0 todo (user-reported local run).
 - Coverage remains partial by design: enabled toolbar gesture behavior, DOM renderer, browser import/export, PNG canvas output, and visual regression still require browser-level tests.
 - Do not interpret the green Node suite as full Illustrator-tool coverage; use the per-tool statuses above as the source of truth.
-\n\n## 7. Toolbar interaction suite — added 2026-11-30\n\n- Added `tests/integration/toolbar-interactions.test.js` using the real `InteractionController`, real editor store/document, and a deterministic event-target/renderer spy harness. No dependency was added.\n- Covered active tool routes: Selection, Magic Wand, Lasso, Pen, Pencil, Smooth, Rectangle, Rounded Rectangle, Ellipse, Polygon, Star, Line, Arc, Spiral, Rectangular Grid, Polar Grid, Paintbrush, Eyedropper, Eraser, Hand, and Zoom.\n- Also covered move/resize/marquee, additive selection, Space-pan, wheel zoom, keyboard tool shortcuts, preview lifecycle, pointer cancellation, minimum-size rejection, and undo for transforms/smoothing.\n- **Status: execution pending.** These tests are Node-level controller tests with synthetic events; they are not a substitute for browser DOM, renderer, or visual regression tests.\n
+
+
+## 7. Toolbar interaction suite — added 2026-11-30
+
+- Added `tests/integration/toolbar-interactions.test.js` using the real `InteractionController`, real editor store/document, and a deterministic event-target/renderer spy harness. No dependency was added.
+- Covered active tool routes: Selection, Magic Wand, Lasso, Pen, Pencil, Smooth, Rectangle, Rounded Rectangle, Ellipse, Polygon, Star, Line, Arc, Spiral, Rectangular Grid, Polar Grid, Paintbrush, Eyedropper, Eraser, Hand, and Zoom.
+- Also covered move/resize/marquee, additive selection, Space-pan, wheel zoom, keyboard tool shortcuts, preview lifecycle, pointer cancellation, minimum-size rejection, and undo for transforms/smoothing.
+- **Status: execution pending.** These tests are Node-level controller tests with synthetic events; they are not a substitute for browser DOM, renderer, or visual regression tests.
+
+
+## 7. Toolbar interaction suite — added 2026-11-30
+
+- Added `tests/integration/toolbar-interactions.test.js` using the real `InteractionController`, real editor store/document, and a deterministic event-target/renderer spy harness. No dependency was added.
+- Covered active tool routes: Selection, Magic Wand, Lasso, Pen, Pencil, Smooth, Rectangle, Rounded Rectangle, Ellipse, Polygon, Star, Line, Arc, Spiral, Rectangular Grid, Polar Grid, Paintbrush, Eyedropper, Eraser, Hand, and Zoom.
+- Also covered move/resize/marquee, additive selection, Space-pan, wheel zoom, keyboard tool shortcuts, preview lifecycle, pointer cancellation, minimum-size rejection, and undo for transforms/smoothing.
+- **Status: execution pending.** These tests are Node-level controller tests with synthetic events; they are not a substitute for browser DOM, renderer, or visual regression tests.
