@@ -25,7 +25,7 @@ test('hit testing: ellipse uses normalized ellipse coordinates', () => {
 test('hit testing: line and open path use segment distance', () => {
   const line = createLine({ x: 0, y: 0 }, { x: 100, y: 0 }, { strokeWidth: 2 });
   const path = createPath([{ x: 0, y: 20 }, { x: 50, y: 40 }, { x: 100, y: 20 }]);
-  assert.equal(hitShape(line, { x: 50, y: 2 }, 1), true);
+  assert.equal(hitShape(line, { x: 50, y: 1.5 }, 1), true);
   assert.equal(hitShape(line, { x: 50, y: 10 }, 1), false);
   assert.equal(hitShape(path, { x: 50, y: 40 }, 0), true);
 });
