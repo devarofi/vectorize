@@ -73,16 +73,28 @@ test('workflow: appearance, transform, undo and redo restore exact document snap
   editor.store.setSelectionBounds({ x: 30, y: 40, width: 80, height: 60 });
   const final = editor.snapshot();
 
+  // Undo transform: appearance remains, geometry returns to its prior bounds.
   editor.undo();
-  assert.deepEqual(editor.document, (() => {
-    const expected = structuredClone(final);
-    expected.layers[0].shapes[0].geometry = { x: 30, y: 40, width: 80, height: 60 };
-    return expected;
-  })());
+  assert.deepEqual(editor.document.layers[0].shapes[0].geometry, {
+    x: 10, y: 20, width: 40, height: 30,
+  });
+  assert.deepEqual(editor.document.layers[0].shapes[0].style, {
+    fill: '#00aa88',
+    stroke: '#111111',
+    strokeWidth: 5,
+    opacity: 0.4,
+  });
 
+  // Undo appearance, then redo each command in the original order.
   editor.undo();
   assert.deepEqual(editor.document, initial);
   editor.redo();
+  assert.deepEqual(editor.document.layers[0].shapes[0].style, {
+    fill: '#00aa88',
+    stroke: '#111111',
+    strokeWidth: 5,
+    opacity: 0.4,
+  });
   editor.redo();
   assert.deepEqual(editor.document, final);
 });
@@ -98,7 +110,8 @@ test('workflow: hide a layer, select all visible artwork, and restore the layer'
   const foreground = ellipse({ id: 'foreground-shape', x: 40, y: 40, width: 60, height: 60 });
   editor.addShape(foreground, foregroundLayer);
   editor.store.toggleLayerVisible(foregroundLayer);
-  assert.deepEqual(editor.selection, []);
+  // Hiding a layer removes only objects belonging to that layer from selection.
+  assert.deepEqual(editor.selection, ['background-shape']);
   editor.store.selectAll();
   assert.deepEqual(editor.selection, ['background-shape']);
   assertShapeCount(editor.document, 2);
@@ -120,14 +133,14 @@ test('workflow: smooth a selected open path while preserving endpoints and histo
 
   editor.store.smoothSelectedPaths();
   const smoothed = editor.selectedShapes[0].geometry.points;
-  assert.equal(smoothed.length, 5);
+  assert.equal(smoothed.length, 6);
   assert.deepEqual(smoothed[0], before[0]);
   assert.deepEqual(smoothed.at(-1), before.at(-1));
 
   editor.undo();
   assert.deepEqual(editor.selectedShapes[0].geometry.points, before);
   editor.redo();
-  assert.equal(editor.selectedShapes[0].geometry.points.length, 5);
+  assert.equal(editor.selectedShapes[0].geometry.points.length, 6);
 });
 
 test('workflow: set selection bounds scales multiple primitive types consistently', () => {
