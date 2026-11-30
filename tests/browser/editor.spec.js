@@ -7,7 +7,7 @@ async function worldPoint(page, x, y) {
   return page.locator('#editor-canvas').evaluate((svg, point) => {
     const rect = svg.getBoundingClientRect();
     const transform = svg.querySelector('.scene')?.getAttribute('transform') || '';
-    const match = transform.match(/translate\\(([-+\\d.e]+),\\s*([-+\\d.e]+)\\)\\s*scale\\(([-+\\d.e]+)/);
+    const match = transform.match(/translate\(([-+\d.e]+),\s*([-+\d.e]+)\)\s*scale\(([-+\d.e]+)/);
     if (!match) throw new Error(`Cannot read scene transform: ${transform}`);
     const [, panX, panY, scale] = match.map(Number);
     return {
@@ -15,15 +15,6 @@ async function worldPoint(page, x, y) {
       y: rect.top + panY + point.y * scale,
     };
   }, { x, y });
-}
-
-async function dragWorld(page, from, to) {
-  const start = await worldPoint(page, from.x, from.y);
-  const end = await worldPoint(page, to.x, to.y);
-  await page.mouse.move(start.x, start.y);
-  await page.mouse.down();
-  await page.mouse.move(end.x, end.y, { steps: 5 });
-  await page.mouse.up();
 }
 
 test.beforeEach(async ({ page }) => {
