@@ -551,7 +551,12 @@ export function duplicateSelected() {
         const copy = cloneDocument(original);
         copy.id = nextId('copy');
         copy.name = `${original.name} copy`;
-        translateShape(copy, 12, 12);
+        const box = shapeBounds(copy);
+        applyBoxToShape(copy, {
+          ...box,
+          x: box.x + 12,
+          y: box.y + 12,
+        });
         layer.shapes.splice(layer.shapes.indexOf(original) + 1, 0, copy);
         copies.push(copy.id);
       }
