@@ -153,27 +153,41 @@ export function createDocument({ name = 'Untitled', width = 1280, height = 800 }
 /** Flatten all shapes across layers, preserving bottom-to-top order. */
 export function allShapes(doc) {
   const out = [];
-  for (const layer of doc.layers) {
-    if (!layer.visible) continue;
-    for (const shape of layer.shapes) {
-      if (shape.visible) out.push(shape);
+  const visit = (nodes, ancestorsVisible = true) => {
+    for (const node of nodes || []) {
+      const visible = ancestorsVisible && node.visible !== false;
+      if (node.kind === 'group') visit(node.children, visible);
+      else if (visible) out.push(node);
     }
-  }
+  };
+  for (const layer of doc.layers) if (layer.visible) visit(layer.shapes);
   return out;
 }
 
-/** Find a shape and its owning layer/index by id. */
+/** Find a primitive or group and its owning sibling array. */
 export function findShape(doc, id) {
   for (let li = 0; li < doc.layers.length; li++) {
     const layer = doc.layers[li];
-    const si = layer.shapes.findIndex((s) => s.id === id);
-    if (si !== -1) return { layer, layerIndex: li, shapeIndex: si, shape: layer.shapes[si] };
+    const visit = (nodes, parent = null, path = []) => {
+      for (let si = 0; si < nodes.length; si++) {
+        const node = nodes[si];
+        if (node.id === id) return { layer, layerIndex: li, shapeIndex: si, shape: node, parent, siblings: nodes, path };
+        if (node.kind === 'group') {
+          const found = visit(node.children, node, [...path, node.id]);
+          if (found) return found;
+        }
+      }
+      return null;
+    };
+    const found = visit(layer.shapes);
+    if (found) return found;
   }
   return null;
 }
 
 /** Axis-aligned world-space bounding box of a single shape. */
 export function shapeBounds(shape) {
+  if (shape.kind === 'group') return unionAll((shape.children || []).map(shapeBounds)) || { x: 0, y: 0, width: 0, height: 0 };
   const g = shape.geometry;
   switch (shape.kind) {
     case 'rect':
@@ -182,9 +196,7 @@ export function shapeBounds(shape) {
       return { x: g.cx - g.rx, y: g.cy - g.ry, width: g.rx * 2, height: g.ry * 2 };
     case 'line':
     case 'path':
-      return unionAll(
-        g.points.map((p) => ({ x: p.x, y: p.y, width: 0, height: 0 }))
-      ) || { x: 0, y: 0, width: 0, height: 0 };
+      return unionAll(g.points.map((p) => ({ x: p.x, y: p.y, width: 0, height: 0 }))) || { x: 0, y: 0, width: 0, height: 0 };
     default:
       return { x: 0, y: 0, width: 0, height: 0 };
   }
@@ -276,54 +288,47 @@ export function validateDocument(value) {
   const validColor = (color) => color === null || (typeof color === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(color));
   if (!value || typeof value !== 'object' || typeof value.id !== 'string' || typeof value.name !== 'string' || !Array.isArray(value.layers) ||
       !finite(value.width) || !finite(value.height) || value.width < 1 || value.height < 1 ||
-      value.width > 100000 || value.height > 100000) {
-    throw new TypeError('Invalid Vectorize document dimensions or layers');
-  }
+      value.width > 100000 || value.height > 100000) throw new TypeError('Invalid Vectorize document dimensions or layers');
   const ids = new Set();
-  for (const layer of value.layers) {
-    if (!layer || typeof layer.id !== 'string' || typeof layer.name !== 'string' ||
-        typeof layer.visible !== 'boolean' || !Array.isArray(layer.shapes)) {
-      throw new TypeError('Invalid layer data');
+  const validateNode = (node) => {
+    if (!node || typeof node.id !== 'string' || typeof node.name !== 'string' || typeof node.visible !== 'boolean') throw new TypeError('Invalid object data');
+    if (ids.has(node.id)) throw new TypeError('Duplicate document ID');
+    ids.add(node.id);
+    if (node.kind === 'group') {
+      if (!Array.isArray(node.children) || typeof node.locked !== 'boolean') throw new TypeError('Invalid group data');
+      node.children.forEach(validateNode);
+      return;
     }
+    if (!['rect', 'ellipse', 'line', 'path'].includes(node.kind) || !node.style || !node.geometry) throw new TypeError('Invalid shape data');
+    if (node.rotation != null && !finite(node.rotation)) throw new TypeError('Invalid shape rotation');
+    const style = node.style;
+    if (!validColor(style.fill) || !validColor(style.stroke) || !finite(style.strokeWidth) || style.strokeWidth < 0 ||
+        !finite(style.opacity) || style.opacity < 0 || style.opacity > 1 ||
+        !['butt', 'round', 'square'].includes(style.strokeLinecap || 'butt') ||
+        !['miter', 'round', 'bevel'].includes(style.strokeLinejoin || 'miter') ||
+        !['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'difference', 'exclusion'].includes(style.blendMode || 'normal') ||
+        (style.strokeDasharray != null && (typeof style.strokeDasharray !== 'string' || !/^[0-9. ]+$/.test(style.strokeDasharray)))) throw new TypeError('Invalid shape appearance');
+    const gradient = style.fillGradient;
+    if (gradient != null && (!['linear', 'radial'].includes(gradient.type) || !finite(gradient.angle) ||
+        !Array.isArray(gradient.stops) || gradient.stops.length < 2 ||
+        gradient.stops.some((stop) => !stop || !finite(stop.offset) || stop.offset < 0 || stop.offset > 1 ||
+          !validColor(stop.color) || !finite(stop.opacity ?? 1) || (stop.opacity ?? 1) < 0 || (stop.opacity ?? 1) > 1))) throw new TypeError('Invalid gradient appearance');
+    const g = node.geometry;
+    const nums = node.kind === 'rect' ? [g.x, g.y, g.width, g.height, g.rx ?? 0, g.ry ?? 0] :
+      node.kind === 'ellipse' ? [g.cx, g.cy, g.rx, g.ry] : [];
+    if (nums.some((number) => !finite(number)) || (node.kind === 'rect' && (g.width < 0 || g.height < 0 || (g.rx ?? 0) < 0 || (g.ry ?? 0) < 0)) ||
+        (node.kind === 'ellipse' && (g.rx < 0 || g.ry < 0))) throw new TypeError('Invalid shape geometry');
+    if (node.kind === 'line' && (!Array.isArray(g.points) || g.points.length !== 2)) throw new TypeError('Invalid line points');
+    if (node.kind === 'path' && (!Array.isArray(g.points) || g.points.length < 2 || typeof g.closed !== 'boolean')) throw new TypeError('Invalid path points');
+    if (node.kind === 'line' || node.kind === 'path') {
+      if (g.points.some((point) => !point || !finite(point.x) || !finite(point.y))) throw new TypeError('Invalid path coordinates');
+    }
+  };
+  for (const layer of value.layers) {
+    if (!layer || typeof layer.id !== 'string' || typeof layer.name !== 'string' || typeof layer.visible !== 'boolean' || !Array.isArray(layer.shapes)) throw new TypeError('Invalid layer data');
     if (ids.has(layer.id)) throw new TypeError('Duplicate document ID');
     ids.add(layer.id);
-    for (const shape of layer.shapes) {
-      if (!shape || typeof shape.id !== 'string' || typeof shape.name !== 'string' ||
-          typeof shape.visible !== 'boolean' || !['rect', 'ellipse', 'line', 'path'].includes(shape.kind) ||
-          !shape.style || !shape.geometry) throw new TypeError('Invalid shape data');
-      if (ids.has(shape.id)) throw new TypeError('Duplicate document ID');
-      ids.add(shape.id);
-      if (shape.rotation != null && !finite(shape.rotation)) throw new TypeError('Invalid shape rotation');
-      const style = shape.style;
-      if (!validColor(style.fill) || !validColor(style.stroke) ||
-          !finite(style.strokeWidth) || style.strokeWidth < 0 ||
-          !finite(style.opacity) || style.opacity < 0 || style.opacity > 1 ||
-          !['butt', 'round', 'square'].includes(style.strokeLinecap || 'butt') ||
-          !['miter', 'round', 'bevel'].includes(style.strokeLinejoin || 'miter') ||
-          !['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'difference', 'exclusion'].includes(style.blendMode || 'normal') ||
-          (style.strokeDasharray != null && (typeof style.strokeDasharray !== 'string' || !/^[0-9. ]+$/.test(style.strokeDasharray)))) {
-        throw new TypeError('Invalid shape appearance');
-      }
-      const gradient = style.fillGradient;
-      if (gradient != null) {
-        if (!gradient || !['linear', 'radial'].includes(gradient.type) || !finite(gradient.angle) ||
-            !Array.isArray(gradient.stops) || gradient.stops.length < 2 ||
-            gradient.stops.some((stop) => !stop || !finite(stop.offset) || stop.offset < 0 || stop.offset > 1 ||
-              (typeof stop.color !== 'string' || !validColor(stop.color)) || !finite(stop.opacity ?? 1) || (stop.opacity ?? 1) < 0 || (stop.opacity ?? 1) > 1)) {
-          throw new TypeError('Invalid gradient appearance');
-        }
-      }
-      const g = shape.geometry;
-      const nums = shape.kind === 'rect' ? [g.x, g.y, g.width, g.height, g.rx ?? 0, g.ry ?? 0] :
-        shape.kind === 'ellipse' ? [g.cx, g.cy, g.rx, g.ry] : [];
-      if (nums.some((number) => !finite(number)) || (shape.kind === 'rect' && (g.width < 0 || g.height < 0 || g.rx < 0 || g.ry < 0)) ||
-          (shape.kind === 'ellipse' && (g.rx < 0 || g.ry < 0))) throw new TypeError('Invalid shape geometry');
-      if (shape.kind === 'line' && (!Array.isArray(g.points) || g.points.length !== 2)) throw new TypeError('Invalid line points');
-      if (shape.kind === 'path' && (!Array.isArray(g.points) || g.points.length < 2 || typeof g.closed !== 'boolean')) throw new TypeError('Invalid path points');
-      if (shape.kind === 'line' || shape.kind === 'path') {
-        if (g.points.some((point) => !point || !finite(point.x) || !finite(point.y))) throw new TypeError('Invalid path coordinates');
-      }
-    }
+    layer.shapes.forEach(validateNode);
   }
   return cloneDocument(value);
 }
