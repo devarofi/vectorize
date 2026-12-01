@@ -397,6 +397,9 @@ export class SvgRenderer {
     rect.setAttribute('y', fmt(tl.y));
     rect.setAttribute('width', fmt(width));
     rect.setAttribute('height', fmt(height));
+    const radius = kind === 'roundRect' ? Math.min(width, height) * 0.12 : 0;
+    rect.setAttribute('rx', fmt(radius));
+    rect.setAttribute('ry', fmt(radius));
     rect.setAttribute('visibility', 'visible');
   }
 
