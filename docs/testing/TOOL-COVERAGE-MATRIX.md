@@ -126,7 +126,7 @@ Pure geometry, document validation, store mutations, selection, history, and vie
 
 ## 9. Original browser execution verified — 2026-11-30
 
-User-reported local command: `pnpm exec playwright test` — **5 passed, 0 failed**.
+User-reported local command: `pnpm test:browser` — **5 passed, 0 failed**.
 
 | Browser scenario | Verified result |
 |---|---|
@@ -149,12 +149,12 @@ PNG export and screenshot pixel assertions are VERIFIED. An SVG-backed golden vi
 | Golden visual baseline | Independent SVG reference rasterized against a browser screenshot; channel tolerance 10, max 0.2% differing pixels | ADDED / EXECUTION PENDING |
 | Cross-browser visual regression | Compare Chromium, Firefox, and WebKit output | NOT COVERED |
 
-User-reported local command on 2026-12-01: `pnpm exec playwright test` — **8 passed, 0 failed**, before the ninth golden-baseline test was added. Run `pnpm test:browser` to verify the current nine-test suite. The golden visual comparison is ADDED / EXECUTION PENDING; cross-browser visual regression remains NOT COVERED.
+User-reported local command on 2026-12-01: `pnpm test:browser` — **8 passed, 0 failed**, before the ninth golden-baseline test was added. Run `pnpm test:browser` to verify the current nine-test suite. The golden visual comparison is ADDED / EXECUTION PENDING; cross-browser visual regression remains NOT COVERED.
 
 
 ## 11. Expanded browser suite execution verified — 2026-12-01
 
-User-reported local command: `pnpm exec playwright test` — **8 passed, 0 failed**. This verifies the three added scenarios for PNG raster export and pixel content, PNG encoding failure handling, and rendered-canvas screenshot pixels, in addition to the original five browser workflows. The SVG-backed golden visual baseline has been added and awaits execution; cross-browser comparisons remain future work.
+User-reported local command: `pnpm test:browser` — **8 passed, 0 failed**. This verifies the three added scenarios for PNG raster export and pixel content, PNG encoding failure handling, and rendered-canvas screenshot pixels, in addition to the original five browser workflows. The SVG-backed golden visual baseline has been added and awaits execution; cross-browser comparisons remain future work.
 
 
 ## 12. Golden visual baseline — added 2026-12-01
@@ -231,4 +231,4 @@ New tests added:
 | Curved path rendering and hit-testing | cubic path hit tests | document handle persistence | SVG cubic import/export round-trip | Added; local run pending |
 | Add/Delete Anchor tools | insertion/removal helper tests | store commands/history | browser tool gestures | Added; local run pending |
 
-The P0/P1 tests were added in the implementation commits. They are not verified until the user runs both `pnpm test` and `pnpm exec playwright test`.
+The P0/P1 tests were added in the implementation commits. They are not verified until the user runs both `pnpm test` and `pnpm test:browser`.
