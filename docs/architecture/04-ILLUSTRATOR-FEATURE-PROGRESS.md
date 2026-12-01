@@ -802,7 +802,7 @@ Fixes committed:
 - [x] Add a selection-aware contextual taskbar above the canvas.
 - [x] Expose Group for multi-selection, Ungroup for a selected group, and Duplicate/Arrange/Delete actions for a non-empty selection.
 - [x] Route taskbar actions through existing editor commands so document operations retain their undo/redo behavior.
-- [x] Add browser tests for keyboard flyout navigation, Escape/focus restoration, and contextual Group/Ungroup actions.
+- [x] Add browser tests for keyboard flyout navigation, Escape/focus restoration, contextual Duplicate with Undo, and Group/Ungroup actions.
 
 ### Remaining P2 work
 - [ ] Move disabled/planned tools into appropriately organized disabled flyouts or remove them from the compact toolbar, then polish family layout and active-tool indicators.
@@ -813,3 +813,10 @@ Fixes committed:
 - [ ] Add keyboard shortcuts and accessible focus order for the contextual taskbar.
 
 **Status:** P2 is in progress. This increment provides working flyout menus and a contextual action strip, but it does not complete the consolidated Illustrator-style toolbar or the full contextual workflow.
+
+
+## Verification snapshot — 2026-12-01
+
+- **P0/P1 integration slice:** user-reported `pnpm test` = 119 passed / 0 failed; `pnpm test:browser` = 14 passed / 0 failed. This verifies the integrated P0/P1 test set at that point, not every remaining P0/P1 roadmap item.
+- **P2 flyout/contextual-taskbar tests:** committed after the 14-pass browser run; local execution is pending.
+- **Latest-main verification:** still required after P2 additions. Run `pnpm test` and `pnpm test:browser` against the latest `main` before marking P2 verified.
