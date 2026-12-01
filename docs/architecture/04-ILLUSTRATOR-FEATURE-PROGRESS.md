@@ -725,3 +725,9 @@ The interaction UX contract is now centralized instead of being reimplemented in
 - [x] Escape / pointer cancellation discards the preview and leaves the document unchanged.
 - [x] Show a grab cursor when hovering the rotation grip.
 - [ ] Browser and Node tests are added in this commit; awaiting the user's local test run.
+
+
+### Rotation renderer regression fix — 2026-12-01
+
+- [x] When a shape changes its SVG element type (for example, `rect` to editable `path` during rotation), remove the old SVG node before registering the replacement.
+- [x] Browser regression asserts exactly one canvas node remains for the object after rotation and after undo, preventing stale duplicate `data-id` nodes.
