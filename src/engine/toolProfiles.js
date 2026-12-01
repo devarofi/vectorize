@@ -29,7 +29,7 @@ const active = (group, gesture, preview, options = {}) =>
 
 export const TOOL_PROFILES = Object.freeze({
   // Selection and navigation.
-  select: active('selection', 'click-drag', { kind: 'transform', realtime: true, handles: 'bounds' }, { snapping: true, commit: 'pointerup', cursor: 'default' }),
+  select: active('selection', 'click-drag', { kind: 'transform', realtime: true, handles: 'bounds+rotation' }, { snapping: true, commit: 'pointerup', cursor: 'default' }),
   directSelect: profile('selection', 'click-drag', { kind: 'path-edit', realtime: true, anchors: 'all', handles: 'bezier', guides: true }, { snapping: true, commit: 'pointerup' }),
   groupSelect: profile('selection', 'click', { kind: 'highlight', realtime: false }, { commit: 'immediate' }),
   magicWand: active('selection', 'click', { kind: 'highlight' }, { commit: 'immediate' }),
