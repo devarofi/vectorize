@@ -49,7 +49,7 @@ The Playwright config starts the Vite dev server at `http://127.0.0.1:4173`. Bro
 
 ## Latest local run
 
-As reported by the user, `pnpm test` completed with **84 passed, 0 failed, 0 skipped**. On 2026-12-01, the user reported `pnpm exec playwright test` completed with **8 passed, 0 failed** before the golden visual baseline test was added. The user subsequently reported 9/9 browser tests passing, before the interaction-feedback changes. The suite now includes a tenth browser test for profile-driven geometry ghosts and live dimension feedback; rerun locally after pulling the latest commits.
+As reported by the user, `pnpm test` completed with **84 passed, 0 failed, 0 skipped**. On 2026-12-01, the user reported `pnpm test:browser` completed with **8 passed, 0 failed** before the golden visual baseline test was added. The user subsequently reported 9/9 browser tests passing, before the interaction-feedback changes. The suite now includes a tenth browser test for profile-driven geometry ghosts and live dimension feedback; rerun locally after pulling the latest commits.
 
 ## Current coverage boundary
 
@@ -88,7 +88,7 @@ The suite now includes:
 Run both suites after each phase:
 ```sh
 pnpm test
-pnpm exec playwright test
+pnpm test:browser
 ```
 
 The tests in this increment are committed but still require a local execution result before this phase can be marked verified.
