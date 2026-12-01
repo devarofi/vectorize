@@ -315,7 +315,8 @@ export class SvgRenderer {
         }
         this.handleGroup.removeAttribute('display');
         const center = worldToScreen(vp, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
-        const rotationAnchor = { x: center.x, y: tl.y - 28 };
+        center.x += ox; center.y += oy;
+        const rotationAnchor = { x: center.x, y: tl.y + oy - 28 };
         this.overlay.rotationStem.setAttribute('x1', fmt(center.x));
         this.overlay.rotationStem.setAttribute('y1', fmt(tl.y));
         this.overlay.rotationStem.setAttribute('x2', fmt(rotationAnchor.x));
