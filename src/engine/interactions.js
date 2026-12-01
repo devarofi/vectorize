@@ -362,15 +362,6 @@ export class InteractionController {
     }
 
     switch (g.mode) {
-      case 'anchor-edit': {
-        const position = this.#world(e);
-        const points = g.handle
-          ? moveAnchorHandle(g.originalPoints, g.index, g.handle, position, { mirrored: g.mirrored || e.altKey })
-          : moveAnchor(g.originalPoints, g.index, position);
-        store.commitPathEdit(g.shapeId, points, g.handle ? 'Edit Bézier handle' : 'Move path anchor');
-        this.renderer.render();
-        break;
-      }
       case 'pan': {
         const dx = screen.x - g.last.x;
         const dy = screen.y - g.last.y;
