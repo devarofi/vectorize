@@ -3,6 +3,25 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+const browserFixtureSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480" viewBox="0 0 640 480"><rect x="20" y="30" width="120" height="80" fill="#ff0000"/><ellipse cx="240" cy="120" rx="50" ry="35" fill="#00aa00"/></svg>';
+
+async function samplePngPixels(page, png, points) {
+  return page.evaluate(async ({ dataUrl, samples }) => {
+    const image = new Image();
+    image.src = dataUrl;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    context.drawImage(image, 0, 0);
+    return samples.map(({ x, y }) => Array.from(context.getImageData(x, y, 1, 1).data));
+  }, {
+    dataUrl: `data:image/png;base64,${png.toString('base64')}`,
+    samples: points,
+  });
+}
+
 async function worldPoint(page, x, y) {
   return page.locator('#editor-canvas').evaluate((svg, point) => {
     const rect = svg.getBoundingClientRect();
@@ -114,8 +133,86 @@ test('pointer cancellation clears an in-progress shape preview without creating 
   await page.mouse.up();
 });
 
+test('PNG export downloads a valid raster with document dimensions and artwork pixels', async ({ page }) => {
+  await page.locator('#open-svg-input').setInputFiles({
+    name: 'browser-fixture.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from(browserFixtureSvg),
+  });
+  await expect(page.locator('#editor-canvas [data-id]')).toHaveCount(2);
+
+  await page.locator('[data-menu="File"]').click();
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('[data-command="png"]').click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('browser-fixture.png');
+
+  const directory = await mkdtemp(path.join(tmpdir(), 'vectorize-png-'));
+  try {
+    const output = path.join(directory, download.suggestedFilename());
+    await download.saveAs(output);
+    const png = await readFile(output);
+    expect(png.subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+    expect(png.readUInt32BE(16)).toBe(640);
+    expect(png.readUInt32BE(20)).toBe(480);
+
+    const pixels = await samplePngPixels(page, png, [
+      { x: 80, y: 70 },
+      { x: 240, y: 120 },
+      { x: 500, y: 400 },
+    ]);
+    expect(pixels).toEqual([
+      [255, 0, 0, 255],
+      [0, 170, 0, 255],
+      [0, 0, 0, 0],
+    ]);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('PNG export reports a failure when the browser cannot encode the canvas', async ({ page }) => {
+  await page.evaluate(() => {
+    HTMLCanvasElement.prototype.toBlob = function toBlob(callback) {
+      callback(null);
+    };
+  });
+  await page.locator('[data-menu="File"]').click();
+  const dialogPromise = page.waitForEvent('dialog');
+  await page.locator('[data-command="png"]').click();
+  const dialog = await dialogPromise;
+  expect(dialog.message()).toBe('PNG export failed.');
+  await dialog.accept();
+});
+
+test('SVG renderer paints imported artwork with expected pixels in a real browser screenshot', async ({ page }) => {
+  await page.locator('#open-svg-input').setInputFiles({
+    name: 'visual-fixture.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from(browserFixtureSvg),
+  });
+  await expect(page.locator('#editor-canvas [data-id]')).toHaveCount(2);
+
+  const canvas = page.locator('#editor-canvas');
+  const bounds = await canvas.boundingBox();
+  const screenshot = await canvas.screenshot();
+  const rectPoint = await worldPoint(page, 80, 70);
+  const ellipsePoint = await worldPoint(page, 240, 120);
+  const artboardPoint = await worldPoint(page, 500, 400);
+  const samples = [rectPoint, ellipsePoint, artboardPoint].map((point) => ({
+    x: Math.round(point.x - bounds.x),
+    y: Math.round(point.y - bounds.y),
+  }));
+  const pixels = await samplePngPixels(page, screenshot, samples);
+  expect(pixels).toEqual([
+    [255, 0, 0, 255],
+    [0, 170, 0, 255],
+    [255, 255, 255, 255],
+  ]);
+});
+
 test('SVG import creates real shapes and SVG export downloads a valid document', async ({ page }) => {
-  const svgSource = '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480" viewBox="0 0 640 480"><rect x="20" y="30" width="120" height="80" fill="#ff0000"/><ellipse cx="240" cy="120" rx="50" ry="35" fill="#00aa00"/></svg>';
+  const svgSource = browserFixtureSvg;
   await page.locator('#open-svg-input').setInputFiles({
     name: 'browser-fixture.svg',
     mimeType: 'image/svg+xml',
