@@ -303,7 +303,7 @@ Pure logic, store tests, and controller-level interaction tests use Node's `node
 - [x] Add representative edge cases, cancellation behavior, and undo/redo checks for mutating gestures; expand per-tool edge cases after the first run.
 - [x] Execute the expanded suite locally and resolve any failures (user-reported: 44/44 passing on 2026-11-30).
 
-**Exit criteria:** MET for the current implemented-tool test inventory. The user reported 84/84 Node tests and 5/5 Playwright browser tests passing locally on 2026-11-30. This does not imply complete feature coverage; unimplemented tools and visual regression remain outside the verified scope.
+**Exit criteria:** MET for the current implemented-tool test inventory. The user reported 84/84 Node tests and 5/5 Playwright browser tests passing locally on 2026-11-30. This does not imply complete feature coverage; unimplemented tools, golden screenshot baselines, and cross-browser visual diffs remain outside the verified scope.
 
 ### Phase 3 — Combination and workflow tests
 - [x] Add initial store-level multi-tool integration workflows for appearance, transform, duplicate, align, distribute, arrange, layers, smoothing, deletion, and history.
