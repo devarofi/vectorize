@@ -492,3 +492,46 @@ test('selection rotation handle rotates the selected object and supports undo', 
   await expect(object).toHaveJSProperty('tagName', 'rect');
   await expect(page.locator(`#editor-canvas [data-id="${objectId}"]`)).toHaveCount(1);
 });
+
+
+test('group and ungroup update SVG hierarchy and the Layers object tree', async ({ page }) => {
+  await page.locator('[data-tool="rect"]').click();
+  for (const [x, y] of [[100, 100], [240, 100]]) {
+    const start = await worldPoint(page, x, y);
+    const end = await worldPoint(page, x + 70, y + 60);
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 3 });
+    await page.mouse.up();
+  }
+
+  await page.locator('[data-tool="select"]').click();
+  let first = await worldPoint(page, 135, 130);
+  let second = await worldPoint(page, 275, 130);
+  await page.mouse.click(first.x, first.y);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(second.x, second.y);
+  await page.keyboard.up('Shift');
+  await expect(page.locator('#editor-canvas .sel-outline')).toHaveAttribute('visibility', 'visible');
+
+  await page.locator('[data-panel-tab="layers"]').click();
+  await page.locator('[data-menu="Object"]').click();
+  await page.locator('[data-command="group"]').click();
+
+  const group = page.locator('#editor-canvas g[data-id]');
+  await expect(group).toHaveCount(1);
+  await expect(group.locator(':scope > rect, :scope > ellipse')).toHaveCount(2);
+  await expect(page.locator('.layer-object-tree .layer-object-row')).toHaveCount(1);
+  await expect(page.locator('.layer-object-row .layer-object-select')).toContainText('Group');
+
+  await page.locator('[data-menu="Object"]').click();
+  await page.locator('[data-command="ungroup"]').click();
+  await expect(page.locator('#editor-canvas g[data-id]')).toHaveCount(0);
+  await expect(page.locator('#editor-canvas [data-id]')).toHaveCount(2);
+  await expect(page.locator('.layer-object-tree .layer-object-row')).toHaveCount(2);
+
+  await page.keyboard.press('Control+z');
+  await expect(page.locator('#editor-canvas g[data-id]')).toHaveCount(1);
+  await page.keyboard.press('Control+y');
+  await expect(page.locator('#editor-canvas g[data-id]')).toHaveCount(0);
+});
