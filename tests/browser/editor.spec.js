@@ -23,11 +23,21 @@ async function samplePngPixels(page, png, points) {
 }
 
 async function compareCanvasScreenshotToSvgBaseline(page, screenshot, baselineSvg) {
-  const liveScene = await page.locator('#editor-canvas').evaluate((svg) => ({
-    viewBox: svg.getAttribute('viewBox'),
-    artboardTransform: svg.querySelector('.artboard')?.getAttribute('transform') || '',
-    sceneTransform: svg.querySelector('.scene')?.getAttribute('transform') || '',
-  }));
+  const liveScene = await page.locator('#editor-canvas').evaluate((svg) => {
+    const svgBounds = svg.getBoundingClientRect();
+    const artboardBounds = svg.querySelector('.artboard').getBoundingClientRect();
+    return {
+      viewBox: svg.getAttribute('viewBox'),
+      artboardTransform: svg.querySelector('.artboard')?.getAttribute('transform') || '',
+      sceneTransform: svg.querySelector('.scene')?.getAttribute('transform') || '',
+      artboardPixelBounds: {
+        left: artboardBounds.left - svgBounds.left,
+        top: artboardBounds.top - svgBounds.top,
+        right: artboardBounds.right - svgBounds.left,
+        bottom: artboardBounds.bottom - svgBounds.top,
+      },
+    };
+  });
 
   return page.evaluate(async ({ screenshotDataUrl, baselineSource, liveScene }) => {
     const loadImage = async (src) => {
@@ -75,24 +85,37 @@ async function compareCanvasScreenshotToSvgBaseline(page, screenshot, baselineSv
       context.drawImage(expectedImage, 0, 0, canvas.width, canvas.height);
       const expectedPixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
 
+      // The screenshot also contains the editor's CSS grid/background behind
+      // the transparent SVG. The golden reference intentionally covers artwork
+      // only, so compare the artboard's visible bounds rather than the workspace.
+      const bounds = liveScene.artboardPixelBounds;
+      const left = Math.max(0, Math.floor(bounds.left));
+      const top = Math.max(0, Math.floor(bounds.top));
+      const right = Math.min(canvas.width, Math.ceil(bounds.right));
+      const bottom = Math.min(canvas.height, Math.ceil(bounds.bottom));
       let differentPixels = 0;
+      let comparedPixels = 0;
       let maximumChannelDifference = 0;
-      for (let index = 0; index < actualPixels.length; index += 4) {
-        let pixelDifference = false;
+      for (let y = top; y < bottom; y += 1) {
+        for (let x = left; x < right; x += 1) {
+          const index = (y * canvas.width + x) * 4;
+          comparedPixels += 1;
+          let pixelDifference = false;
         for (let channel = 0; channel < 4; channel += 1) {
           const difference = Math.abs(actualPixels[index + channel] - expectedPixels[index + channel]);
           maximumChannelDifference = Math.max(maximumChannelDifference, difference);
           if (difference > 10) pixelDifference = true;
         }
-        if (pixelDifference) differentPixels += 1;
+          if (pixelDifference) differentPixels += 1;
+        }
       }
 
       return {
         width: canvas.width,
         height: canvas.height,
         differentPixels,
-        totalPixels: canvas.width * canvas.height,
-        diffRatio: differentPixels / (canvas.width * canvas.height),
+        totalPixels: comparedPixels,
+        diffRatio: comparedPixels ? differentPixels / comparedPixels : 1,
         maximumChannelDifference,
         expectedPngBase64: canvas.toDataURL('image/png').split(',')[1],
       };
@@ -317,7 +340,7 @@ test('SVG renderer matches the approved visual baseline within the pixel-diff to
 
   expect(
     comparison.diffRatio,
-    `Visual diff ${(comparison.diffRatio * 100).toFixed(3)}% (${comparison.differentPixels}/${comparison.totalPixels} pixels), max channel delta ${comparison.maximumChannelDifference}; allowed 0.200%`,
+    `Artboard visual diff ${(comparison.diffRatio * 100).toFixed(3)}% (${comparison.differentPixels}/${comparison.totalPixels} compared pixels), max channel delta ${comparison.maximumChannelDifference}; allowed 0.200%`,
   ).toBeLessThanOrEqual(0.002);
 });
 
