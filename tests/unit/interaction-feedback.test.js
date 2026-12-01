@@ -45,8 +45,8 @@ test('clearTransient hides every overlay and resets active feedback state', () =
   feedback.showGuides([]);
   feedback.showBrushCursor({ x: 0, y: 0 }, 1);
   feedback.clearTransient();
-  assert.deepEqual(calls.slice(-6).map((call) => call.name), [
-    'hideGhost', 'hideMarquee', 'hidePenPreview', 'hideAnchors', 'hideGuides', 'hideBrushCursor',
+  assert.deepEqual(calls.slice(-7).map((call) => call.name), [
+    'hideGhost', 'hideMarquee', 'hidePenPreview', 'hideAnchors', 'hideGuides', 'hideBrushCursor', 'hideDimensions',
   ]);
   assert.equal(feedback.active.size, 0);
 });
