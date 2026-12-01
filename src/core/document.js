@@ -45,13 +45,24 @@ export const DEFAULT_STYLE = Object.freeze({
  * rect    geometry: { x, y, width, height }
  * ellipse geometry: { cx, cy, rx, ry }
  * line    geometry: { points: [{x,y}, {x,y}] }
- * path    geometry: { points: [{x,y}, ...], closed: boolean }
+ * path    geometry: { points: [{x,y,inHandle?,outHandle?}, ...], closed: boolean }
+ * group   children: DocumentNode[] (nested group or primitive shape)
+ *
+ * @typedef {Object} GroupNode
+ * @property {string} id
+ * @property {'group'} kind
+ * @property {string} name
+ * @property {boolean} visible
+ * @property {boolean} locked
+ * @property {(Shape|GroupNode)[]} children
+ *
+ * @typedef {Shape|GroupNode} DocumentNode
  *
  * @typedef {Object} Layer
  * @property {string} id
  * @property {string} name
  * @property {boolean} visible
- * @property {Shape[]} shapes           bottom-to-top draw order inside layer
+ * @property {DocumentNode[]} shapes    bottom-to-top draw order inside layer
  *
  * @typedef {Object} Document
  * @property {string} id
