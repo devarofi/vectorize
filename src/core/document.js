@@ -217,6 +217,7 @@ export function boundsOf(shapes) {
 
 /** Translate a shape's geometry by (dx, dy). Mutates `shape`. */
 export function translateShape(shape, dx, dy) {
+  if (shape.kind === 'group') { (shape.children || []).forEach((child) => translateShape(child, dx, dy)); return shape; }
   const g = shape.geometry;
   switch (shape.kind) {
     case 'rect':
@@ -232,6 +233,10 @@ export function translateShape(shape, dx, dy) {
       for (const p of g.points) {
         p.x = round(p.x + dx);
         p.y = round(p.y + dy);
+        for (const handle of ['inHandle', 'outHandle']) if (p[handle]) {
+          p[handle].x = round(p[handle].x + dx);
+          p[handle].y = round(p[handle].y + dy);
+        }
       }
       break;
   }
@@ -267,10 +272,12 @@ export function resizeShapeToBox(shape, target) {
     }
     case 'line':
     case 'path':
-      for (const p of g.points) {
-        p.x = round(target.x + (p.x - src.x) * sx);
-        p.y = round(target.y + (p.y - src.y) * sy);
-      }
+      const mapPoint = (p) => ({ x: round(target.x + (p.x - src.x) * sx), y: round(target.y + (p.y - src.y) * sy) });
+      g.points = g.points.map((p) => ({
+        ...mapPoint(p),
+        ...(p.inHandle ? { inHandle: mapPoint(p.inHandle) } : {}),
+        ...(p.outHandle ? { outHandle: mapPoint(p.outHandle) } : {}),
+      }));
       break;
   }
   return shape;
