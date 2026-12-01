@@ -53,8 +53,19 @@ export function insertAnchor(points, segmentIndex, t = 0.5) {
   if (segmentIndex < 0 || segmentIndex >= next.length - 1) return next;
   const a = next[segmentIndex], b = next[segmentIndex + 1];
   const ratio = Math.max(0, Math.min(1, Number(t) || 0));
-  const lerp = (p, q) => p + (q - p) * ratio;
-  next.splice(segmentIndex + 1, 0, { x: lerp(a.x, b.x), y: lerp(a.y, b.y) });
+  const lerp = (p, q) => ({ x: p.x + (q.x - p.x) * ratio, y: p.y + (q.y - p.y) * ratio });
+  if (!a.outHandle && !b.inHandle) {
+    next.splice(segmentIndex + 1, 0, lerp(a, b));
+    return next;
+  }
+  // De Casteljau subdivision keeps the original cubic curve exactly intact.
+  const p0 = a, p1 = a.outHandle || a, p2 = b.inHandle || b, p3 = b;
+  const q0 = lerp(p0, p1), q1 = lerp(p1, p2), q2 = lerp(p2, p3);
+  const r0 = lerp(q0, q1), r1 = lerp(q1, q2);
+  const anchor = lerp(r0, r1);
+  a.outHandle = q0;
+  b.inHandle = q2;
+  next.splice(segmentIndex + 1, 0, { ...anchor, inHandle: r0, outHandle: r1 });
   return next;
 }
 
