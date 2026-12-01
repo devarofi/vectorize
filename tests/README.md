@@ -70,3 +70,8 @@ A test that does not exist is not passing. An unavailable feature is tracked as 
 - `src/engine/interactionFeedback.js` centralizes geometry/path/marquee previews, anchors, smart guides, brush footprints, dimensions and transient cleanup.
 - `src/engine/renderer.js` renders shape-accurate ghost paths for polygon, star, arc, spiral and rectangular/polar grids, plus anchor/handle, guide, brush and dimension overlays.
 - Gesture previews remain transient; the document is committed only at the profile's commit boundary.
+
+
+## Selection and transform handles
+
+The Selection Tool now has eight resize handles and a separate rotation grip above the aggregate selection bounds. Rotation is previewed as a transient SVG transform, Shift snaps to 15-degree increments, pointer-up creates one history entry, and pointer cancellation discards the preview. Integration tests cover snapped rotation, geometry bounds, undo/redo and cancellation; the browser test covers the visible grip, drag rotation and undo. Run both `pnpm test` and `pnpm test:browser` locally after pulling the latest `main`.
