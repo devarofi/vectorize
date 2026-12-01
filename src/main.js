@@ -845,19 +845,34 @@ function exportPng(doc) {
   }
   const source = new Blob([exportSvg(doc)], { type: 'image/svg+xml;charset=utf-8' });
   const url = URL.createObjectURL(source);
+  const releaseSource = () => URL.revokeObjectURL(url);
+  const fail = () => {
+    releaseSource();
+    alert('PNG export failed.');
+  };
   const image = new Image();
   image.onload = () => {
-    const canvas = document.createElement('canvas');
-    canvas.width = doc.width;
-    canvas.height = doc.height;
-    const context = canvas.getContext('2d');
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    canvas.toBlob((blob) => {
-      if (blob) downloadBlob(`${doc.name || 'vectorize'}.png`, blob);
-      URL.revokeObjectURL(url);
-    }, 'image/png');
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = doc.width;
+      canvas.height = doc.height;
+      const context = canvas.getContext('2d');
+      if (!context) { fail(); return; }
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob((blob) => {
+        if (!blob) { fail(); return; }
+        try {
+          downloadBlob(`${doc.name || 'vectorize'}.png`, blob);
+          releaseSource();
+        } catch {
+          fail();
+        }
+      }, 'image/png');
+    } catch {
+      fail();
+    }
   };
-  image.onerror = () => { URL.revokeObjectURL(url); alert('PNG export failed.'); };
+  image.onerror = fail;
   image.src = url;
 }
 function downloadBlob(filename, blob) {
