@@ -256,4 +256,4 @@ Fixes committed:
 | Navigation flyout | `src/main.js` — quick-access menu | hand/zoom selection and keyboard operation | ADDED / EXECUTION PENDING |
 | Contextual taskbar | `updatePanels()` selection-aware actions | empty selection, single selection, multi-selection, group/ungroup, duplicate, arrange and delete | ADDED / EXECUTION PENDING |
 
-**Boundary:** current flyouts are supplemental quick-access menus; the complete toolbar remains visible. Consolidated primary-tool/flyout layout, touch/long-press and richer per-object contextual actions are not implemented yet.
+**Boundary:** enabled alternatives are consolidated into flyouts with one primary tool per family; disabled/planned buttons remain visible. Touch/long-press and richer per-object contextual actions are not implemented yet.
