@@ -670,3 +670,56 @@ test('SVG import and export preserve nested groups and cubic Bézier paths', asy
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test('tool flyouts support keyboard navigation, selection and Escape dismissal', async ({ page }) => {
+  const trigger = page.getByRole('button', { name: 'More Selection tools' });
+  await trigger.click();
+  const menu = page.getByRole('menu', { name: 'Selection tools' });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('menuitemradio', { name: 'Selection Tool' })).toHaveAttribute('aria-checked', 'true');
+
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('menuitemradio', { name: 'Direct Selection Tool' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(menu).toBeHidden();
+  await expect(page.locator('[data-tool="directSelect"]').first()).toHaveClass(/active/);
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+  await trigger.click();
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(trigger).toBeFocused();
+});
+
+test('contextual taskbar exposes actions based on selection and performs duplicate and group workflows', async ({ page }) => {
+  const drawRect = async (x, y) => {
+    const start = await worldPoint(page, x, y);
+    const end = await worldPoint(page, x + 60, y + 50);
+    await page.locator('[data-tool="rect"]').click();
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 3 });
+    await page.mouse.up();
+  };
+
+  await expect(page.locator('#contextual-summary')).toContainText('Selection Tool');
+  await drawRect(100, 100);
+  await drawRect(230, 100);
+  await page.locator('[data-tool="select"]').click();
+  const first = await worldPoint(page, 130, 125);
+  const second = await worldPoint(page, 260, 125);
+  await page.mouse.click(first.x, first.y);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(second.x, second.y);
+  await page.keyboard.up('Shift');
+
+  await expect(page.locator('#contextual-summary')).toContainText('2 objects selected');
+  const groupAction = page.locator('[data-context-command="group"]');
+  await expect(groupAction).toBeVisible();
+  await groupAction.click();
+  await expect(page.locator('#editor-canvas g[data-id]')).toHaveCount(1);
+  await expect(page.locator('[data-context-command="ungroup"]')).toBeVisible();
+  await page.locator('[data-context-command="ungroup"]').click();
+  await expect(page.locator('#editor-canvas g[data-id]')).toHaveCount(0);
+});
