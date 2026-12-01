@@ -694,13 +694,13 @@ The interaction UX contract is now centralized instead of being reimplemented in
 - `src/engine/toolProfiles.js` is the declarative registry for active and planned toolbar tools. It records gesture type, preview kind, realtime behavior, anchors, handles, guides, dimensions, snapping policy, cursor intent, commit boundary and availability.
 - `src/engine/interactionFeedback.js` is the shared transient-feedback facade. It routes geometry/path/marquee/anchor/guide/brush feedback to the renderer and provides one cleanup operation for transient overlays.
 - `src/engine/interactions.js` uses the registry for snapping and supplies the active gesture profile to feedback calls. It remains the only owner of pointer events and document mutations.
-- `src/engine/renderer.js` owns SVG rendering for selection handles, ghosts, pen anchors, editable anchor/handle markers, smart guides and brush-radius cursor.
+- `src/engine/renderer.js` owns SVG rendering for selection handles, shape-accurate ghosts (including rounded rectangles, polygons, stars, arcs, spirals and both grid types), pen anchors, editable anchor/handle markers, smart guides, dimension labels and brush-radius cursor.
 - `src/styles.css` styles the new overlay primitives. These overlays are screen-space feedback and are not document objects or undo history entries.
 
 ### UX policy
 - Drag-created geometry, path drawing, lasso and transforms use frame-updated previews; document mutations remain deferred until the gesture's commit boundary.
 - Click-only tools (Magic Wand, Eyedropper, Smooth, object Eraser) perform their action immediately and do not display a creation ghost.
-- Selection uses bounding-box handles; Pen uses anchor dots; path-editing profiles request anchors and Bézier handles; brush/deformation profiles request a brush footprint; alignment-sensitive profiles can request smart guides.
+- Selection uses square bounding-box handles; Pen uses anchor dots and a cursor marker; Lasso/Pencil/Brush path previews deliberately omit anchor dots; brush profiles request a zoom-aware brush footprint. Planned path-editing profiles can request anchors and Bézier handles; planned alignment-sensitive profiles can request smart guides.
 - Pointer cancellation and Escape clear transient overlays. A cancelled move/resize ends the transform transaction without committing.
 
 ### Verification added
@@ -708,3 +708,6 @@ The interaction UX contract is now centralized instead of being reimplemented in
 - `tests/unit/interaction-feedback.test.js` verifies renderer delegation, cursor adapter and complete feedback cleanup.
 - The Node and browser suites must be run locally after pulling this commit. No test result is claimed from the GitHub file-edit session.
 - Profiles for planned tools describe the intended UX only; they do not activate those tools or mark their functionality as implemented.
+
+- The polygon gesture now uses a full 360-degree vertex distribution; its preview and committed six-sided geometry share the same orientation and extents.
+- Active profiles do not advertise smart-guide or Bézier-handle feedback until those interactions are actually wired to geometry and snapping logic.
