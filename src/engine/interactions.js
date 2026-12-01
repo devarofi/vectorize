@@ -81,8 +81,7 @@ export class InteractionController {
     return screenToWorld(store.viewport.peek(), this.#toCanvasPoint(e));
   }
 
-  #snap(p) {
-    const profile = getToolProfile(store.activeTool.peek());
+  #snap(p, profile = getToolProfile(store.activeTool.peek())) {
     if (!profile.snapping) return p;
     const g = store.gridSize.peek();
     return { x: snapToGrid(p.x, g), y: snapToGrid(p.y, g) };
@@ -112,7 +111,7 @@ export class InteractionController {
   #onPointerDown(e) {
     const initialTool = store.activeTool.peek();
     if (e.button === 1 || (e.button === 0 && (this.spaceDown || initialTool === 'hand'))) {
-      this.gesture = { mode: 'pan', last: this.#toCanvasPoint(e) };
+      this.gesture = { mode: 'pan', profile: getToolProfile(initialTool), last: this.#toCanvasPoint(e) };
       this.#setCursor('grabbing');
       e.preventDefault();
       return;
@@ -219,7 +218,7 @@ export class InteractionController {
         const handle = pickHandle(box, point, vp.scale);
         if (handle) {
           store.beginTransformGesture();
-          this.gesture = { mode: 'resize', handle, startBox: { ...box }, origin: point, keepAspect: e.shiftKey };
+          this.gesture = { mode: 'resize', profile: this.activeProfile, handle, startBox: { ...box }, origin: point, keepAspect: e.shiftKey };
           return;
         }
       }
@@ -239,14 +238,14 @@ export class InteractionController {
       }
       if (ids.length) {
         store.beginTransformGesture();
-        this.gesture = { mode: 'move', ids, origin: point, moved: false };
+        this.gesture = { mode: 'move', profile: this.activeProfile, ids, origin: point, moved: false };
       }
       return;
     }
 
     // 3. Empty canvas → marquee selection.
     if (!e.shiftKey) store.clearSelection();
-    this.gesture = { mode: 'marquee', start: point, additive: e.shiftKey };
+    this.gesture = { mode: 'marquee', profile: this.activeProfile, start: point, additive: e.shiftKey };
   }
 
   /* ---------------------------------------------------------------- */
@@ -284,7 +283,7 @@ export class InteractionController {
         break;
       }
       case 'move': {
-        const p = this.#snap(this.#world(e));
+        const p = this.#snap(this.#world(e), g.profile);
         const dx = p.x - g.origin.x;
         const dy = p.y - g.origin.y;
         if (Math.abs(dx) + Math.abs(dy) > 1e-9) g.moved = true;
@@ -324,7 +323,7 @@ export class InteractionController {
         break;
       }
       case 'create': {
-        g.current = this.#snap(this.#world(e));
+        g.current = this.#snap(this.#world(e), g.profile);
         const box = boxFromCorners(g.start, g.current);
         this.feedback.showGeometry(g.kind, box, g.start, g.current, g.profile);
         break;
@@ -378,7 +377,7 @@ export class InteractionController {
         break;
 
       case 'move': {
-        const p = this.#snap(this.#world(e));
+        const p = this.#snap(this.#world(e), g.profile);
         const dx = p.x - g.origin.x;
         const dy = p.y - g.origin.y;
         this._pendingPreview = null; // drop queued frames; commit is final
