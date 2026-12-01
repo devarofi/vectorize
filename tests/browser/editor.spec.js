@@ -442,3 +442,45 @@ test('SVG import creates real shapes and SVG export downloads a valid document',
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+
+test('selection rotation handle rotates the selected object and supports undo', async ({ page }) => {
+  await page.locator('[data-tool="rect"]').click();
+  const start = await worldPoint(page, 210, 180);
+  const end = await worldPoint(page, 330, 240);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(end.x, end.y, { steps: 3 });
+  await page.mouse.up();
+
+  await page.locator('[data-tool="select"]').click();
+  const object = page.locator('#editor-canvas [data-id]').first();
+  const center = await worldPoint(page, 270, 210);
+  await page.mouse.click(center.x, center.y);
+  const rotationHandle = page.locator('#editor-canvas .rotation-handle');
+  await expect(rotationHandle).toHaveAttribute('visibility', 'visible');
+  const grip = await rotationHandle.evaluate((node) => {
+    const svg = node.ownerSVGElement.getBoundingClientRect();
+    return { x: svg.left + Number(node.getAttribute('cx')), y: svg.top + Number(node.getAttribute('cy')) };
+  });
+  const outline = await page.locator('#editor-canvas .sel-outline').evaluate((node) => ({
+    x: Number(node.getAttribute('x')),
+    y: Number(node.getAttribute('y')),
+    width: Number(node.getAttribute('width')),
+    height: Number(node.getAttribute('height')),
+    rect: node.ownerSVGElement.getBoundingClientRect(),
+  }));
+  const pivot = {
+    x: outline.rect.left + outline.x + outline.width / 2,
+    y: outline.rect.top + outline.y + outline.height / 2,
+  };
+  await page.mouse.move(grip.x, grip.y);
+  await page.mouse.down();
+  await page.mouse.move(pivot.x + 70, pivot.y, { steps: 5 });
+  await page.mouse.up();
+
+  await expect(object).toHaveJSProperty('tagName', 'path');
+  await expect(object).toHaveAttribute('d', /M/);
+  await page.keyboard.press('Control+z');
+  await expect(object).toHaveJSProperty('tagName', 'rect');
+});
