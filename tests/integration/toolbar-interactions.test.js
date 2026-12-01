@@ -400,6 +400,23 @@ test('toolbar: pointer cancellation discards an unfinished move gesture', (t) =>
   assert.equal(h.context.store.isGesturing.peek(), false);
 });
 
+test('toolbar: Escape cancels an active transform and clears transient feedback', (t) => {
+  const h = createHarness(t);
+  const shape = rect({ id: 'escape-cancel-transform', x: 100, y: 100, width: 40, height: 40 });
+  h.context.addShape(shape);
+  h.down({ x: 120, y: 120 });
+  h.move({ x: 150, y: 150 });
+  assert.equal(h.context.store.isGesturing.peek(), true);
+  h.key('keydown', { key: 'Escape' });
+  assert.equal(h.shapes()[0].geometry.x, 100);
+  assert.equal(h.shapes()[0].geometry.y, 100);
+  assert.equal(h.context.store.isGesturing.peek(), false);
+  assert.equal(h.context.selection.length, 0);
+  assert.ok(h.calls.some((call) => call.name === 'hideGhost'));
+  assert.ok(h.calls.some((call) => call.name === 'hideMarquee'));
+  assert.ok(h.calls.some((call) => call.name === 'hidePenPreview'));
+});
+
 test('toolbar: keyboard shortcuts select supported tools and ignore typing targets', (t) => {
   const h = createHarness(t);
   h.key('keydown', { key: 'r' });
