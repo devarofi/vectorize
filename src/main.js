@@ -360,7 +360,7 @@ function renderEditor() {
       case 'panel-properties': switchPanel('properties'); break;
       case 'panel-layers': switchPanel('layers'); break;
       case 'panel-assets': switchPanel('assets'); break;
-      case 'shortcuts': alert('V Select · R Rectangle · O Ellipse · L Line · P Pen · Ctrl/Cmd+Z Undo · Ctrl/Cmd+Y Redo · Delete Remove'); break;
+      case 'shortcuts': alert('V Select · A Direct Selection · R Rectangle · O Ellipse · L Line · P Pen · Ctrl/Cmd+G Group · Ctrl/Cmd+Shift+G Ungroup · Ctrl/Cmd+Z Undo · Ctrl/Cmd+Y Redo · Delete Remove'); break;
       case 'support': alert('Implemented: selection, primitive drawing, transform, appearance, layer visibility, arrange, alignment and JSON/SVG export. Other tools are marked in the feature progress document.'); break;
       case 'unsupported-type': alert('Text layout is not implemented yet.'); break;
     }
