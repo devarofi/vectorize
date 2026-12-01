@@ -326,12 +326,13 @@ Pure logic, store tests, and controller-level interaction tests use Node's `node
 ### Phase 5 — Visual regression and browser workflows
 - [ ] Establish deterministic SVG snapshots.
 - [x] Add browser tests for pointer/keyboard interactions, SVG preview DOM, and browser file workflows (8/8 passing, user-reported 2026-12-01).
-- [ ] Add screenshot baselines with controlled viewport/device scale.
-- [ ] Define pixel-diff tolerance and artifact retention.
+- [x] Add an independent SVG-backed golden visual baseline with controlled Chromium viewport/device scale.
+- [x] Define pixel-diff tolerance (10 channel levels; max 0.2% differing pixels) and attach actual/reference PNGs on failure.
 - [x] Add pixel assertions for browser-rendered canvas screenshots and exported PNG output.
 - [x] Execute the expanded PNG/pixel browser suite locally; user reported 8/8 passing on 2026-12-01.
+- [ ] Execute the new golden visual baseline comparison locally (current suite: 9 tests).
 
-**Exit criteria:** PARTIALLY MET. The current browser suite is verified 8/8, including PNG/pixel scenarios. Golden screenshot baselines, defined pixel-diff tolerance, and cross-browser visual diffs remain future work.
+**Exit criteria:** PARTIALLY MET. The 8 existing browser scenarios are verified; an SVG-backed golden visual baseline and explicit pixel-diff threshold are now committed, pending local execution. Cross-browser visual diffs remain future work.
 
 ### Phase 6 — Continuous quality gate
 - [ ] Add a documented local command for unit/integration tests.
@@ -443,13 +444,13 @@ A feature must not be marked complete solely because:
 - Node `pnpm test`: **84 passed, 0 failed, 0 skipped** (user-reported).
 - Playwright `pnpm exec playwright test`: expanded suite **8 passed, 0 failed** (user-reported 2026-12-01).
 - Verified browser scenarios: editor boot and toolbar availability; rectangle live preview, geometry, selection, move and undo/redo; ellipse/line previews; pointer-cancel cleanup; SVG import and downloaded export content.
-- PNG export and representative screenshot pixel assertions are now covered by committed browser tests; golden screenshot baselines and cross-browser visual diffs remain pending.
+- PNG export and representative screenshot pixel assertions are covered by the verified browser suite. An SVG-backed golden visual baseline is now committed; its new test awaits local execution. Cross-browser visual diffs remain pending.
 - Boolean/pathfinder tests: BLOCKED until the corresponding geometry engine exists.
 
 
 ## 13. Expanded browser verification — 2026-12-01
 
-New Playwright scenarios added (local execution pending):
+Playwright scenarios added and verified at 8/8 by the user before the latest baseline addition:
 
 - PNG export downloads a real PNG and validates the PNG signature and IHDR dimensions against the imported document.
 - Decode the downloaded PNG in Chromium and assert known red/green artwork pixels plus transparent background pixels.
@@ -464,4 +465,12 @@ pnpm test
 pnpm exec playwright test
 ```
 
-Expected browser inventory is now 8 tests. The previously reported 5/5 result applies to the earlier suite only; do not mark the expanded suite green until a fresh local run passes. Golden screenshot files and cross-browser screenshot diffs are still future work.
+That 8/8 result covers the PNG/pixel expansion but predates the new golden visual baseline test. The current inventory is 9 tests; rerun `pnpm test:browser` to verify the baseline comparison. The baseline is stored as a reviewable SVG reference and rasterized by Chromium at runtime; cross-browser screenshot diffs remain future work.
+
+### 2026-12-01 — Golden visual baseline added
+
+- Added `tests/visual/baselines/imported-artwork.svg`, an independent reference for the imported red rectangle and green ellipse on the white artboard.
+- Added a browser comparison that captures `#editor-canvas`, applies the live viewport transforms to the reference, rasterizes both images at identical dimensions, and counts pixels whose channel difference exceeds 10.
+- Allowed mismatch ratio: 0.2%. On failure, Playwright attaches both actual and expected PNG images.
+- Chromium is pinned to a 1440 × 1000 viewport and device scale factor 1 for repeatability.
+- New baseline comparison is committed but has not yet been run locally; user verification is pending.
