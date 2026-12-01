@@ -56,6 +56,9 @@ export const dragPreview = stateOf(/** @type {null|{ids:string[],dx:number,dy:nu
 /** Live geometry preview for a resize gesture; never enters document history. */
 export const resizePreview = stateOf(/** @type {null|{ids:string[],startBox:Object,endBox:Object}} */ (null));
 
+/** Live rotation preview in world coordinates; never enters document history. */
+export const rotationPreview = stateOf(/** @type {null|{ids:string[],center:{x:number,y:number},angle:number}} */ (null));
+
 /** True while a pan/zoom gesture is running so panels can skip updates. */
 export const isGesturing = stateOf(false);
 
@@ -230,6 +233,26 @@ function transformShapePoints(shape, transformPoint) {
   const closed = shape.kind === 'rect' || shape.kind === 'ellipse' || !!shape.geometry.closed;
   shape.geometry = { points: shapePointsForTransform(shape).map(transformPoint), closed };
   shape.kind = 'path';
+}
+
+/** Apply one group rotation to a draft; reusable by the live gesture commit. */
+export function applyRotationToShapes(draft, ids, center, degrees) {
+  const amount = Number(degrees);
+  if (!Number.isFinite(amount) || Math.abs(amount) < 1e-9) return false;
+  const angle = amount * Math.PI / 180;
+  const cos = Math.cos(angle), sin = Math.sin(angle);
+  let changed = false;
+  for (const id of ids) {
+    const shape = findShape(draft, id)?.shape;
+    if (!shape) continue;
+    transformShapePoints(shape, (point) => {
+      const x = point.x - center.x, y = point.y - center.y;
+      return { x: center.x + x * cos - y * sin, y: center.y + x * sin + y * cos };
+    });
+    shape.rotation = (shape.rotation || 0) + amount;
+    changed = true;
+  }
+  return changed;
 }
 
 
@@ -674,6 +697,11 @@ export function previewResize(ids, startBox, endBox) {
   } : null;
 }
 
+/** Update the selected SVG objects visually without mutating document data. */
+export function previewRotation(ids, center, angle) {
+  rotationPreview.value = ids.length ? { ids: ids.slice(), center: { ...center }, angle } : null;
+}
+
 /**
  * Commit the finished gesture as ONE history entry. If nothing moved, the
  * gesture is discarded silently.
@@ -682,6 +710,7 @@ export function endTransformGesture(mutateFinal) {
   isGesturing.value = false;
   dragPreview.value = null;
   resizePreview.value = null;
+  rotationPreview.value = null;
   const before = gestureBefore;
   gestureBefore = null;
   if (!before || !mutateFinal) return;
