@@ -4,6 +4,8 @@ import { InteractionController } from './engine/interactions.js';
 import { createRouter } from './app/router.js';
 import { createDocument, createRect, createEllipse, createLine, createPath } from './core/document.js';
 import { nextId } from './core/id.js';
+import { toolFamilies, findTool, currentToolOfFamily, toolFamilyOf } from './engine/toolCatalog.js';
+import { buildContextualActions, selectionDescriptor } from './engine/contextualActions.js';
 import './styles.css';
 
 const app = document.querySelector('#app');
@@ -22,16 +24,109 @@ function scheduleRender() {
   });
 }
 
-const toolButton = (glyph, label, shortcut = '', tool = '', extraClass = '') => {
-  const active = tool === 'select' ? ' active' : '';
-  const data = tool ? `data-tool="${tool}"` : 'data-feature-tool';
-  const disabled = tool ? '' : ' disabled aria-disabled="true"';
-  const title = tool ? `${label}${shortcut ? ` (${shortcut})` : ''}` : `${label} — not implemented yet`;
-  return `<button class="tool-button${active} ${extraClass}" ${data}${disabled} type="button" title="${title}" aria-label="${label}"><span class="tool-glyph">${glyph}</span>${shortcut && tool ? `<small>${shortcut}</small>` : ''}</button>`;
-};
+/* Render-scoped listeners are tracked so re-entering the editor route      */
+/* never stacks duplicate document/window handlers.                        */
+let renderDisposers = [];
+function addRenderListener(target, type, fn, opts) {
+  target.addEventListener(type, fn, opts);
+  renderDisposers.push(() => target.removeEventListener(type, fn, opts));
+}
+function removeRenderListeners() {
+  renderDisposers.forEach((dispose) => dispose());
+  renderDisposers = [];
+}
+
+/* DOM-content signatures so updatePanels rebuilds taskbar/layer rows only    */
+/* when their model changed (stable nodes keep in-flight clicks and focus).   */
+let lastLayerListHtml = '';
+let lastTaskbarHtml = '';
+
+/* Open flyout entries of the current editor render (module scope so        */
+/* updatePanels can keep menu content in sync with the current tool).       */
+let flyoutMenus = [];
+
+/**
+ * Rebind each family's current-tool button to the tool it represents
+ * (active tool, then the remembered subtool) and refresh its flyout menu.
+ * Runs synchronously on tool activation so the DOM never shows two buttons
+ * for the same tool.
+ */
+function syncFamilyTools() {
+  const activeTool = store.activeTool.peek();
+  for (const family of toolFamilies) {
+    const button = document.querySelector(`[data-family-current="${family.id}"]`);
+    const currentId = currentToolOfFamily(family, activeTool, toolMemory[family.id]);
+    if (button && button.dataset.toolId !== currentId) {
+      button.outerHTML = currentToolButtonHtml(family, findTool(currentId));
+      const entry = flyoutMenus.find((item) => item.family.id === family.id);
+      if (entry?.menu.hidden) entry.rebuild();
+    }
+    const flyout = document.querySelector(`[data-family-flyout="${family.id}"]`);
+    if (flyout) flyout.classList.toggle('family-active', toolFamilyOf(activeTool) === family);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Compact tool rail                                                    */
+/*                                                                     */
+/* One "current tool" button per family plus an accessible flyout with  */
+/* the remaining tools. Planned tools are disabled flyout entries with  */
+/* an explanation. The last tool chosen from a flyout is remembered for */
+/* the editor session (sessionStorage — per browser tab, survives       */
+/* reload, cleared when the tab closes).                                */
+/* ------------------------------------------------------------------ */
+
+const TOOL_MEMORY_KEY = 'vectorize.tool-memory';
+
+function loadToolMemory() {
+  try { return JSON.parse(sessionStorage.getItem(TOOL_MEMORY_KEY)) || {}; } catch { return {}; }
+}
+function saveToolMemory(memory) {
+  try { sessionStorage.setItem(TOOL_MEMORY_KEY, JSON.stringify(memory)); } catch { /* storage unavailable */ }
+}
+
+const toolMemory = loadToolMemory();
+
+function currentToolButtonHtml(family, tool) {
+  const planned = tool.status !== 'ready';
+  const shortcut = tool.shortcut && !planned ? `<small>${escapeHtml(tool.shortcut)}</small>` : '';
+  const title = planned ? `${tool.label} — not implemented yet` : `${tool.label}${tool.shortcut ? ` (${tool.shortcut})` : ''}`;
+  const data = planned ? 'data-feature-tool' : `data-tool="${tool.id}"`;
+  return `<button class="tool-button" type="button" ${data} data-family-current="${family.id}" data-tool-id="${tool.id}" ${planned ? 'disabled aria-disabled="true"' : ''} title="${escapeHtml(title)}" aria-label="${escapeHtml(tool.label)}"><span class="tool-glyph">${escapeHtml(tool.glyph)}</span>${shortcut}</button>`;
+}
+
+function flyoutItemHtml(tool, activeToolId) {
+  if (tool.status !== 'ready') {
+    return `<button type="button" class="tool-flyout-item planned" data-feature-tool data-flyout-item="${tool.id}" role="menuitem" aria-disabled="true" title="${escapeHtml(tool.label)} — not implemented yet"><span class="tool-flyout-glyph">${escapeHtml(tool.glyph)}</span><span>${escapeHtml(tool.label)}</span><span class="tool-flyout-note">planned</span></button>`;
+  }
+  return `<button type="button" class="tool-flyout-item" data-tool="${tool.id}" data-flyout-item="${tool.id}" role="menuitemradio" aria-checked="${String(tool.id === activeToolId)}" title="${escapeHtml(tool.label)}${tool.shortcut ? ` (${escapeHtml(tool.shortcut)})` : ''}"><span class="tool-flyout-glyph">${escapeHtml(tool.glyph)}</span><span>${escapeHtml(tool.label)}</span><kbd>${escapeHtml(tool.shortcut)}</kbd></button>`;
+}
+
+function toolFamilyHtml(family) {
+  const currentId = currentToolOfFamily(family, store.activeTool.peek(), toolMemory[family.id]);
+  const current = findTool(currentId) || family.tools[0];
+  const trigger = family.tools.length > 1
+    ? `<div class="tool-flyout-container" data-family-flyout="${family.id}">
+        <button type="button" class="tool-flyout-trigger" data-family-trigger="${family.id}" aria-haspopup="menu" aria-expanded="false" aria-label="More ${escapeHtml(family.label)} tools" title="More ${escapeHtml(family.label)} tools">···</button>
+        <div class="tool-flyout-menu" role="menu" aria-label="${escapeHtml(family.label)} tools" data-family-menu="${family.id}" hidden></div>
+      </div>`
+    : '';
+  return `<div class="tool-family" data-family="${family.id}">
+      <div class="tool-group" aria-label="${escapeHtml(family.label)} tools">${currentToolButtonHtml(family, current)}</div>${trigger}
+    </div>`;
+}
+
+function toolRailHtml() {
+  return toolFamilies.map((family, index) =>
+    `${index ? '<div class="tool-divider"></div>' : ''}${toolFamilyHtml(family)}`
+  ).join('');
+}
 
 function renderEditor() {
-  app.innerHTML = `
+  interactions?.dispose();
+  resizeObserver?.disconnect();
+  removeRenderListeners();
+    app.innerHTML = `
     <div class="app-shell">
       <header class="topbar">
         <a class="brand" href="/editor" aria-label="Vectorize home"><span class="brand-mark">V</span><span>Vectorize</span></a>
@@ -50,116 +145,13 @@ function renderEditor() {
       </header>
       <main class="workspace">
         <aside class="tool-rail" aria-label="Illustration tools">
-          <div class="tool-group" aria-label="Selection tools">
-            ${toolButton('↖', 'Selection Tool', 'V', 'select')}
-            ${toolButton('⌖', 'Direct Selection Tool', 'A', 'directSelect')}
-            ${toolButton('▱', 'Group Selection Tool')}
-            ${toolButton('✳', 'Magic Wand Tool', '', 'magicWand')}
-            ${toolButton('⌁', 'Lasso Tool', '', 'lasso')}
-          </div>
-          <div class="tool-divider"></div>
-          <div class="tool-group" aria-label="Drawing and path tools">
-            ${toolButton('✒', 'Pen Tool', 'P', 'pen')}
-            ${toolButton('⌁', 'Curvature Tool')}
-            ${toolButton('✎', 'Pencil Tool', '', 'pencil')}
-            ${toolButton('〰', 'Smooth Tool', '', 'smooth')}
-            ${toolButton('⌫', 'Path Eraser Tool')}
-            ${toolButton('⊣', 'Join Tool')}
-            ${toolButton('⌃', 'Anchor Point Tool', '', 'anchor')}
-            ${toolButton('+', 'Add Anchor Point Tool', '', 'addAnchor')}
-            ${toolButton('−', 'Delete Anchor Point Tool', '', 'deleteAnchor')}
-            ${toolButton('⌜', 'Convert Anchor Point Tool')}
-          </div>
-          <div class="tool-divider"></div>
-          <div class="tool-group" aria-label="Type tools">
-            ${toolButton('T', 'Type Tool', 'T')}
-            ${toolButton('▤', 'Area Type Tool')}
-            ${toolButton('T↝', 'Type on a Path Tool')}
-            ${toolButton('T↕', 'Vertical Type Tool')}
-            ${toolButton('T✥', 'Touch Type Tool')}
-          </div>
-          <div class="tool-divider"></div>
-          <div class="tool-group" aria-label="Shape tools">
-            ${toolButton('▭', 'Rectangle Tool', 'R', 'rect')}
-            ${toolButton('▢', 'Rounded Rectangle Tool', '', 'roundRect')}
-            ${toolButton('◯', 'Ellipse Tool', 'O', 'ellipse')}
-            ${toolButton('⬡', 'Polygon Tool', '', 'polygon')}
-            ${toolButton('☆', 'Star Tool', '', 'star')}
-            ${toolButton('／', 'Line Segment Tool', 'L', 'line')}
-            ${toolButton('⌒', 'Arc Tool', '', 'arc')}
-            ${toolButton('◎', 'Spiral Tool', '', 'spiral')}
-            ${toolButton('▦', 'Rectangular Grid Tool', '', 'rectGrid')}
-            ${toolButton('▧', 'Polar Grid Tool', '', 'polarGrid')}
-            ${toolButton('☼', 'Flare Tool')}
-          </div>
-          <div class="tool-divider"></div>
-          <div class="tool-group" aria-label="Paint and color tools">
-            ${toolButton('🖉', 'Paintbrush Tool', 'B', 'brush')}
-            ${toolButton('◩', 'Blob Brush Tool', 'Shift+B')}
-            ${toolButton('▨', 'Mesh Tool', 'U')}
-            ${toolButton('◒', 'Gradient Tool', 'G')}
-            ${toolButton('⌾', 'Eyedropper Tool', 'I', 'eyedropper')}
-            ${toolButton('▣', 'Live Paint Bucket Tool', 'K')}
-            ${toolButton('▧', 'Live Paint Selection Tool', 'Shift+L')}
-          </div>
-          <div class="tool-divider"></div>
-          <div class="tool-group" aria-label="Transform and edit tools">
-            ${toolButton('⌧', 'Eraser Tool', 'Shift+E', 'eraser')}
-            ${toolButton('✂', 'Scissors Tool', 'C')}
-            ${toolButton('◢', 'Knife Tool')}
-            ${toolButton('↔', 'Width Tool', 'Shift+W')}
-            ${toolButton('⬡', 'Shape Builder Tool', 'Shift+M')}
-            ${toolButton('⤢', 'Free Transform Tool', 'E')}
-            ${toolButton('⟳', 'Rotate Tool', 'R')}
-            ${toolButton('⇱', 'Reflect Tool')}
-            ${toolButton('⤡', 'Scale Tool')}
-            ${toolButton('⤧', 'Shear Tool')}
-            ${toolButton('⌁', 'Reshape Tool')}
-            ${toolButton('〰', 'Warp Tool')}
-            ${toolButton('↝', 'Twirl Tool')}
-            ${toolButton('⊙', 'Pucker Tool')}
-            ${toolButton('⊚', 'Bloat Tool')}
-            ${toolButton('✺', 'Scallop Tool')}
-            ${toolButton('✣', 'Crystallize Tool')}
-            ${toolButton('≋', 'Wrinkle Tool')}
-          </div>
-          <div class="tool-divider"></div>
-          <div class="tool-group" aria-label="Symbol and graph tools">
-            ${toolButton('✺', 'Symbol Sprayer Tool')}
-            ${toolButton('⇢', 'Symbol Shifter Tool')}
-            ${toolButton('≋', 'Symbol Scruncher Tool')}
-            ${toolButton('⊕', 'Symbol Sizer Tool')}
-            ${toolButton('⟳', 'Symbol Spinner Tool')}
-            ${toolButton('◒', 'Symbol Stainer Tool')}
-            ${toolButton('◐', 'Symbol Screener Tool')}
-            ${toolButton('✧', 'Symbol Styler Tool')}
-            ${toolButton('▥', 'Column Graph Tool')}
-            ${toolButton('▤', 'Stacked Column Graph Tool')}
-            ${toolButton('▤', 'Bar Graph Tool')}
-            ${toolButton('▥', 'Stacked Bar Graph Tool')}
-            ${toolButton('⌁', 'Line Graph Tool')}
-            ${toolButton('▧', 'Area Graph Tool')}
-            ${toolButton('⁙', 'Scatter Graph Tool')}
-            ${toolButton('◔', 'Pie Graph Tool')}
-            ${toolButton('◎', 'Radar Graph Tool')}
-            ${toolButton('⌖', 'Artboard Tool')}
-          </div>
-          <div class="tool-divider"></div>
-          <div class="tool-group" aria-label="Navigation tools">
-            ${toolButton('✋', 'Hand Tool', '', 'hand')}
-            ${toolButton('⌕', 'Zoom Tool', 'Z', 'zoom')}
-            ${toolButton('▤', 'Slice Tool')}
-            ${toolButton('▥', 'Slice Selection Tool')}
-            ${toolButton('⊹', 'Measure Tool')}
-            ${toolButton('▦', 'Perspective Grid Tool')}
-            ${toolButton('⌖', 'Perspective Selection Tool')}
-          </div>
+          ${toolRailHtml()}
           <div class="tool-footer">
             <button type="button" class="color-swatch-button" data-action="none-fill" title="Set fill to none"><span class="swatch-fill"></span><span class="swatch-stroke"></span></button>
             <button type="button" class="tool-button tool-footer-button" data-action="default-colors" title="Default fill and stroke">↺</button>
             <button type="button" class="tool-button tool-footer-button" data-action="swap-colors" title="Swap fill and stroke">⇄</button>
           </div>
-        </aside>
+        </aside>        </aside>
         <input id="open-document-input" type="file" accept=".json,.vectorize.json,application/json" hidden />
         <input id="open-svg-input" type="file" accept=".svg,image/svg+xml" hidden />
         <section class="canvas-area" aria-label="Drawing canvas">
@@ -313,69 +305,82 @@ function renderEditor() {
   renderer = new SvgRenderer({ svg, store });
   interactions = new InteractionController({ svg, renderer });
 
-  // Keep one primary tool visible per family and move enabled alternatives
-  // into an accessible flyout. Disabled/planned tools remain visibly disabled.
-  const flyoutDefinitions = [
-    { label: 'Selection', group: 'Selection tools', primary: 'select', tools: ['directSelect', 'magicWand', 'lasso'] },
-    { label: 'Path', group: 'Drawing and path tools', primary: 'pen', tools: ['pencil', 'smooth', 'anchor', 'addAnchor', 'deleteAnchor'] },
-    { label: 'Shape', group: 'Shape tools', primary: 'rect', tools: ['roundRect', 'ellipse', 'polygon', 'star', 'line', 'arc', 'spiral', 'rectGrid', 'polarGrid'] },
-    { label: 'Paint', group: 'Paint and color tools', primary: 'brush', tools: ['eyedropper'] },
-    { label: 'Navigation', group: 'Navigation tools', primary: 'hand', tools: ['zoom'] },
-  ];
-  const flyoutMenus = [];
-  const lastUsedFlyoutTool = new Map();
-  for (const definition of flyoutDefinitions) {
-    const sourceGroup = [...document.querySelectorAll('.tool-group')].find((node) => node.getAttribute('aria-label') === definition.group);
-    if (!sourceGroup) continue;
-    const container = document.createElement('div');
-    container.className = 'tool-flyout-container';
-    const trigger = document.createElement('button');
-    trigger.type = 'button';
-    trigger.className = 'tool-flyout-trigger';
-    trigger.textContent = '···';
-    trigger.setAttribute('aria-label', `More ${definition.label} tools`);
-    trigger.setAttribute('aria-haspopup', 'menu');
-    trigger.setAttribute('aria-expanded', 'false');
-    const menu = document.createElement('div');
-    menu.className = 'tool-flyout-menu';
-    menu.setAttribute('role', 'menu');
-    menu.setAttribute('aria-label', `${definition.label} tools`);
-    menu.hidden = true;
-    for (const id of definition.tools) {
-      const item = sourceGroup.querySelector(`[data-tool="${id}"]`);
-      if (!item) continue;
-      const glyph = item.querySelector('.tool-glyph')?.textContent || '◇';
-      const label = item.getAttribute('aria-label') || id;
-      const shortcut = item.querySelector('small')?.textContent || '';
-      item.className = 'tool-flyout-item';
-      item.dataset.flyoutItem = id;
-      item.setAttribute('role', 'menuitemradio');
-      item.setAttribute('aria-checked', String(id === store.activeTool.peek()));
-      item.tabIndex = -1;
-      item.innerHTML = `<span class="tool-flyout-glyph">${escapeHtml(glyph)}</span><span>${escapeHtml(label)}</span><kbd>${escapeHtml(shortcut)}</kbd>`;
-      menu.append(item);
-    }
-    container.append(trigger, menu);
-    sourceGroup.after(container);
+  /* ---------------------------------------------------------------- */
+  /* Compact toolbar: per-family current tool + accessible flyouts.    */
+  /* ---------------------------------------------------------------- */
+
+  flyoutMenus = [];
+  for (const family of toolFamilies) {
+    const menu = document.querySelector(`[data-family-menu="${family.id}"]`);
+    const trigger = document.querySelector(`[data-family-trigger="${family.id}"]`);
+    if (!menu || !trigger) continue;
+
+    // The menu lists every family tool except the one the rail button
+    // currently shows; planned tools appear as disabled entries.
+    const rebuild = () => {
+      const currentId = currentToolOfFamily(family, store.activeTool.peek(), toolMemory[family.id]);
+      menu.innerHTML = family.tools
+        .filter((tool) => tool.id !== currentId)
+        .map((tool) => flyoutItemHtml(tool, store.activeTool.peek()))
+        .join('');
+    };
+
     const close = (restoreFocus = false) => {
+      if (menu.hidden) return;
       menu.hidden = true;
       trigger.setAttribute('aria-expanded', 'false');
       if (restoreFocus) trigger.focus();
     };
+
+    // Place the menu beside its trigger, flipping sides and clamping into the
+    // viewport so narrow windows, touch layouts and zoom never clip it.
+    const place = () => {
+      menu.style.left = '0px';
+      menu.style.top = '0px';
+      const margin = 8;
+      const triggerRect = trigger.getBoundingClientRect();
+      const menuRect = menu.getBoundingClientRect();
+      let left = triggerRect.right + margin;
+      if (left + menuRect.width > window.innerWidth - margin) {
+        left = triggerRect.left - menuRect.width - margin;
+      }
+      left = Math.min(Math.max(margin, left), Math.max(margin, window.innerWidth - menuRect.width - margin));
+      const top = Math.min(Math.max(margin, triggerRect.top), Math.max(margin, window.innerHeight - menuRect.height - margin));
+      menu.style.left = `${Math.round(left)}px`;
+      menu.style.top = `${Math.round(top)}px`;
+    };
+
     const open = () => {
       flyoutMenus.forEach((entry) => entry.close());
+      rebuild();
       menu.hidden = false;
       trigger.setAttribute('aria-expanded', 'true');
-      const rect = trigger.getBoundingClientRect();
-      menu.style.left = `${Math.max(8, Math.min(rect.right + 8, window.innerWidth - 236))}px`;
-      menu.style.top = `${Math.max(8, Math.min(rect.top, window.innerHeight - 340))}px`;
-      const remembered = lastUsedFlyoutTool.get(definition.label);
-      const selected = menu.querySelector(`[data-flyout-item="${remembered || store.activeTool.peek()}"]`) || menu.querySelector('[data-flyout-item]');
-      selected?.focus();
+      place();
+      const remembered = toolMemory[family.id];
+      const preferred = menu.querySelector(`[data-flyout-item="${remembered}"]:not([aria-disabled="true"])`)
+        || menu.querySelector('[data-flyout-item]:not([aria-disabled="true"])');
+      preferred?.focus();
     };
-    trigger.addEventListener('click', () => menu.hidden ? open() : close());
+
+    flyoutMenus.push({ family, menu, rebuild, close, open });
+    rebuild();
+
+    trigger.addEventListener('click', () => (menu.hidden ? open() : close()));
+
+    menu.addEventListener('click', (event) => {
+      const item = event.target.closest('[data-flyout-item]');
+      if (!item || item.getAttribute('aria-disabled') === 'true') return;
+      const toolId = item.dataset.tool;
+      if (!toolId) return;
+      // Remembered subtool: picking from a flyout rebinds the family's
+      // current-tool button for the rest of the editor session.
+      toolMemory[family.id] = toolId;
+      saveToolMemory(toolMemory);
+      close(true);
+    });
+
     menu.addEventListener('keydown', (event) => {
-      const items = [...menu.querySelectorAll('[data-flyout-item]')];
+      const items = [...menu.querySelectorAll('[data-flyout-item]:not([aria-disabled="true"])')];
       const current = items.indexOf(document.activeElement);
       let next = current;
       if (event.key === 'ArrowDown') next = (current + 1) % items.length;
@@ -383,22 +388,48 @@ function renderEditor() {
       else if (event.key === 'Home') next = 0;
       else if (event.key === 'End') next = items.length - 1;
       else if (event.key === 'Escape') { event.preventDefault(); close(true); return; }
+      else if (event.key === 'Tab') { close(); return; }
       else return;
       event.preventDefault();
       items[next]?.focus();
     });
-    menu.querySelectorAll('[data-flyout-item]').forEach((item) => item.addEventListener('click', () => {
-      lastUsedFlyoutTool.set(definition.label, item.dataset.flyoutItem);
-      close(true);
-    }));
-    flyoutMenus.push({ container, trigger, menu, close });
+
+    // Long-press (touch or mouse, 500 ms) on the family's controls toggles the
+    // flyout without activating the pressed tool.
+    const familyContainer = trigger.closest('.tool-family');
+    let pressTimer = null;
+    let longPressed = false;
+    familyContainer.addEventListener('pointerdown', (event) => {
+      const target = event.target.closest('[data-family-current], [data-family-trigger]');
+      if (!target || (event.pointerType === 'mouse' && event.button !== 0)) return;
+      longPressed = false;
+      clearTimeout(pressTimer);
+      pressTimer = setTimeout(() => {
+        longPressed = true;
+        if (menu.hidden) open(); else close();
+      }, 500);
+    });
+    const cancelPress = () => { clearTimeout(pressTimer); pressTimer = null; };
+    familyContainer.addEventListener('pointerup', cancelPress);
+    familyContainer.addEventListener('pointercancel', cancelPress);
+    familyContainer.addEventListener('pointerleave', cancelPress);
+    familyContainer.addEventListener('click', (event) => {
+      if (!longPressed) return;
+      longPressed = false;
+      event.preventDefault();
+      event.stopPropagation();
+    }, true);
+    familyContainer.addEventListener('contextmenu', (event) => event.preventDefault());
   }
-  document.addEventListener('pointerdown', (event) => {
+
+  addRenderListener(document, 'pointerdown', (event) => {
     if (!event.target.closest('.tool-flyout-container')) flyoutMenus.forEach((entry) => entry.close());
   });
-  document.addEventListener('keydown', (event) => {
+  addRenderListener(document, 'keydown', (event) => {
     if (event.key === 'Escape') flyoutMenus.forEach((entry) => entry.close());
   });
+  addRenderListener(window, 'resize', () => flyoutMenus.forEach((entry) => entry.close()));
+  addRenderListener(window, 'scroll', () => flyoutMenus.forEach((entry) => entry.close()), true);
 
   const contextualTaskbar = document.querySelector('#contextual-taskbar');
   contextualTaskbar.addEventListener('click', (event) => {
@@ -434,6 +465,7 @@ function renderEditor() {
       case 'duplicate': store.duplicateSelected(); break;
       case 'group': store.groupSelected(); break;
       case 'ungroup': store.ungroupSelected(); break;
+      case 'smooth': store.smoothSelectedPaths(); break;
       case 'default-colors': store.patchSelectedStyle({ fill: '#4f8ef7', stroke: '#1e3a8a' }); break;
       case 'swap-colors': store.swapSelectedFillStroke(); break;
       case 'none-fill': store.patchSelectedStyle({ fill: null }); break;
@@ -457,7 +489,7 @@ function renderEditor() {
       case 'panel-properties': switchPanel('properties'); break;
       case 'panel-layers': switchPanel('layers'); break;
       case 'panel-assets': switchPanel('assets'); break;
-      case 'shortcuts': alert('V Select · A Direct Selection · R Rectangle · O Ellipse · L Line · P Pen · Ctrl/Cmd+G Group · Ctrl/Cmd+Shift+G Ungroup · Ctrl/Cmd+Z Undo · Ctrl/Cmd+Y Redo · Delete Remove'); break;
+      case 'shortcuts': alert('V Select · A Direct Selection · R Rectangle · O Ellipse · L Line · P Pen · Ctrl/Cmd+G Group · Ctrl/Cmd+Shift+G Ungroup · Ctrl/Cmd+D Duplicate · Ctrl/Cmd+Shift+] Bring to front · Ctrl/Cmd+Shift+[ Send to back · Ctrl/Cmd+Z Undo · Ctrl/Cmd+Y Redo · Delete Remove'); break;
       case 'support': alert('Implemented: selection, primitive drawing, transform, appearance, layer visibility, arrange, alignment and JSON/SVG export. Other tools are marked in the feature progress document.'); break;
       case 'unsupported-type': alert('Text layout is not implemented yet.'); break;
     }
@@ -478,10 +510,10 @@ function renderEditor() {
       menuPopover.querySelectorAll('[data-command]').forEach((item) => item.addEventListener('click', () => runCommand(item.dataset.command)));
     });
   });
-  document.addEventListener('pointerdown', (event) => {
+  addRenderListener(document, 'pointerdown', (event) => {
     if (!event.target.closest('.main-menu')) menuPopover.hidden = true;
   });
-  document.querySelector('#open-document-input').addEventListener('change', async (event) => {
+    document.querySelector('#open-document-input').addEventListener('change', async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
     try {
@@ -536,14 +568,16 @@ function renderEditor() {
     store.distributeSelected(button.dataset.distribute); scheduleRender();
   }));
 
-  document.querySelectorAll('[data-tool]').forEach((button) => {
-    button.addEventListener('click', () => {
-      store.activeTool.value = button.dataset.tool;
-      document.querySelectorAll('[data-tool]').forEach((item) => item.classList.toggle('active', item === button));
-      scheduleRender();
-    });
+  // Rail clicks (current-tool buttons and flyout items) are delegated so
+  // dynamically rebound family buttons keep working after updates.
+  document.querySelector('.tool-rail').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-tool]');
+    if (!button) return;
+    store.activeTool.value = button.dataset.tool;
+    syncFamilyTools();
+    scheduleRender();
   });
-  document.querySelector('#undo').addEventListener('click', () => { store.undo(); scheduleRender(); });
+    document.querySelector('#undo').addEventListener('click', () => { store.undo(); scheduleRender(); });
   document.querySelector('#redo').addEventListener('click', () => { store.redo(); scheduleRender(); });
   document.querySelector('#fit').addEventListener('click', () => { store.resetView(); scheduleRender(); });
   // Inspector edits are committed on change (not every keystroke), so each
@@ -662,13 +696,13 @@ function renderEditor() {
   });
 
   for (const type of ['pointerdown', 'pointermove', 'pointerup', 'wheel']) {
-    svg.addEventListener(type, scheduleRender, { passive: type === 'wheel' });
+    addRenderListener(svg, type, scheduleRender, { passive: type === 'wheel' });
   }
   for (const type of ['pointermove', 'pointerup', 'keydown', 'keyup']) {
-    window.addEventListener(type, scheduleRender);
+    addRenderListener(window, type, scheduleRender);
   }
 
-  resizeObserver = new ResizeObserver((entries) => {
+    resizeObserver = new ResizeObserver((entries) => {
     const rect = entries[0]?.contentRect;
     if (!rect) return;
     store.setViewportSize(Math.max(1, rect.width), Math.max(1, rect.height));
@@ -701,7 +735,7 @@ function updatePanels() {
         <button type="button" class="layer-object-select" data-object-select="${escapeHtml(node.id)}" aria-label="Select ${escapeHtml(node.name)}"><span class="layer-object-kind">${isGroup ? '▱' : '◇'}</span>${escapeHtml(node.name)}</button>
       </div>${children}`;
     };
-    layerList.innerHTML = documentLayers.slice().reverse().map((layer) => `
+    const layerHtml = documentLayers.slice().reverse().map((layer) => `
       <div class="layer-list-row ${store.activeLayerId.peek() === layer.id ? 'active' : ''}" data-layer-id="${escapeHtml(layer.id)}">
         <button type="button" class="layer-visibility" data-layer-visible="${escapeHtml(layer.id)}" title="Toggle visibility" ${layer.visible && visibleLayerCount <= 1 ? 'disabled' : ''}>${layer.visible ? '◉' : '○'}</button>
         <button type="button" class="layer-select" data-layer-select="${escapeHtml(layer.id)}" title="Set active layer">${escapeHtml(layer.name)}</button>
@@ -710,6 +744,11 @@ function updatePanels() {
         <button type="button" class="layer-delete" data-layer-delete="${escapeHtml(layer.id)}" title="Delete empty layer" ${layer.shapes.length || documentLayers.length <= 1 ? 'disabled' : ''}>×</button>
       </div>
       <div class="layer-object-tree" data-layer-tree="${escapeHtml(layer.id)}">${layer.shapes.slice().reverse().map((node) => renderObjectNode(node)).join('')}</div>`).join('');
+    // Rebuild rows only when content changed: rebuilding on every frame
+    // swallowed in-flight clicks and destroyed keyboard focus.
+    if (layerHtml !== lastLayerListHtml) {
+      lastLayerListHtml = layerHtml;
+      layerList.innerHTML = layerHtml;
     layerList.querySelectorAll('[data-object-select]').forEach((button) => button.addEventListener('click', () => {
       store.select([button.dataset.objectSelect]); scheduleRender();
     }));
@@ -731,8 +770,9 @@ function updatePanels() {
     layerList.querySelectorAll('[data-layer-delete]').forEach((button) => button.addEventListener('click', () => {
       store.deleteEmptyLayer(button.dataset.layerDelete); scheduleRender();
     }));
+    }
   }
-  document.querySelector('#status-text').textContent = store.statusText.peek();
+    document.querySelector('#status-text').textContent = store.statusText.peek();
   document.querySelector('#zoom-label').textContent = `${Math.round(store.viewport.peek().scale * 100)}%`;
   document.querySelector('#undo').disabled = !store.canUndo.value;
   document.querySelector('#redo').disabled = !store.canRedo.value;
@@ -757,22 +797,29 @@ function updatePanels() {
   for (const layer of store.doc.peek().layers) mapObjectParents(layer.shapes);
   const canGroupSelection = selected.length > 1 &&
     selected.every((id) => parentCollections.has(id) && parentCollections.get(id) === parentCollections.get(selected[0]));
-  const actions = [];
-  if (selected.length) {
-    const isSingleGroup = selected.length === 1 && shapes[0]?.kind === 'group';
-    if (selected.length > 1) {
-      if (canGroupSelection) actions.push(['group', 'Group', false]);
-      actions.push(['align-left', 'Align left', false]);
-    }
-    if (isSingleGroup) actions.push(['ungroup', 'Ungroup', false]);
-    actions.push(['duplicate', 'Duplicate', false], ['front', 'Bring to front', false], ['back', 'Send to back', false], ['delete', 'Delete', false]);
-    contextualSummary.textContent = `${selected.length} ${selected.length === 1 ? 'object' : 'objects'} selected · ${isSingleGroup ? 'Group' : selected.length > 1 ? 'Multiple selection' : (shapes[0]?.kind || 'Object')}`;
-  } else {
-    contextualSummary.textContent = `${activeToolName} · Select artwork to see object actions`;
-  }
-  contextualActions.innerHTML = actions.map(([command, label, disabled]) =>
-    `<button type="button" class="contextual-action" data-context-command="${command}" ${disabled ? 'disabled' : ''}>${escapeHtml(label)}</button>`
+  const selectedKinds = shapes.map((shape) => shape.kind);
+  const actions = buildContextualActions({
+    selectionCount: selected.length,
+    selectedKinds,
+    canGroup: selected.length > 1 && canGroupSelection,
+    hasOpenPath: shapes.some((shape) => shape.kind === 'path' && !shape.geometry.closed && shape.geometry.points.length >= 3),
+    activeTool: store.activeTool.peek(),
+  });
+  contextualSummary.textContent = selected.length
+    ? `${selected.length} ${selected.length === 1 ? 'object' : 'objects'} selected · ${selectionDescriptor({ selectionCount: selected.length, selectedKinds })}`
+    : `${activeToolName} · Select artwork to see object actions`;
+  // Rebuild the action strip only when the model changes; rebuilding it on
+  // every frame swallowed in-flight clicks and destroyed keyboard focus.
+  const actionsHtml = actions.map(({ id, label, enabled, reason }) =>
+    `<button type="button" class="contextual-action" data-context-command="${id}" ${enabled ? '' : `disabled title="${escapeHtml(reason)}"`}>${escapeHtml(label)}</button>`
   ).join('');
+  if (actionsHtml !== lastTaskbarHtml) {
+    lastTaskbarHtml = actionsHtml;
+    contextualActions.innerHTML = actionsHtml;
+  }
+  // Rebind each family's current-tool button (remembered subtool behavior)
+  // and mark the active family for its flyout trigger.
+  syncFamilyTools();
   document.querySelector('#object-properties').hidden = selected.length === 0;
   document.querySelector('#appearance-properties').hidden = selected.length === 0;
   document.querySelector('#stroke-properties').hidden = selected.length === 0;
@@ -1147,7 +1194,8 @@ const router = createRouter({
 });
 
 window.addEventListener('beforeunload', () => {
-  router.destroy();
+  removeRenderListeners();
+    router.destroy();
   interactions?.dispose();
   resizeObserver?.disconnect();
 });

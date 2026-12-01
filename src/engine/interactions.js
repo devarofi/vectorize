@@ -720,6 +720,19 @@ export class InteractionController {
       this.renderer.render();
       return;
     }
+    // Contextual taskbar shortcuts: duplicate and arrange.
+    if (mod && e.code === 'KeyD') {
+      e.preventDefault();
+      store.duplicateSelected();
+      this.renderer.render();
+      return;
+    }
+    if (mod && e.shiftKey && (e.code === 'BracketRight' || e.code === 'BracketLeft')) {
+      e.preventDefault();
+      store.arrangeSelected(e.code === 'BracketRight' ? 'front' : 'back');
+      this.renderer.render();
+      return;
+    }
     if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();
       store.deleteSelected();
