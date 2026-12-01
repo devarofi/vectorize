@@ -172,6 +172,19 @@ async function worldPoint(page, x, y) {
   }, { x, y });
 }
 
+async function activateTool(page, toolId) {
+  const primary = page.locator(`.tool-group [data-tool="${toolId}"]`);
+  if (await primary.count() && await primary.isVisible()) {
+    await primary.click();
+    return;
+  }
+  const item = page.locator(`[data-flyout-item="${toolId}"]`);
+  if (!(await item.count())) throw new Error(`Tool is not exposed in the toolbar or a flyout: ${toolId}`);
+  const flyout = page.locator('.tool-flyout-container').filter({ has: item });
+  await flyout.locator('.tool-flyout-trigger').click();
+  await item.click();
+}
+
 test.beforeEach(async ({ page }) => {
   await page.goto('/editor');
   await expect(page.locator('#editor-canvas')).toBeVisible();
@@ -189,12 +202,16 @@ test('browser boots the editor shell and exposes implemented toolbar tools', asy
   await expect(page.locator('button[data-tool="ellipse"]')).toBeEnabled();
   await expect(page.locator('button[data-tool="line"]')).toHaveCount(1);
   await expect(page.locator('button[data-tool="line"]')).toBeEnabled();
+  await expect(page.locator('[data-flyout-item="ellipse"]')).toHaveCount(1);
+  await activateTool(page, 'ellipse');
+  await expect(page.locator('[data-tool="ellipse"]')).toHaveClass(/active/);
+  await activateTool(page, 'line');
   await expect(page.locator('#object-count')).toHaveText('0 objects');
   await expect(page.locator('#editor-canvas .scene')).toHaveAttribute('transform', /translate/);
 });
 
 test('rectangle drag renders a live ghost, commits geometry, selects and supports undo/redo', async ({ page }) => {
-  await page.locator('[data-tool="rect"]').click();
+  await activateTool(page, 'rect');
   const start = await worldPoint(page, 120, 110);
   const end = await worldPoint(page, 260, 220);
   await page.mouse.move(start.x, start.y);
@@ -209,7 +226,7 @@ test('rectangle drag renders a live ghost, commits geometry, selects and support
   await expect(shape).toHaveAttribute('width', '140');
   await expect(page.locator('#object-count')).toHaveText('1 object');
 
-  await page.locator('[data-tool="select"]').click();
+  await activateTool(page, 'select');
   const center = await worldPoint(page, 190, 165);
   await page.mouse.click(center.x, center.y);
   await expect(page.locator('#editor-canvas .sel-outline')).toHaveAttribute('visibility', 'visible');
@@ -229,7 +246,7 @@ test('rectangle drag renders a live ghost, commits geometry, selects and support
 });
 
 test('ellipse and line tools show geometry-specific SVG previews', async ({ page }) => {
-  await page.locator('[data-tool="ellipse"]').click();
+  await activateTool(page, 'ellipse');
   const ellipseStart = await worldPoint(page, 300, 120);
   const ellipseEnd = await worldPoint(page, 420, 210);
   await page.mouse.move(ellipseStart.x, ellipseStart.y);
@@ -239,7 +256,7 @@ test('ellipse and line tools show geometry-specific SVG previews', async ({ page
   await page.mouse.up();
   await expect(page.locator('#editor-canvas [data-id]')).toHaveCount(1);
 
-  await page.locator('[data-tool="line"]').click();
+  await activateTool(page, 'line');
   const lineStart = await worldPoint(page, 460, 120);
   const lineEnd = await worldPoint(page, 560, 200);
   await page.mouse.move(lineStart.x, lineStart.y);
@@ -252,7 +269,7 @@ test('ellipse and line tools show geometry-specific SVG previews', async ({ page
 });
 
 test('shape tools share profile-driven path ghosts and live dimension feedback', async ({ page }) => {
-  await page.locator('[data-tool="rect"]').click();
+  await activateTool(page, 'rect');
   let start = await worldPoint(page, 80, 80);
   let end = await worldPoint(page, 180, 150);
   await page.mouse.move(start.x, start.y);
@@ -262,7 +279,7 @@ test('shape tools share profile-driven path ghosts and live dimension feedback',
   await page.mouse.up();
   await expect(page.locator('#editor-canvas .interaction-dimensions')).toHaveAttribute('visibility', 'hidden');
 
-  await page.locator('[data-tool="roundRect"]').click();
+  await activateTool(page, 'roundRect');
   start = await worldPoint(page, 100, 200);
   end = await worldPoint(page, 210, 280);
   await page.mouse.move(start.x, start.y);
@@ -279,7 +296,7 @@ test('shape tools share profile-driven path ghosts and live dimension feedback',
     ['rectGrid', [200, 220], [300, 320]],
     ['polarGrid', [360, 220], [460, 320]],
   ]) {
-    await page.locator(`[data-tool="${tool}"]`).click();
+    await activateTool(page, tool);
     start = await worldPoint(page, ...origin);
     end = await worldPoint(page, ...target);
     await page.mouse.move(start.x, start.y);
@@ -293,7 +310,7 @@ test('shape tools share profile-driven path ghosts and live dimension feedback',
 });
 
 test('pointer cancellation clears an in-progress shape preview without creating artwork', async ({ page }) => {
-  await page.locator('[data-tool="rect"]').click();
+  await activateTool(page, 'rect');
   const start = await worldPoint(page, 150, 150);
   const end = await worldPoint(page, 250, 240);
   await page.mouse.move(start.x, start.y);
@@ -448,7 +465,7 @@ test('SVG import creates real shapes and SVG export downloads a valid document',
 
 
 test('selection rotation handle rotates the selected object and supports undo', async ({ page }) => {
-  await page.locator('[data-tool="rect"]').click();
+  await activateTool(page, 'rect');
   const start = await worldPoint(page, 210, 180);
   const end = await worldPoint(page, 330, 240);
   await page.mouse.move(start.x, start.y);
@@ -456,7 +473,7 @@ test('selection rotation handle rotates the selected object and supports undo', 
   await page.mouse.move(end.x, end.y, { steps: 3 });
   await page.mouse.up();
 
-  await page.locator('[data-tool="select"]').click();
+  await activateTool(page, 'select');
   const object = page.locator('#editor-canvas [data-id]').first();
   const center = await worldPoint(page, 270, 210);
   await page.mouse.click(center.x, center.y);
@@ -495,7 +512,7 @@ test('selection rotation handle rotates the selected object and supports undo', 
 
 
 test('group and ungroup update SVG hierarchy and the Layers object tree', async ({ page }) => {
-  await page.locator('[data-tool="rect"]').click();
+  await activateTool(page, 'rect');
   for (const [x, y] of [[100, 100], [240, 100]]) {
     const start = await worldPoint(page, x, y);
     const end = await worldPoint(page, x + 70, y + 60);
@@ -509,7 +526,7 @@ test('group and ungroup update SVG hierarchy and the Layers object tree', async 
   // than silently leaving every newly-created object multi-selected.
   await expect(page.locator('#selection-hint')).toContainText('1 object(s) selected.');
 
-  await page.locator('[data-tool="select"]').click();
+  await activateTool(page, 'select');
   let first = await worldPoint(page, 135, 130);
   let second = await worldPoint(page, 275, 130);
   await page.mouse.click(first.x, first.y);
@@ -577,7 +594,7 @@ test('Direct Selection moves path anchors and Anchor Point Tool creates mirrored
     buffer: Buffer.from(JSON.stringify(document)),
   });
 
-  await page.locator('[data-tool="directSelect"]').click();
+  await activateTool(page, 'directSelect');
   let point = await worldPoint(page, 170, 150);
   await page.mouse.click(point.x, point.y);
   await expect(page.locator('#editor-canvas .path-anchor')).toHaveCount(3);
@@ -593,7 +610,7 @@ test('Direct Selection moves path anchors and Anchor Point Tool creates mirrored
   expect(movedPath).not.toBe(original);
   expect(movedPath).toContain('270 190');
 
-  await page.locator('[data-tool="anchor"]').click();
+  await activateTool(page, 'anchor');
   const movedAnchor = await worldPoint(page, 270, 190);
   const handleEnd = await worldPoint(page, 300, 130);
   await page.mouse.move(movedAnchor.x, movedAnchor.y);
@@ -614,7 +631,7 @@ test('Direct Selection moves path anchors and Anchor Point Tool creates mirrored
   await page.keyboard.press('Control+y');
   await expect(page.locator('#editor-canvas [data-id="bezier-path"]')).toHaveAttribute('d', curvedPath);
 
-  await page.locator('[data-tool="addAnchor"]').click();
+  await activateTool(page, 'addAnchor');
   // The previous handle edit curved the first segment. Target a point on
   // that cubic (t = 0.25), not the old straight-line midpoint.
   const t = 0.25;
@@ -625,7 +642,7 @@ test('Direct Selection moves path anchors and Anchor Point Tool creates mirrored
   await page.mouse.click(segmentPoint.x, segmentPoint.y);
   await expect(page.locator('#editor-canvas .path-anchor')).toHaveCount(4);
 
-  await page.locator('[data-tool="deleteAnchor"]').click();
+  await activateTool(page, 'deleteAnchor');
   await page.mouse.click(segmentPoint.x, segmentPoint.y);
   await expect(page.locator('#editor-canvas .path-anchor')).toHaveCount(3);
 });
@@ -683,13 +700,15 @@ test('tool flyouts support keyboard navigation, selection and Escape dismissal',
   await trigger.click();
   const menu = page.getByRole('menu', { name: 'Selection tools' });
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole('menuitemradio', { name: 'Selection Tool' })).toHaveAttribute('aria-checked', 'true');
+  const directSelect = menu.getByRole('menuitemradio', { name: 'Direct Selection Tool' });
+  await expect(directSelect).toHaveAttribute('aria-checked', 'false');
+  await expect(directSelect).toBeFocused();
 
   await page.keyboard.press('ArrowDown');
-  await expect(menu.getByRole('menuitemradio', { name: 'Direct Selection Tool' })).toBeFocused();
+  await expect(menu.getByRole('menuitemradio', { name: 'Magic Wand Tool' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(menu).toBeHidden();
-  await expect(page.locator('[data-tool="directSelect"]').first()).toHaveClass(/active/);
+  await expect(page.locator('[data-tool="magicWand"]')).toHaveClass(/active/);
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
 
   await trigger.click();
@@ -703,7 +722,7 @@ test('contextual taskbar exposes actions based on selection and performs duplica
   const drawRect = async (x, y) => {
     const start = await worldPoint(page, x, y);
     const end = await worldPoint(page, x + 60, y + 50);
-    await page.locator('[data-tool="rect"]').click();
+    await activateTool(page, 'rect');
     await page.mouse.move(start.x, start.y);
     await page.mouse.down();
     await page.mouse.move(end.x, end.y, { steps: 3 });
@@ -713,7 +732,7 @@ test('contextual taskbar exposes actions based on selection and performs duplica
   await expect(page.locator('#contextual-summary')).toContainText('Selection Tool');
   await drawRect(100, 100);
   await drawRect(230, 100);
-  await page.locator('[data-tool="select"]').click();
+  await activateTool(page, 'select');
   const first = await worldPoint(page, 130, 125);
   const second = await worldPoint(page, 260, 125);
   await page.mouse.click(first.x, first.y);
