@@ -249,6 +249,21 @@ export function translateShape(shape, dx, dy) {
  * Mutates `shape`.
  */
 export function resizeShapeToBox(shape, target) {
+  if (shape.kind === 'group') {
+    const src = shapeBounds(shape);
+    const sx = src.width === 0 ? 1 : target.width / src.width;
+    const sy = src.height === 0 ? 1 : target.height / src.height;
+    for (const child of shape.children || []) {
+      const bounds = shapeBounds(child);
+      resizeShapeToBox(child, {
+        x: target.x + (bounds.x - src.x) * sx,
+        y: target.y + (bounds.y - src.y) * sy,
+        width: bounds.width * sx,
+        height: bounds.height * sy,
+      });
+    }
+    return shape;
+  }
   const src = shapeBounds(shape);
   const sx = src.width === 0 ? 1 : target.width / src.width;
   const sy = src.height === 0 ? 1 : target.height / src.height;
@@ -271,7 +286,7 @@ export function resizeShapeToBox(shape, target) {
       break;
     }
     case 'line':
-    case 'path':
+    case 'path': {
       const mapPoint = (p) => ({ x: round(target.x + (p.x - src.x) * sx), y: round(target.y + (p.y - src.y) * sy) });
       g.points = g.points.map((p) => ({
         ...mapPoint(p),
@@ -279,6 +294,7 @@ export function resizeShapeToBox(shape, target) {
         ...(p.outHandle ? { outHandle: mapPoint(p.outHandle) } : {}),
       }));
       break;
+    }
   }
   return shape;
 }
