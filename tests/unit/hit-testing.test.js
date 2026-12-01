@@ -74,3 +74,13 @@ test('hit testing: handle anchors and handle picking use world coordinates', () 
   assert.equal(pickHandle(box, { x: 110, y: 80 }, 1), 'se');
   assert.equal(pickHandle(box, { x: 60, y: 50 }, 1), null);
 });
+
+
+test('hit testing follows cubic Bézier curves instead of their straight anchor chord', () => {
+  const curve = createPath([
+    { x: 0, y: 0, outHandle: { x: 0, y: 100 } },
+    { x: 100, y: 0, inHandle: { x: 100, y: 100 } },
+  ]);
+  assert.equal(hitShape(curve, { x: 50, y: 75 }, 2), true);
+  assert.equal(hitShape(curve, { x: 50, y: 0 }, 2), false);
+});
