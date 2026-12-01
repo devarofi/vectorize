@@ -170,10 +170,13 @@ export function previewPathEdit(shapeId, points) {
 export function commitPathEdit(shapeId, points, label = 'Edit path anchors') {
   const normalized = normalizePathPoints(points);
   pathEditPreview.value = null;
+  const current = findShape(doc.peek(), shapeId)?.shape;
+  if (current?.kind !== 'path' || JSON.stringify(current.geometry.points) === JSON.stringify(normalized)) return false;
   transact(label, (draft) => {
     const shape = findShape(draft, shapeId)?.shape;
     if (shape?.kind === 'path') shape.geometry.points = normalized;
   });
+  return true;
 }
 
 /** Convenience commands for non-gesture path editing operations. */
@@ -282,6 +285,14 @@ function shapePointsForTransform(shape) {
 }
 function transformShapePoints(shape, transformPoint) {
   if (shape.kind === 'group') { (shape.children || []).forEach((child) => transformShapePoints(child, transformPoint)); return; }
+  if (shape.kind === 'path') {
+    shape.geometry.points = shape.geometry.points.map((point) => ({
+      ...transformPoint(point),
+      ...(point.inHandle ? { inHandle: transformPoint(point.inHandle) } : {}),
+      ...(point.outHandle ? { outHandle: transformPoint(point.outHandle) } : {}),
+    }));
+    return;
+  }
   const closed = shape.kind === 'rect' || shape.kind === 'ellipse' || !!shape.geometry.closed;
   shape.geometry = { points: shapePointsForTransform(shape).map(transformPoint), closed };
   shape.kind = 'path';
@@ -458,9 +469,11 @@ export function applyBoxToShape(shape, box) {
       const src = shapeBounds(shape);
       const sx = src.width === 0 ? 1 : box.width / src.width;
       const sy = src.height === 0 ? 1 : box.height / src.height;
+      const mapPoint = (p) => ({ x: box.x + (p.x - src.x) * sx, y: box.y + (p.y - src.y) * sy });
       g.points = g.points.map((p) => ({
-        x: box.x + (p.x - src.x) * sx,
-        y: box.y + (p.y - src.y) * sy,
+        ...mapPoint(p),
+        ...(p.inHandle ? { inHandle: mapPoint(p.inHandle) } : {}),
+        ...(p.outHandle ? { outHandle: mapPoint(p.outHandle) } : {}),
       }));
       break;
     }
