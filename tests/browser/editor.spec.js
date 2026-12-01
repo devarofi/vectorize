@@ -458,7 +458,8 @@ test('selection rotation handle rotates the selected object and supports undo', 
   const center = await worldPoint(page, 270, 210);
   await page.mouse.click(center.x, center.y);
   const rotationHandle = page.locator('#editor-canvas .rotation-handle');
-  await expect(rotationHandle).toHaveAttribute('visibility', 'visible');
+  await expect(page.locator('#editor-canvas .rotation-controls')).not.toHaveAttribute('display', 'none');
+  await expect(rotationHandle).toHaveCount(1);
   const grip = await rotationHandle.evaluate((node) => {
     const svg = node.ownerSVGElement.getBoundingClientRect();
     return { x: svg.left + Number(node.getAttribute('cx')), y: svg.top + Number(node.getAttribute('cy')) };
