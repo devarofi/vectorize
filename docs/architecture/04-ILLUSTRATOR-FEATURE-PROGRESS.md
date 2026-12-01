@@ -654,7 +654,7 @@ Still pending: dedicated browser gesture tests for every active toolbar tool, br
 
 ### 2026-11-30 — Playwright browser suite verified
 
-- User-reported local `pnpm exec playwright test`: **5 passed, 0 failed**.
+- User-reported local `pnpm test:browser`: **5 passed, 0 failed**.
 - Verified browser boot and toolbar availability; rectangle live preview, creation, selection, movement and undo/redo; ellipse/line previews; pointer cancellation; and SVG import/export download content.
 - The expanded browser suite was verified at 8/8 passing (user-reported 2026-12-01), including PNG canvas export and screenshot pixel tests. An SVG-backed golden visual baseline was added afterward and is awaiting execution.
 - Boolean/pathfinder operations remain NOT IMPLEMENTED/BLOCKED and are not covered by this result.
@@ -672,7 +672,7 @@ Still pending: dedicated browser gesture tests for every active toolbar tool, br
 
 ### 2026-12-01 — Expanded Playwright suite verified
 
-- User-reported local `pnpm exec playwright test`: **8 passed, 0 failed**.
+- User-reported local `pnpm test:browser`: **8 passed, 0 failed**.
 - Verified PNG download signature and dimensions, decoded artwork and transparency pixels, simulated PNG encoding failure handling, and representative pixels from a real browser screenshot.
 - Together with the original five scenarios, the current Playwright browser suite is fully green.
 - At this milestone, golden visual baselines had not yet been added; the subsequent entry below records the SVG-backed baseline implementation. Cross-browser visual comparisons remain future work. Boolean/pathfinder operations remain NOT IMPLEMENTED/BLOCKED.
@@ -777,4 +777,4 @@ The first isolated foundations for the document hierarchy and direct path editin
 - `tests/integration/editor-workflows.test.js`: group/ungroup, nested transforms, history, duplicate/arrange and Bézier edit history.
 - `tests/browser/editor.spec.js`: group/ungroup UI, anchor/handle editing, Add/Delete Anchor tools, nested group and cubic SVG round-trip.
 
-**Verification:** tests are authored and committed. The user must run `pnpm test` and `pnpm exec playwright test` locally; no pass result is claimed by this remote repository-editing session.
+**Verification:** tests are authored and committed. The user must run `pnpm test` and `pnpm test:browser` locally; no pass result is claimed by this remote repository-editing session.
