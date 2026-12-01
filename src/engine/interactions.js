@@ -362,12 +362,6 @@ export class InteractionController {
     }
 
     switch (g.mode) {
-      case 'anchor-edit': {
-        if (g.points) store.commitPathEdit(g.shapeId, g.points, g.handle ? 'Edit Bézier handle' : 'Move path anchor');
-        this.renderer.render();
-        break;
-      }
-
       case 'pan': {
         const dx = screen.x - g.last.x;
         const dy = screen.y - g.last.y;
@@ -487,6 +481,16 @@ export class InteractionController {
     this.gesture = null;
 
     switch (g.mode) {
+      case 'anchor-edit': {
+        if (g.points) {
+          store.commitPathEdit(g.shapeId, g.points, g.handle ? 'Edit Bézier handle' : 'Move path anchor');
+        } else {
+          store.pathEditPreview.value = null;
+        }
+        this.renderer.render();
+        break;
+      }
+
       case 'pan':
         this.#setCursor(this.spaceDown ? 'grab' : 'default');
         break;
