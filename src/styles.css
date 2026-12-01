@@ -351,3 +351,21 @@ kbd { padding: 2px 5px; border: 1px solid #3b475b; border-radius: 4px; color: #c
   font-size: 11px;
 }
 .layer-object-kind { color: var(--muted, #64748b); }
+
+
+/* Direct Selection anchors and Bézier control handles. */
+.path-anchor {
+  fill: #ffffff;
+  stroke: #2563eb;
+  stroke-width: 1.5;
+}
+.path-handle-line {
+  stroke: #60a5fa;
+  stroke-width: 1;
+  stroke-dasharray: 3 2;
+}
+.path-handle {
+  fill: #ffffff;
+  stroke: #2563eb;
+  stroke-width: 1.5;
+}
