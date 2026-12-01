@@ -535,3 +535,67 @@ test('group and ungroup update SVG hierarchy and the Layers object tree', async 
   await page.keyboard.press('Control+y');
   await expect(page.locator('#editor-canvas g[data-id]')).toHaveCount(0);
 });
+
+
+test('Direct Selection moves path anchors and Anchor Point Tool creates mirrored Bézier handles', async ({ page }) => {
+  const document = {
+    id: 'bezier-document',
+    name: 'Bézier editing',
+    width: 640,
+    height: 480,
+    layers: [{
+      id: 'bezier-layer',
+      name: 'Layer 1',
+      visible: true,
+      shapes: [{
+        id: 'bezier-path',
+        kind: 'path',
+        name: 'Bezier path',
+        visible: true,
+        style: { fill: null, stroke: '#1e3a8a', strokeWidth: 3, opacity: 1 },
+        geometry: {
+          closed: false,
+          points: [{ x: 100, y: 150 }, { x: 250, y: 150 }, { x: 400, y: 150 }],
+        },
+      }],
+    }],
+  };
+  await page.locator('#open-document-input').setInputFiles({
+    name: 'bezier.vectorize.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(document)),
+  });
+
+  await page.locator('[data-tool="directSelect"]').click();
+  let point = await worldPoint(page, 170, 150);
+  await page.mouse.click(point.x, point.y);
+  await expect(page.locator('#editor-canvas .path-anchor')).toHaveCount(3);
+
+  const original = await page.locator('#editor-canvas [data-id="bezier-path"]').getAttribute('d');
+  const anchor = await worldPoint(page, 250, 150);
+  const moved = await worldPoint(page, 270, 190);
+  await page.mouse.move(anchor.x, anchor.y);
+  await page.mouse.down();
+  await page.mouse.move(moved.x, moved.y, { steps: 4 });
+  await page.mouse.up();
+  const movedPath = await page.locator('#editor-canvas [data-id="bezier-path"]').getAttribute('d');
+  expect(movedPath).not.toBe(original);
+  expect(movedPath).toContain('270 190');
+
+  await page.locator('[data-tool="anchor"]').click();
+  const movedAnchor = await worldPoint(page, 270, 190);
+  const handleEnd = await worldPoint(page, 300, 130);
+  await page.mouse.move(movedAnchor.x, movedAnchor.y);
+  await page.mouse.down();
+  await page.mouse.move(handleEnd.x, handleEnd.y, { steps: 4 });
+  await page.mouse.up();
+  const curvedPath = await page.locator('#editor-canvas [data-id="bezier-path"]').getAttribute('d');
+  expect(curvedPath).toContain(' C ');
+  await expect(page.locator('#editor-canvas .path-handle')).toHaveCount(2);
+
+  await page.keyboard.press('Control+z');
+  const restoredPath = await page.locator('#editor-canvas [data-id="bezier-path"]').getAttribute('d');
+  expect(restoredPath).toBe(movedPath);
+  await page.keyboard.press('Control+z');
+  await expect(page.locator('#editor-canvas [data-id="bezier-path"]')).toHaveAttribute('d', original);
+});
