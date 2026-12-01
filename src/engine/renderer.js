@@ -327,7 +327,7 @@ export class SvgRenderer {
 
   #renderPathEditing(doc, vp, selected, pathEditPreview) {
     this.pathEditingRoot.replaceChildren();
-    if (!['directSelect', 'anchor'].includes(this.store.activeTool.peek())) return;
+    if (!['directSelect', 'anchor', 'addAnchor', 'deleteAnchor'].includes(this.store.activeTool.peek())) return;
     for (const id of selected) {
       const shape = findShape(doc, id)?.shape;
       if (shape?.kind !== 'path') continue;
