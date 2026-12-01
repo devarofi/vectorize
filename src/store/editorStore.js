@@ -760,6 +760,7 @@ export function newDocument() {
     doc.value = createDocument({ name: 'Untitled' });
     activeLayerId.value = doc.peek().layers[0]?.id || null;
     selection.value = [];
+    rotationPreview.value = null;
     history.clear();
     historyRevision.value += 1;
     resetView();
