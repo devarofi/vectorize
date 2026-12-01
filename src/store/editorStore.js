@@ -26,6 +26,7 @@ import { HistoryManager, produceCommand } from '../core/history.js';
 import { createViewport, fitViewport, panBy, zoomAt } from '../core/viewport.js';
 import { nextId } from '../core/id.js';
 import { allShapes } from '../core/document.js';
+import { normalizePathPoints, moveAnchor, moveAnchorHandle, insertAnchor, removeAnchor } from '../core/pathEditing.js';
 
 /* ------------------------------------------------------------------ */
 /* Reactive states                                                     */
@@ -59,6 +60,7 @@ export const resizePreview = stateOf(/** @type {null|{ids:string[],startBox:Obje
 
 /** Live rotation preview in world coordinates; never enters document history. */
 export const rotationPreview = stateOf(/** @type {null|{ids:string[],center:{x:number,y:number},angle:number}} */ (null));
+export const pathEditPreview = stateOf(null);
 
 /** True while a pan/zoom gesture is running so panels can skip updates. */
 export const isGesturing = stateOf(false);
@@ -157,6 +159,49 @@ export function deleteSelected() {
   });
   selection.value = [];
   statusText.value = 'Deleted';
+}
+
+/** Set transient Bézier anchor geometry without entering document history. */
+export function previewPathEdit(shapeId, points) {
+  pathEditPreview.value = { shapeId, points: normalizePathPoints(points) };
+}
+
+/** Commit a Direct Selection anchor/handle gesture as one undoable command. */
+export function commitPathEdit(shapeId, points, label = 'Edit path anchors') {
+  const normalized = normalizePathPoints(points);
+  pathEditPreview.value = null;
+  transact(label, (draft) => {
+    const shape = findShape(draft, shapeId)?.shape;
+    if (shape?.kind === 'path') shape.geometry.points = normalized;
+  });
+}
+
+/** Convenience commands for non-gesture path editing operations. */
+export function insertSelectedPathAnchor(shapeId, segmentIndex, t = 0.5) {
+  const shape = findShape(doc.peek(), shapeId)?.shape;
+  if (shape?.kind !== 'path') return false;
+  commitPathEdit(shapeId, insertAnchor(shape.geometry.points, segmentIndex, t), 'Add path anchor');
+  return true;
+}
+export function removeSelectedPathAnchor(shapeId, index) {
+  const shape = findShape(doc.peek(), shapeId)?.shape;
+  if (shape?.kind !== 'path') return false;
+  const points = removeAnchor(shape.geometry.points, index, { closed: shape.geometry.closed });
+  if (points.length === shape.geometry.points.length) return false;
+  commitPathEdit(shapeId, points, 'Delete path anchor');
+  return true;
+}
+export function movePathAnchor(shapeId, index, position) {
+  const shape = findShape(doc.peek(), shapeId)?.shape;
+  if (shape?.kind !== 'path') return false;
+  commitPathEdit(shapeId, moveAnchor(shape.geometry.points, index, position));
+  return true;
+}
+export function movePathHandle(shapeId, index, handle, position, options) {
+  const shape = findShape(doc.peek(), shapeId)?.shape;
+  if (shape?.kind !== 'path') return false;
+  commitPathEdit(shapeId, moveAnchorHandle(shape.geometry.points, index, handle, position, options));
+  return true;
 }
 
 /** Patch the style of every selected shape (one undo step). */
