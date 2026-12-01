@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480" viewBox="0 0 640 480">
+  <style>
+    .artboard {
+      fill: #ffffff;
+      filter: drop-shadow(0 8px 24px rgba(0, 0, 0, .32));
+    }
+  </style>
+  <rect id="baseline-artboard" class="artboard" x="0" y="0" width="640" height="480"/>
+  <g id="baseline-scene">
+    <rect x="20" y="30" width="120" height="80" fill="#ff0000" stroke="#1e3a8a" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter" opacity="1"/>
+    <ellipse cx="240" cy="120" rx="50" ry="35" fill="#00aa00" stroke="#1e3a8a" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter" opacity="1"/>
+  </g>
+</svg>
