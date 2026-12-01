@@ -96,6 +96,9 @@ async function compareCanvasScreenshotToSvgBaseline(page, screenshot, baselineSv
       let differentPixels = 0;
       let comparedPixels = 0;
       let maximumChannelDifference = 0;
+      let maximumDifferenceAt = null;
+      let differenceBounds = { left: right, top: bottom, right: left, bottom: top };
+      const regionCounts = { top: 0, right: 0, bottom: 0, left: 0, center: 0 };
       for (let y = top; y < bottom; y += 1) {
         for (let x = left; x < right; x += 1) {
           const index = (y * canvas.width + x) * 4;
@@ -103,10 +106,28 @@ async function compareCanvasScreenshotToSvgBaseline(page, screenshot, baselineSv
           let pixelDifference = false;
           for (let channel = 0; channel < 4; channel += 1) {
             const difference = Math.abs(actualPixels[index + channel] - expectedPixels[index + channel]);
-            maximumChannelDifference = Math.max(maximumChannelDifference, difference);
+            if (difference > maximumChannelDifference) {
+              maximumChannelDifference = difference;
+              maximumDifferenceAt = { x, y, channel, actual: actualPixels[index + channel], expected: expectedPixels[index + channel] };
+            }
             if (difference > 10) pixelDifference = true;
           }
-          if (pixelDifference) differentPixels += 1;
+          if (pixelDifference) {
+            differentPixels += 1;
+            differenceBounds.left = Math.min(differenceBounds.left, x);
+            differenceBounds.top = Math.min(differenceBounds.top, y);
+            differenceBounds.right = Math.max(differenceBounds.right, x);
+            differenceBounds.bottom = Math.max(differenceBounds.bottom, y);
+            const edge = Math.min(x - left, right - 1 - x, y - top, bottom - 1 - y);
+            if (edge < 2) {
+              if (y - top < 2) regionCounts.top += 1;
+              else if (right - 1 - x < 2) regionCounts.right += 1;
+              else if (bottom - 1 - y < 2) regionCounts.bottom += 1;
+              else regionCounts.left += 1;
+            } else {
+              regionCounts.center += 1;
+            }
+          }
         }
       }
 
@@ -117,6 +138,10 @@ async function compareCanvasScreenshotToSvgBaseline(page, screenshot, baselineSv
         totalPixels: comparedPixels,
         diffRatio: comparedPixels ? differentPixels / comparedPixels : 1,
         maximumChannelDifference,
+        maximumDifferenceAt,
+        differenceBounds: differentPixels ? differenceBounds : null,
+        regionCounts,
+        artboardPixelBounds: bounds,
         expectedPngBase64: canvas.toDataURL('image/png').split(',')[1],
       };
     } finally {
@@ -340,7 +365,7 @@ test('SVG renderer matches the approved visual baseline within the pixel-diff to
 
   expect(
     comparison.diffRatio,
-    `Artboard visual diff ${(comparison.diffRatio * 100).toFixed(3)}% (${comparison.differentPixels}/${comparison.totalPixels} compared pixels), max channel delta ${comparison.maximumChannelDifference}; allowed 0.200%`,
+    `Artboard visual diff ${(comparison.diffRatio * 100).toFixed(3)}% (${comparison.differentPixels}/${comparison.totalPixels} compared pixels), max channel delta ${comparison.maximumChannelDifference} at ${JSON.stringify(comparison.maximumDifferenceAt)}, mismatch bounds ${JSON.stringify(comparison.differenceBounds)}, edge/center counts ${JSON.stringify(comparison.regionCounts)}, artboard ${JSON.stringify(comparison.artboardPixelBounds)}; allowed 0.200%`,
   ).toBeLessThanOrEqual(0.002);
 });
 
