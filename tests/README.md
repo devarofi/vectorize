@@ -39,19 +39,21 @@ The Playwright config starts the Vite dev server at `http://127.0.0.1:4173`. Bro
 - `unit/geometry.test.js`: pure geometry math and primitive geometry transforms.
 - `unit/hit-testing.test.js`: hit tests, visibility, stacking order, marquee and handles.
 - `unit/viewport.test.js`: coordinate mapping, pan and zoom math.
+- `unit/tool-profiles.test.js`: per-tool gesture, preview, anchor/handle, snapping and commit policies.
+- `unit/interaction-feedback.test.js`: shared overlay routing, optional feedback gating, cursor and cleanup lifecycle.
 - `integration/editor-workflows.test.js`: multi-command document workflows and history assertions.
 - `integration/toolbar-interactions.test.js`: synthetic pointer/keyboard events routed through the real InteractionController, covering active toolbar tools, selection gestures, previews, cancellation, pan/zoom, and history.
-- `browser/editor.spec.js`: Playwright/Chromium tests for app boot, native mouse drawing and move, SVG ghost previews, selection handles, keyboard undo/redo, pointer cancellation, SVG import/export, PNG download/encoding failures, rendered pixel colors, and golden visual comparison.
+- `browser/editor.spec.js`: Playwright/Chromium tests for app boot, native mouse drawing and move, geometry-specific ghost previews, live dimension labels, selection handles, keyboard undo/redo, pointer cancellation, SVG import/export, PNG download/encoding failures, rendered pixel colors, and golden visual comparison.
 - `visual/baselines/imported-artwork.svg`: approved independent SVG reference for renderer screenshot regression.
 - `visual/README.md`: baseline contract, pixel tolerance, failure artifacts, and intentional update procedure.
 
 ## Latest local run
 
-As reported by the user, `pnpm test` completed with **84 passed, 0 failed, 0 skipped**. On 2026-12-01, the user reported `pnpm exec playwright test` completed with **8 passed, 0 failed** before the golden visual baseline test was added. The current suite now has 9 tests; the new baseline comparison still needs a local run.
+As reported by the user, `pnpm test` completed with **84 passed, 0 failed, 0 skipped**. On 2026-12-01, the user reported `pnpm exec playwright test` completed with **8 passed, 0 failed** before the golden visual baseline test was added. The user subsequently reported 9/9 browser tests passing, before the interaction-feedback changes. The suite now includes a tenth browser test for profile-driven geometry ghosts and live dimension feedback; rerun locally after pulling the latest commits.
 
 ## Current coverage boundary
 
-The controller suite dispatches deterministic synthetic events through the real InteractionController. The Playwright suite adds real Chromium DOM/pointer input, SVG ghost and selection DOM checks, keyboard undo/redo, pointer-cancel dispatch, and SVG file import/export. PNG export is checked for file signature, dimensions, pixel content, and null-blob failure; the browser screenshot is checked at representative pixels. The SVG-backed golden visual baseline is now implemented with a fixed 1440 × 1000 viewport, device scale factor 1, per-channel tolerance 10, and a 0.2% maximum differing-pixel ratio. Its new browser test is pending local execution. Cross-browser pixel diffs are not covered; see `visual/README.md` and `docs/testing/TOOL-TESTING-PLAN.md`.
+The controller suite dispatches deterministic synthetic events through the real InteractionController. The Playwright suite adds real Chromium DOM/pointer input, SVG ghost and selection DOM checks, keyboard undo/redo, pointer-cancel dispatch, and SVG file import/export. PNG export is checked for file signature, dimensions, pixel content, and null-blob failure; the browser screenshot is checked at representative pixels. The SVG-backed golden visual baseline is now implemented with a fixed 1440 × 1000 viewport, device scale factor 1, per-channel tolerance 10, and a 0.2% maximum differing-pixel ratio. The golden baseline and the new interaction-feedback browser scenario must be rerun locally after pulling the latest commits. Cross-browser pixel diffs are not covered; see `visual/README.md` and `docs/testing/TOOL-TESTING-PLAN.md`.
 
 ## Test isolation
 
@@ -60,3 +62,11 @@ The current editor store is a module singleton. Tests that use `createEditorTest
 ## Status semantics
 
 A test that does not exist is not passing. An unavailable feature is tracked as NOT IMPLEMENTED or BLOCKED in `docs/testing/TOOL-COVERAGE-MATRIX.md`.
+
+
+## Shared interaction feedback
+
+- `src/engine/toolProfiles.js` declares the UX contract for active and planned tools. Planned profiles are documentation/configuration only and do not enable their tools.
+- `src/engine/interactionFeedback.js` centralizes geometry/path/marquee previews, anchors, smart guides, brush footprints, dimensions and transient cleanup.
+- `src/engine/renderer.js` renders shape-accurate ghost paths for polygon, star, arc, spiral and rectangular/polar grids, plus anchor/handle, guide, brush and dimension overlays.
+- Gesture previews remain transient; the document is committed only at the profile's commit boundary.
