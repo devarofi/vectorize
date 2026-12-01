@@ -367,6 +367,7 @@ export class InteractionController {
       const selShapes = selIds.map((id) => shapes.find((s) => s.id === id)).filter(Boolean);
       const box = selShapes.length ? unionBoundsOf(selShapes) : null;
       if (box) {
+        if (pickRotationHandle(box, point, vp.scale)) { this.#setCursor('grab'); return; }
         const h = pickHandle(box, point, vp.scale);
         if (h) { this.#setCursor(HANDLE_CURSORS[h]); return; }
       }
