@@ -133,6 +133,8 @@ test('toolbar: polygon and star create closed paths with expected vertex counts'
     assert.equal(h.shapes()[0].kind, 'path');
     assert.equal(h.shapes()[0].geometry.closed, true);
     assert.equal(h.shapes()[0].geometry.points.length, 6);
+    assert.equal(h.shapes()[0].geometry.points[0].y, 100);
+    assert.equal(h.shapes()[0].geometry.points[3].y, 180);
   });
   await t.test('star has ten alternating vertices', (st) => {
     const h = createHarness(st);
