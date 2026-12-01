@@ -50,6 +50,9 @@ export class SvgRenderer {
     this.overlay = {
       outline: el('rect', { class: 'sel-outline', fill: 'none', stroke: '#7dd3fc', 'stroke-width': 1, visibility: 'hidden' }),
       handles: {},
+      rotationControls: el('g', { class: 'rotation-controls', 'pointer-events': 'none' }),
+      rotationStem: el('line', { class: 'rotation-stem' }),
+      rotationHandle: el('circle', { class: 'rotation-handle', r: 5 }),
       ghost: el('rect', { class: 'ghost ghost-rect', visibility: 'hidden' }),
       ghostEllipse: el('ellipse', { class: 'ghost ghost-ellipse', visibility: 'hidden' }),
       ghostLine: el('line', { class: 'ghost ghost-line', visibility: 'hidden' }),
@@ -63,6 +66,7 @@ export class SvgRenderer {
       brushCursor: el('circle', { class: 'brush-cursor', fill: 'rgba(59,130,246,.08)', stroke: '#3b82f6', 'stroke-width': 1, visibility: 'hidden', 'pointer-events': 'none' }),
       dimensions: el('text', { class: 'interaction-dimensions', 'text-anchor': 'middle', visibility: 'hidden', 'pointer-events': 'none' }),
     };
+    this.overlay.rotationControls.append(this.overlay.rotationStem, this.overlay.rotationHandle);
     // Handles live in their own group so they can be hidden as a unit.
     this.handleGroup = el('g', { class: 'handles' });
     for (const name of Object.keys(worldHandleAnchors({ x: 0, y: 0, width: 1, height: 1 }))) {
@@ -75,7 +79,7 @@ export class SvgRenderer {
       this.overlay.handles[name] = h;
       this.handleGroup.append(h);
     }
-    this.overlayRoot.append(this.overlay.outline, this.handleGroup, this.overlay.ghost, this.overlay.ghostEllipse, this.overlay.ghostLine, this.overlay.ghostPath, this.overlay.marquee, this.overlay.penPath, this.overlay.penAnchors, this.overlay.penCursor, this.overlay.guides, this.overlay.anchors, this.overlay.brushCursor, this.overlay.dimensions);
+    this.overlayRoot.append(this.overlay.outline, this.handleGroup, this.overlay.rotationControls, this.overlay.ghost, this.overlay.ghostEllipse, this.overlay.ghostLine, this.overlay.ghostPath, this.overlay.marquee, this.overlay.penPath, this.overlay.penAnchors, this.overlay.penCursor, this.overlay.guides, this.overlay.anchors, this.overlay.brushCursor, this.overlay.dimensions);
   }
 
   /* ---------------------------------------------------------------- */
@@ -88,6 +92,7 @@ export class SvgRenderer {
     const doc = this.store.doc.peek();
     const preview = this.store.dragPreview.peek();
     const resizePreview = this.store.resizePreview.peek();
+    const rotationPreview = this.store.rotationPreview.peek();
     const selected = new Set(this.store.selection.peek());
 
     // Viewport transform: single group update, never re-renders children.
@@ -114,7 +119,7 @@ export class SvgRenderer {
       g.removeAttribute('display');
       for (const shape of layer.shapes) {
         liveIds.add(shape.id);
-        this.#syncShape(g, shape, vp, selected.has(shape.id), preview, resizePreview);
+        this.#syncShape(g, shape, vp, selected.has(shape.id), preview, resizePreview, rotationPreview);
       }
     }
     this.#pruneNodes(liveIds);
@@ -122,7 +127,7 @@ export class SvgRenderer {
     // Overlay (screen space). During a move preview the selection box rides
     // along with the shapes via a screen-space offset.
     const overlayOffset = preview && preview.ids.length ? { x: preview.dx, y: preview.dy } : null;
-    this.#renderOverlay(doc, vp, selected, overlayOffset, resizePreview);
+    this.#renderOverlay(doc, vp, selected, overlayOffset, resizePreview, rotationPreview);
   }
 
   /* ---------------------------------------------------------------- */
@@ -218,7 +223,7 @@ export class SvgRenderer {
     }
   }
 
-  #syncShape(group, shape, vp, isSelected, preview, resizePreview) {
+  #syncShape(group, shape, vp, isSelected, preview, resizePreview, rotationPreview) {
     let entry = this.nodes.get(shape.id);
     if (!entry || entry.kindTag !== shape.kind) {
       const tag = shape.kind === 'path' ? 'path' : shape.kind;
@@ -237,7 +242,10 @@ export class SvgRenderer {
     const dx = preview && preview.ids.includes(shape.id) ? preview.dx / vp.scale : 0;
     const dy = preview && preview.ids.includes(shape.id) ? preview.dy / vp.scale : 0;
     let liveTransform = '';
-    if (resizePreview && resizePreview.ids.includes(shape.id)) {
+    if (rotationPreview && rotationPreview.ids.includes(shape.id)) {
+      const c = rotationPreview.center;
+      liveTransform = `rotate(${fmt(rotationPreview.angle, 6)} ${fmt(c.x)} ${fmt(c.y)})`;
+    } else if (resizePreview && resizePreview.ids.includes(shape.id)) {
       const a = resizePreview.startBox;
       const b = resizePreview.endBox;
       const sx = a.width === 0 ? 1 : b.width / a.width;
@@ -273,7 +281,7 @@ export class SvgRenderer {
     }
   }
 
-  #renderOverlay(doc, vp, selected, offset, resizePreview) {
+  #renderOverlay(doc, vp, selected, offset, resizePreview, rotationPreview) {
     const ids = [...selected];
     const shapes = ids.map((id) => findShape(doc, id)?.shape).filter(Boolean);
 
@@ -306,10 +314,29 @@ export class SvgRenderer {
           node.setAttribute('y', fmt(p.y + oy - HANDLE_SIZE / 2));
         }
         this.handleGroup.removeAttribute('display');
+        const center = worldToScreen(vp, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+        const rotationAnchor = { x: center.x, y: tl.y - 28 };
+        this.overlay.rotationStem.setAttribute('x1', fmt(center.x));
+        this.overlay.rotationStem.setAttribute('y1', fmt(tl.y));
+        this.overlay.rotationStem.setAttribute('x2', fmt(rotationAnchor.x));
+        this.overlay.rotationStem.setAttribute('y2', fmt(rotationAnchor.y));
+        this.overlay.rotationHandle.setAttribute('cx', fmt(rotationAnchor.x));
+        this.overlay.rotationHandle.setAttribute('cy', fmt(rotationAnchor.y));
+        this.overlay.rotationControls.removeAttribute('display');
+        const angle = rotationPreview?.ids.some((id) => selected.has(id)) ? rotationPreview.angle : 0;
+        const chromeTransform = angle ? `rotate(${fmt(angle, 6)} ${fmt(center.x)} ${fmt(center.y)})` : '';
+        for (const node of [this.overlay.outline, this.handleGroup, this.overlay.rotationControls]) {
+          if (chromeTransform) node.setAttribute('transform', chromeTransform);
+          else node.removeAttribute('transform');
+        }
       }
     } else {
       this.overlay.outline.setAttribute('visibility', 'hidden');
       this.handleGroup.setAttribute('display', 'none');
+      this.overlay.rotationControls.setAttribute('display', 'none');
+      this.overlay.outline.removeAttribute('transform');
+      this.handleGroup.removeAttribute('transform');
+      this.overlay.rotationControls.removeAttribute('transform');
     }
   }
 
