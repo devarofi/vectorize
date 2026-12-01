@@ -206,3 +206,11 @@ New tests added:
 - A browser test for polygon/star/arc/grid path ghosts and realtime dimension labels.
 
 **Execution status:** prior to these changes, the user reported 9/9 browser tests passing. The new browser test and new Node suites have not yet been run locally; run `pnpm test` and `pnpm test:browser` after pulling the latest `main`.
+
+
+### Selection rotation handle — 2026-12-01
+
+- Rotation grip is offset 28 screen pixels above the selection bounds and its hit target remains zoom-invariant.
+- Realtime preview rotates all selected SVG nodes around the aggregate selection center; the document remains unchanged until pointer-up.
+- Shift snaps the total gesture angle to 15° increments. Pointer cancellation discards the preview.
+- Unit/integration and browser regression tests are present; user-local execution is pending.
