@@ -1,6 +1,6 @@
 # Vectorize — Automated Tool Testing Plan
 
-> Status: **IN PROGRESS — user reported 119 Node tests and 14 browser tests passing after P0/P1 regression fixes; the newly added P2 flyout/taskbar browser tests are awaiting local execution.**
+> Status: **IN PROGRESS — P0/P1 integration slice user-verified (119 Node / 14 browser passed on 2026-12-01). P2 flyout/contextual-taskbar browser tests were added afterward and remain pending local execution.**
 > Scope: a dedicated, repeatable test system for verifying individual tools, combinations of tools, geometry results, rendered output, and end-to-end editing workflows.
 > Guiding principle: tests must verify the resulting document and artwork, not merely that a command was invoked without throwing.
 
@@ -502,11 +502,22 @@ Fixes committed:
 - Bézier pointer-move now updates preview only. The final anchor/handle geometry is committed once on pointer-up, preventing one history entry per pointer-move event and restoring predictable undo/redo.
 - Browser regression coverage now verifies two-step Bézier undo/redo and nested SVG group parent-child structure on import and round-trip.
 
-**Verification status:** source and regression tests are committed; the user-reported failures have not yet been rerun in a local environment. Run `pnpm test` and `pnpm test:browser` before marking this follow-up verified.
+**Verification status:** the user reported 119 Node tests and 14 browser tests passing after these P0/P1 regression fixes on 2026-12-01. Later P2 browser tests are outside that run and still require local execution.
 
 
 ## P2 browser test additions
 
 - Flyout menus: keyboard navigation, active radio state, Enter selection, Escape dismissal and focus restoration.
-- Contextual taskbar: no-selection hint, multi-selection Group action, selected-group Ungroup action and resulting SVG hierarchy.
-- These tests were added after the previously reported local green run and must be executed locally with `pnpm test:browser`.
+- Contextual taskbar: no-selection hint, Duplicate action with undo, multi-selection Group action, selected-group Ungroup action and resulting SVG hierarchy.
+- These scenarios were committed after the user's 119/14 green run. They remain **EXECUTION PENDING** until the user runs `pnpm test:browser` on the latest `main`.
+
+
+## Verification snapshot — 2026-12-01
+
+| Scope | Latest evidence | Status |
+|---|---|---|
+| P0/P1 regression-fixed integration slice | User-reported `pnpm test`: 119 passed, 0 failed; `pnpm test:browser`: 14 passed, 0 failed | USER-VERIFIED |
+| P2 flyout and contextual taskbar browser scenarios | Added after the 14-pass run | EXECUTION PENDING |
+| Latest main after P2 implementation | Must run both commands against the current checkout | REQUIRED |
+
+The earlier green result must not be reused as proof that later P2 tests pass.
