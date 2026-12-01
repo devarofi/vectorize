@@ -40,13 +40,11 @@ export function moveAnchorHandle(points, index, handle, position, { mirrored = f
   const anchor = next[index];
   if (!anchor || !['inHandle', 'outHandle'].includes(handle) ||
       !Number.isFinite(position?.x) || !Number.isFinite(position?.y)) return next;
+  const dx = position.x - anchor.x;
+  const dy = position.y - anchor.y;
   anchor[handle] = { x: position.x, y: position.y };
   const opposite = handle === 'inHandle' ? 'outHandle' : 'inHandle';
-  if (mirrored) {
-    const dx = position.x - anchor.x;
-    const dy = position.y - anchor.y;
-    anchor[opposite] = { x: anchor.x - dx, y: anchor.y - dy };
-  }
+  if (mirrored) anchor[opposite] = { x: anchor.x - dx, y: anchor.y - dy };
   return next;
 }
 
