@@ -128,7 +128,10 @@ export function addShape(shape, layerId = null) {
     if (!layer) return;
     layer.shapes.push(shape);
   });
-  selection.value = [...selection.peek(), shape.id];
+  // A newly created object becomes the sole selection. Keeping older
+  // objects selected made consecutive creations look like a multi-select,
+  // which in turn caused the first ordinary click to preserve that selection.
+  selection.value = [shape.id];
   statusText.value = `${shape.name} added`;
 }
 
