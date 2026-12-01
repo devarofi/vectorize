@@ -36,7 +36,7 @@ test('anchor dots are reserved for anchor-based tools, not freehand selection pa
   for (const id of ['lasso', 'pencil', 'brush', 'rect', 'ellipse', 'line']) {
     assert.equal(getToolProfile(id).preview.anchors, false, `${id} should not display anchor dots`);
   }
-  assert.equal(getToolProfile('select').preview.handles, 'bounds');
+  assert.equal(getToolProfile('select').preview.handles, 'bounds+rotation');
 });
 
 test('click-only utilities do not request realtime ghost feedback', () => {
