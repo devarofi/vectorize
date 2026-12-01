@@ -79,7 +79,8 @@ export class SvgRenderer {
       this.overlay.handles[name] = h;
       this.handleGroup.append(h);
     }
-    this.overlayRoot.append(this.overlay.outline, this.handleGroup, this.overlay.rotationControls, this.overlay.ghost, this.overlay.ghostEllipse, this.overlay.ghostLine, this.overlay.ghostPath, this.overlay.marquee, this.overlay.penPath, this.overlay.penAnchors, this.overlay.penCursor, this.overlay.guides, this.overlay.anchors, this.overlay.brushCursor, this.overlay.dimensions);
+    this.pathEditingRoot = el('g', { class: 'path-editing-anchors', 'pointer-events': 'none' });
+    this.overlayRoot.append(this.overlay.outline, this.handleGroup, this.overlay.rotationControls, this.overlay.ghost, this.overlay.ghostEllipse, this.overlay.ghostLine, this.overlay.ghostPath, this.overlay.marquee, this.overlay.penPath, this.overlay.penAnchors, this.overlay.penCursor, this.overlay.guides, this.overlay.anchors, this.overlay.brushCursor, this.overlay.dimensions, this.pathEditingRoot);
   }
 
   /* ---------------------------------------------------------------- */
@@ -93,6 +94,7 @@ export class SvgRenderer {
     const preview = this.store.dragPreview.peek();
     const resizePreview = this.store.resizePreview.peek();
     const rotationPreview = this.store.rotationPreview.peek();
+    const pathEditPreview = this.store.pathEditPreview?.peek() || null;
     const selected = new Set(this.store.selection.peek());
 
     // Viewport transform: single group update, never re-renders children.
@@ -117,7 +119,7 @@ export class SvgRenderer {
       const g = this.layerGroup.get(layer.id);
       if (!layer.visible) { g.setAttribute('display', 'none'); continue; }
       g.removeAttribute('display');
-      for (const shape of layer.shapes) this.#syncShape(g, shape, vp, selected.has(shape.id), preview, resizePreview, rotationPreview, liveIds);
+      for (const shape of layer.shapes) this.#syncShape(g, shape, vp, selected.has(shape.id), preview, resizePreview, rotationPreview, liveIds, pathEditPreview);
     }
     this.#pruneNodes(liveIds);
 
@@ -125,6 +127,7 @@ export class SvgRenderer {
     // along with the shapes via a screen-space offset.
     const overlayOffset = preview && preview.ids.length ? { x: preview.dx, y: preview.dy } : null;
     this.#renderOverlay(doc, vp, selected, overlayOffset, resizePreview, rotationPreview);
+    this.#renderPathEditing(doc, vp, selected, pathEditPreview);
   }
 
   /* ---------------------------------------------------------------- */
@@ -230,7 +233,10 @@ export class SvgRenderer {
     }
   }
 
-  #syncShape(group, shape, vp, isSelected, preview, resizePreview, rotationPreview, liveIds = new Set()) {
+  #syncShape(group, shape, vp, isSelected, preview, resizePreview, rotationPreview, liveIds = new Set(), pathEditPreview = null) {
+    if (pathEditPreview?.shapeId === shape.id && shape.kind === 'path') {
+      shape = { ...shape, geometry: { ...shape.geometry, points: pathEditPreview.points } };
+    }
     liveIds.add(shape.id);
     let entry = this.nodes.get(shape.id);
     if (!entry || entry.kindTag !== shape.kind) {
@@ -269,7 +275,7 @@ export class SvgRenderer {
         if (!shape.visible) entry.node.setAttribute('display', 'none');
         else entry.node.removeAttribute('display');
       }
-      for (const child of shape.children || []) this.#syncShape(entry.node, child, vp, selected.has(child.id), preview, resizePreview, rotationPreview, liveIds);
+      for (const child of shape.children || []) this.#syncShape(entry.node, child, vp, selected.has(child.id), preview, resizePreview, rotationPreview, liveIds, pathEditPreview);
       return;
     }
 
@@ -316,6 +322,36 @@ export class SvgRenderer {
         entry.node.remove();
         this.nodes.delete(id);
       }
+    }
+  }
+
+  #renderPathEditing(doc, vp, selected, pathEditPreview) {
+    this.pathEditingRoot.replaceChildren();
+    if (!['directSelect', 'anchor'].includes(this.store.activeTool.peek())) return;
+    for (const id of selected) {
+      const shape = findShape(doc, id)?.shape;
+      if (shape?.kind !== 'path') continue;
+      const points = pathEditPreview?.shapeId === id ? pathEditPreview.points : shape.geometry.points;
+      points.forEach((point, index) => {
+        const anchor = worldToScreen(vp, point);
+        for (const handleName of ['inHandle', 'outHandle']) {
+          const handle = point[handleName];
+          if (!handle) continue;
+          const screen = worldToScreen(vp, handle);
+          this.pathEditingRoot.append(el('line', {
+            class: 'path-handle-line', x1: fmt(anchor.x), y1: fmt(anchor.y),
+            x2: fmt(screen.x), y2: fmt(screen.y),
+          }));
+          this.pathEditingRoot.append(el('circle', {
+            class: 'path-handle', cx: fmt(screen.x), cy: fmt(screen.y), r: 4,
+            'data-anchor-index': index, 'data-anchor-handle': handleName,
+          }));
+        }
+        this.pathEditingRoot.append(el('circle', {
+          class: 'path-anchor', cx: fmt(anchor.x), cy: fmt(anchor.y), r: 4.5,
+          'data-anchor-index': index,
+        }));
+      });
     }
   }
 
