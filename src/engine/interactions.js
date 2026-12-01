@@ -257,7 +257,7 @@ export class InteractionController {
     // 1. Bounding-box handles win priority.
     const selIds = store.selection.peek();
     if (selIds.length) {
-      const selShapes = selIds.map((id) => shapes.find((s) => s.id === id)).filter(Boolean);
+      const selShapes = selIds.map((id) => findShape(doc, id)?.shape).filter(Boolean);
       const box = selShapes.length ? unionBoundsOf(selShapes) : null;
       if (box) {
         if (pickRotationHandle(box, point, vp.scale)) {
@@ -281,9 +281,13 @@ export class InteractionController {
     if (hit) {
       const additive = e.shiftKey;
       let ids = selIds.slice();
+      const hitPath = findShape(doc, hit.id)?.path || [];
+      const hitBelongsToSelectedGroup = selIds.some((id) => hitPath.includes(id));
       if (additive) {
         ids = ids.includes(hit.id) ? ids.filter((i) => i !== hit.id) : [...ids, hit.id];
         store.select(ids);
+      } else if (hitBelongsToSelectedGroup) {
+        ids = selIds.slice();
       } else if (!ids.includes(hit.id)) {
         ids = [hit.id];
         store.select(ids);
@@ -697,7 +701,7 @@ export class InteractionController {
       store.activeTool.value = 'eraser';
       return;
     }
-    const hotkeys = { v: 'select', r: 'rect', o: 'ellipse', l: 'line', p: 'pen', b: 'brush', n: 'pencil', i: 'eyedropper', h: 'hand', z: 'zoom' };
+    const hotkeys = { v: 'select', a: 'directSelect', r: 'rect', o: 'ellipse', l: 'line', p: 'pen', b: 'brush', n: 'pencil', i: 'eyedropper', h: 'hand', z: 'zoom' };
     const tool = hotkeys[e.key.toLowerCase()];
     if (tool && !mod) {
       store.activeTool.value = tool;
