@@ -369,3 +369,53 @@ kbd { padding: 2px 5px; border: 1px solid #3b475b; border-radius: 4px; color: #c
   stroke: #2563eb;
   stroke-width: 1.5;
 }
+
+
+/* P2 — accessible tool flyouts and selection-aware contextual taskbar */
+.tool-rail { overflow-y: auto; overflow-x: visible; }
+.tool-flyout-container { position: relative; z-index: 30; width: 40px; min-height: 24px; display: grid; place-items: center; }
+.tool-flyout-trigger {
+  width: 34px; height: 22px; border: 1px solid #344158; border-radius: 6px;
+  color: #a9b7ca; background: #182235; font-size: 14px; line-height: 1;
+}
+.tool-flyout-trigger:hover, .tool-flyout-trigger[aria-expanded="true"] {
+  color: #7dd3fc; border-color: #286080; background: #153047;
+}
+.tool-flyout-menu {
+  position: absolute; z-index: 100; top: 0; left: 46px; width: 228px;
+  display: grid; gap: 3px; padding: 7px; border: 1px solid #344158;
+  border-radius: 9px; background: #111c2e; box-shadow: 0 14px 34px rgba(0,0,0,.42);
+}
+.tool-flyout-menu[hidden] { display: none; }
+.tool-flyout-item {
+  min-width: 0; display: grid; grid-template-columns: 24px minmax(0,1fr) auto;
+  align-items: center; gap: 8px; padding: 7px 9px; border: 1px solid transparent;
+  border-radius: 6px; color: #cbd5e1; background: transparent; text-align: left;
+  font-size: 11px;
+}
+.tool-flyout-item:hover, .tool-flyout-item:focus-visible {
+  outline: none; border-color: #36506d; background: #202f45;
+}
+.tool-flyout-item.active, .tool-flyout-item[aria-checked="true"] {
+  color: #7dd3fc; background: #153047;
+}
+.tool-flyout-glyph { color: #9fb0c6; text-align: center; font-size: 15px; }
+.tool-flyout-item kbd { min-width: 22px; text-align: center; }
+.contextual-taskbar {
+  min-height: 44px; flex: 0 0 auto; display: flex; align-items: center;
+  justify-content: space-between; gap: 12px; padding: 5px 14px;
+  border-top: 1px solid #263047; border-bottom: 1px solid #263047;
+  background: #111827;
+}
+.contextual-summary { min-width: 0; overflow: hidden; color: #9eacc0; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.contextual-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 5px; }
+.contextual-action {
+  padding: 5px 9px; border: 1px solid #344158; border-radius: 6px;
+  color: #cbd5e1; background: #182235; font-size: 10px; white-space: nowrap;
+}
+.contextual-action:hover:not(:disabled) { border-color: #4b789c; color: #e0f2fe; background: #20344b; }
+.contextual-action:disabled { opacity: .4; cursor: not-allowed; }
+@media (max-width: 900px) {
+  .contextual-taskbar { align-items: flex-start; flex-direction: column; gap: 6px; }
+  .contextual-actions { justify-content: flex-start; }
+}
