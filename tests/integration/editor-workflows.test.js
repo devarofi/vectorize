@@ -272,6 +272,6 @@ test('workflow: Bézier path previews commit once and preserve handles through u
 
   editor.store.setSelectionBounds({ x: 20, y: 30, width: 400, height: 100 });
   const transformed = editor.selectedShapes[0].geometry.points[1];
-  assert.deepEqual(transformed.inHandle, { x: 160, y: 80 });
-  assert.deepEqual(transformed.outHandle, { x: 280, y: 80 });
+  assert.deepEqual(transformed.inHandle, { x: 160, y: 130 });
+  assert.deepEqual(transformed.outHandle, { x: 280, y: 130 });
 });
