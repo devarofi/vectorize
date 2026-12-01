@@ -57,6 +57,9 @@ export class SvgRenderer {
       penPath: el('polyline', { class: 'pen-preview', visibility: 'hidden' }),
       penAnchors: el('g', { class: 'pen-anchors' }),
       penCursor: el('circle', { class: 'pen-cursor', r: 4, visibility: 'hidden' }),
+      anchors: el('g', { class: 'interaction-anchors', 'pointer-events': 'none' }),
+      guides: el('g', { class: 'interaction-guides', 'pointer-events': 'none' }),
+      brushCursor: el('circle', { class: 'brush-cursor', fill: 'rgba(59,130,246,.08)', stroke: '#3b82f6', 'stroke-width': 1, visibility: 'hidden', 'pointer-events': 'none' }),
     };
     // Handles live in their own group so they can be hidden as a unit.
     this.handleGroup = el('g', { class: 'handles' });
@@ -70,7 +73,7 @@ export class SvgRenderer {
       this.overlay.handles[name] = h;
       this.handleGroup.append(h);
     }
-    this.overlayRoot.append(this.overlay.outline, this.handleGroup, this.overlay.ghost, this.overlay.ghostEllipse, this.overlay.ghostLine, this.overlay.marquee, this.overlay.penPath, this.overlay.penAnchors, this.overlay.penCursor);
+    this.overlayRoot.append(this.overlay.outline, this.handleGroup, this.overlay.ghost, this.overlay.ghostEllipse, this.overlay.ghostLine, this.overlay.marquee, this.overlay.penPath, this.overlay.penAnchors, this.overlay.penCursor, this.overlay.guides, this.overlay.anchors, this.overlay.brushCursor);
   }
 
   /* ---------------------------------------------------------------- */
@@ -404,6 +407,71 @@ export class SvgRenderer {
     this.overlay.penPath.setAttribute('visibility', 'hidden');
     this.overlay.penAnchors.replaceChildren();
     this.overlay.penCursor.setAttribute('visibility', 'hidden');
+  }
+
+  /**
+   * Render editable path anchors in screen space. Optional handles use
+   * { in: {x,y}, out: {x,y} } world-space control points.
+   */
+  showAnchors(pointsWorld, { activeIndex = -1, handles = false } = {}) {
+    const vp = this.store.viewport.peek();
+    const nodes = [];
+    pointsWorld.forEach((point, index) => {
+      const p = worldToScreen(vp, point);
+      if (handles && (point.in || point.out)) {
+        for (const key of ['in', 'out']) {
+          if (!point[key]) continue;
+          const h = worldToScreen(vp, point[key]);
+          nodes.push(el('line', { x1: fmt(p.x), y1: fmt(p.y), x2: fmt(h.x), y2: fmt(h.y), class: 'anchor-handle-line' }));
+          nodes.push(el('circle', { cx: fmt(h.x), cy: fmt(h.y), r: 3, class: 'anchor-handle' }));
+        }
+      }
+      nodes.push(el('circle', {
+        cx: fmt(p.x), cy: fmt(p.y), r: index === activeIndex ? 5 : 3.5,
+        class: index === activeIndex ? 'anchor-point anchor-point-active' : 'anchor-point',
+        'data-anchor-index': index,
+      }));
+    });
+    this.overlay.anchors.replaceChildren(...nodes);
+    this.overlay.anchors.setAttribute('visibility', 'visible');
+  }
+
+  hideAnchors() {
+    this.overlay.anchors.replaceChildren();
+    this.overlay.anchors.setAttribute('visibility', 'hidden');
+  }
+
+  /** Draw screen-space smart guides from world-space endpoints. */
+  showGuides(lines) {
+    const vp = this.store.viewport.peek();
+    this.overlay.guides.replaceChildren(...lines.map(({ start, end, kind = 'alignment' }) => {
+      const a = worldToScreen(vp, start);
+      const b = worldToScreen(vp, end);
+      return el('line', {
+        x1: fmt(a.x), y1: fmt(a.y), x2: fmt(b.x), y2: fmt(b.y),
+        class: `smart-guide smart-guide-${kind}`,
+      });
+    }));
+    this.overlay.guides.setAttribute('visibility', 'visible');
+  }
+
+  hideGuides() {
+    this.overlay.guides.replaceChildren();
+    this.overlay.guides.setAttribute('visibility', 'hidden');
+  }
+
+  /** Brush radius is specified in world units and remains zoom-aware. */
+  showBrushCursor(worldPoint, worldRadius) {
+    const vp = this.store.viewport.peek();
+    const point = worldToScreen(vp, worldPoint);
+    this.overlay.brushCursor.setAttribute('cx', fmt(point.x));
+    this.overlay.brushCursor.setAttribute('cy', fmt(point.y));
+    this.overlay.brushCursor.setAttribute('r', fmt(Math.max(1, worldRadius * vp.scale)));
+    this.overlay.brushCursor.setAttribute('visibility', 'visible');
+  }
+
+  hideBrushCursor() {
+    this.overlay.brushCursor.setAttribute('visibility', 'hidden');
   }
 
   /** Screen point -> world point convenience for tools. */
