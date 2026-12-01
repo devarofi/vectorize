@@ -124,7 +124,11 @@ export function createPath(points, opts = {}, style) {
     visible: true,
     style: makeStyle({ fill: null, stroke: '#1e3a8a', ...style }),
     geometry: {
-      points: points.map((p) => ({ x: round(p.x), y: round(p.y) })),
+      points: points.map((p) => ({
+        x: round(p.x), y: round(p.y),
+        ...(p.inHandle ? { inHandle: { x: round(p.inHandle.x), y: round(p.inHandle.y) } } : {}),
+        ...(p.outHandle ? { outHandle: { x: round(p.outHandle.x), y: round(p.outHandle.y) } } : {}),
+      })),
       closed: !!opts.closed,
     },
   };
@@ -196,7 +200,7 @@ export function shapeBounds(shape) {
       return { x: g.cx - g.rx, y: g.cy - g.ry, width: g.rx * 2, height: g.ry * 2 };
     case 'line':
     case 'path':
-      return unionAll(g.points.map((p) => ({ x: p.x, y: p.y, width: 0, height: 0 }))) || { x: 0, y: 0, width: 0, height: 0 };
+      return unionAll(g.points.flatMap((p) => [p, p.inHandle, p.outHandle].filter(Boolean).map((point) => ({ x: point.x, y: point.y, width: 0, height: 0 })))) || { x: 0, y: 0, width: 0, height: 0 };
     default:
       return { x: 0, y: 0, width: 0, height: 0 };
   }
