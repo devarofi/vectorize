@@ -103,3 +103,18 @@ Fixes committed:
 - Browser regression coverage now verifies two-step Bézier undo/redo and nested SVG group parent-child structure on import and round-trip.
 
 **Verification status:** source and regression tests are committed; the user-reported failures have not yet been rerun in a local environment. Run `pnpm test` and `pnpm test:browser` before marking this follow-up verified.
+
+
+## P2 toolbar and contextual workflow tests
+
+Two new Playwright scenarios cover accessible quick-access tool flyouts (radio state, arrow navigation, Enter, Escape and focus restoration) and the selection-aware contextual taskbar (Group/Ungroup actions). The flyouts currently supplement the full toolbar; collapsing related tools into a primary-button/flyout pattern remains future work.
+
+## Latest user-reported test results before P2 test additions
+
+- Node suite: **119 passed, 0 failed**.
+- Browser suite: **14 passed, 0 failed**.
+- The two P2 browser scenarios were committed after those results and are **pending local execution**. Run:
+  ```sh
+  pnpm test
+  pnpm test:browser
+  ```
