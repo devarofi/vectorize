@@ -58,3 +58,15 @@ test('cursor feedback reaches the controller-provided cursor adapter', () => {
   feedback.setCursor('crosshair');
   assert.deepEqual(cursors, ['crosshair']);
 });
+
+test('profile flags gate optional feedback without rendering disabled overlays', () => {
+  const { renderer, calls } = createRenderer();
+  const feedback = new InteractionFeedback(renderer);
+  const noPreview = { preview: { realtime: false, anchors: false, guides: false, brushCursor: false, dimensions: false } };
+  assert.equal(feedback.showGeometry('rect', { x: 0, y: 0, width: 10, height: 10 }, null, null, noPreview), false);
+  assert.equal(feedback.showAnchors([{ x: 0, y: 0 }], {}, noPreview), false);
+  assert.equal(feedback.showGuides([], noPreview), false);
+  assert.equal(feedback.showBrushCursor({ x: 0, y: 0 }, 2, noPreview), false);
+  assert.equal(feedback.showDimensions({ x: 0, y: 0, width: 1, height: 1 }, null, noPreview), false);
+  assert.equal(calls.length, 0);
+});
