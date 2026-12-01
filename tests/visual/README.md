@@ -8,7 +8,7 @@ The browser suite keeps its approved visual reference as an SVG file so the base
 - Scenario: import a 640 × 480 SVG containing a red rectangle and green ellipse.
 - Capture target: the rendered `#editor-canvas` SVG element; comparison is restricted to the visible artboard bounds, including its white surface and imported shapes.
 - Browser environment: Playwright Desktop Chrome, viewport 1440 × 1000, device scale factor 1.
-- Comparison: both the actual screenshot and the approved SVG reference are rasterized by Chromium at the same output dimensions. The current artboard and scene transforms are applied to the reference so viewport fitting does not introduce a false mismatch. Pixels outside the artboard are excluded because they belong to the editor workspace's CSS grid/background, not the SVG artwork baseline.
+- Comparison: both the actual screenshot and the approved SVG reference are rasterized by Chromium at the same output dimensions. The current artboard and scene transforms are applied to the reference so viewport fitting does not introduce a false mismatch. Pixels outside the artboard are excluded because they belong to the editor workspace's CSS grid/background, not the SVG artwork baseline. Fractional boundary pixels are also excluded: the live screenshot composites partially covered edge pixels against the workspace, while the standalone SVG reference retains transparency there. Only fully covered artboard pixels are compared.
 - Per-channel differences of 10 or less are tolerated. The test allows at most 0.2% of pixels to exceed that channel threshold.
 
 The test attaches both the actual screenshot and rasterized baseline to Playwright's failure report when the allowed mismatch ratio is exceeded.
