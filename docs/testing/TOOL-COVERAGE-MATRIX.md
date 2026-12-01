@@ -179,3 +179,28 @@ New unit suites:
 Profile availability is deliberately separate from implementation status. A planned Direct Selection, Gradient or Artboard profile documents its future interaction contract only; its toolbar entry remains disabled until the actual document operation is implemented and tested.
 
 Latest browser verification reported by the user: **9 passed, 0 failed** on 2026-12-01. This run predates the shared feedback/profile implementation in this change and must not be treated as verification of these new changes.
+
+
+## 14. Interaction feedback implementation — 2026-12-01
+
+| Active tool(s) | Preview / feedback policy | Commit boundary |
+|---|---|---|
+| Selection | Bounding box + corner/edge handles; transform preview during drag | One commit on pointer-up |
+| Rectangle, rounded rectangle, ellipse | Geometry ghost + live dimensions; grid snapping | One commit on pointer-up |
+| Line | Line-specific ghost + live dimensions | One commit on pointer-up |
+| Polygon, Star | Shape-specific closed path ghost + dimensions | One commit on pointer-up |
+| Arc, Spiral | Shape-specific open path ghost + dimensions | One commit on pointer-up |
+| Rectangular / Polar Grid | Full grid path ghost + dimensions | One grouped commit on pointer-up |
+| Pen | Live path and anchor dots; grid snapping | Enter, double-click or close-to-first |
+| Pencil / Paintbrush | Live sampled stroke; brush footprint for brush | One path commit on pointer-up |
+| Lasso | Live freeform path | Selection on pointer-up |
+| Magic Wand / Eyedropper / Smooth / Eraser | No creation ghost; click feedback/action only | Immediate |
+
+The shared registry additionally defines intended profiles for planned Direct Selection, Bézier anchor editing, Gradient, transform/deformation, text, artboard, symbol, graph and utility tools. Their status remains DISABLED / NOT IMPLEMENTED until the actual document model and operations exist.
+
+New tests added:
+- Node unit tests for active/planned tool profiles and shared feedback behavior.
+- An integration test for Escape cancelling an active transform without changing geometry/history.
+- A browser test for polygon/star/arc/grid path ghosts and realtime dimension labels.
+
+**Execution status:** prior to these changes, the user reported 9/9 browser tests passing. The new browser test and new Node suites have not yet been run locally; run `pnpm test` and `pnpm test:browser` after pulling the latest `main`.
