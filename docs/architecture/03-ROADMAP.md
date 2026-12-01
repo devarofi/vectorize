@@ -307,6 +307,6 @@ The isolated helper modules are foundations only; neither P0 nor P1 is considere
 
 ### Required verification for this increment
 - Node: `pnpm test`
-- Browser: `pnpm exec playwright test`
+- Browser: `pnpm test:browser`
 - New coverage: nested group document validation, group/ungroup/history/transform/duplicate/arrange integration, Bézier handle math, curve hit-testing, Direct Selection/Anchor/Add/Delete browser gestures, and nested-group/cubic SVG round-trip.
 - These new tests have been committed but have **not** been executed in this GitHub editing session. Do not treat P0/P1 as verified until both commands pass locally.
