@@ -443,7 +443,7 @@ export class SvgRenderer {
   }
 
   /** Live path, fixed anchor markers, and cursor marker for the Pen tool. */
-  showPenPreview(pointsWorld, cursorWorld) {
+  showPenPreview(pointsWorld, cursorWorld, { showAnchors = true, showCursor = true } = {}) {
     const vp = this.store.viewport.peek();
     const toScreen = (p) => worldToScreen(vp, p);
     const pts = [...pointsWorld, cursorWorld].map((p) => {
@@ -455,16 +455,18 @@ export class SvgRenderer {
 
     // Rebuild the small anchor markers; these are only present during a pen gesture.
     this.overlay.penAnchors.replaceChildren();
-    for (const point of pointsWorld) {
-      const p = toScreen(point);
-      this.overlay.penAnchors.append(el('circle', {
-        class: 'pen-anchor', cx: fmt(p.x), cy: fmt(p.y), r: 3.5,
-      }));
+    if (showAnchors) {
+      for (const point of pointsWorld) {
+        const p = toScreen(point);
+        this.overlay.penAnchors.append(el('circle', {
+          class: 'pen-anchor', cx: fmt(p.x), cy: fmt(p.y), r: 3.5,
+        }));
+      }
     }
     const cursor = toScreen(cursorWorld);
     this.overlay.penCursor.setAttribute('cx', fmt(cursor.x));
     this.overlay.penCursor.setAttribute('cy', fmt(cursor.y));
-    this.overlay.penCursor.setAttribute('visibility', pointsWorld.length ? 'visible' : 'hidden');
+    this.overlay.penCursor.setAttribute('visibility', showCursor && pointsWorld.length ? 'visible' : 'hidden');
   }
 
   hidePenPreview() {
