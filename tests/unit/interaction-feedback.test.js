@@ -59,6 +59,17 @@ test('cursor feedback reaches the controller-provided cursor adapter', () => {
   assert.deepEqual(cursors, ['crosshair']);
 });
 
+test('geometry profiles can request dimensions and cleanup removes the label', () => {
+  const { renderer, calls } = createRenderer();
+  const feedback = new InteractionFeedback(renderer);
+  const profile = { preview: { realtime: true, dimensions: true } };
+  const box = { x: 10, y: 20, width: 30, height: 40 };
+  feedback.showGeometry('rect', box, null, null, profile);
+  assert.deepEqual(calls.map((call) => call.name), ['showGhost', 'showDimensions']);
+  feedback.hideGeometry();
+  assert.equal(calls.at(-1).name, 'hideDimensions');
+});
+
 test('profile flags gate optional feedback without rendering disabled overlays', () => {
   const { renderer, calls } = createRenderer();
   const feedback = new InteractionFeedback(renderer);
