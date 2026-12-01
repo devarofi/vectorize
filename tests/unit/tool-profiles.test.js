@@ -4,7 +4,7 @@ import { TOOL_PROFILES, getToolProfile, listToolProfiles } from '../../src/engin
 
 test('tool profiles cover every currently active interaction route', () => {
   const activeTools = [
-    'select', 'magicWand', 'lasso', 'pen', 'pencil', 'smooth',
+    'select', 'directSelect', 'anchor', 'magicWand', 'lasso', 'pen', 'pencil', 'smooth',
     'rect', 'roundRect', 'ellipse', 'polygon', 'star', 'line',
     'arc', 'spiral', 'rectGrid', 'polarGrid', 'brush', 'eyedropper',
     'eraser', 'hand', 'zoom',
@@ -51,7 +51,8 @@ test('click-only utilities do not request realtime ghost feedback', () => {
 test('planned tools remain discoverable without being marked active', () => {
   const planned = listToolProfiles({ availability: 'planned' });
   assert.ok(planned.some((item) => item.id === 'gradient'));
-  assert.ok(planned.some((item) => item.id === 'directSelect'));
+  assert.ok(!planned.some((item) => item.id === 'directSelect'));
+  assert.ok(!planned.some((item) => item.id === 'anchor'));
   assert.ok(planned.every((item) => item.availability === 'planned'));
 });
 
