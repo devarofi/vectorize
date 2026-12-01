@@ -224,14 +224,14 @@ New tests added:
 
 | Feature | Unit coverage | Integration coverage | Browser coverage | Current verification |
 |---|---|---|---|---|
-| Nested group document model | recursive lookup, visibility, schema and duplicate IDs | nested group transforms and validity | SVG group rendering and Layers tree | Added; local run pending |
-| Group/Ungroup | hierarchy primitives | sibling order, nesting, undo/redo | Object menu group/ungroup flow | Added; local run pending |
-| Group transforms and object commands | bounds and recursive operations | move/resize, duplicate, arrange, history | group SVG nodes | Added; local run pending |
-| Bézier handles | handle math, De Casteljau insertion | edit preview, commit, undo/redo, transforms | anchor/handle drag | Added; local run pending |
-| Curved path rendering and hit-testing | cubic path hit tests | document handle persistence | SVG cubic import/export round-trip | Added; local run pending |
-| Add/Delete Anchor tools | insertion/removal helper tests | store commands/history | browser tool gestures | Added; local run pending |
+| Nested group document model | recursive lookup, visibility, schema and duplicate IDs | nested group transforms and validity | SVG group rendering and Layers tree | Added; P0/P1 slice user-verified 2026-12-01 (119 Node / 14 browser) |
+| Group/Ungroup | hierarchy primitives | sibling order, nesting, undo/redo | Object menu group/ungroup flow | Added; P0/P1 slice user-verified 2026-12-01 (119 Node / 14 browser) |
+| Group transforms and object commands | bounds and recursive operations | move/resize, duplicate, arrange, history | group SVG nodes | Added; P0/P1 slice user-verified 2026-12-01 (119 Node / 14 browser) |
+| Bézier handles | handle math, De Casteljau insertion | edit preview, commit, undo/redo, transforms | anchor/handle drag | Added; P0/P1 slice user-verified 2026-12-01 (119 Node / 14 browser) |
+| Curved path rendering and hit-testing | cubic path hit tests | document handle persistence | SVG cubic import/export round-trip | Added; P0/P1 slice user-verified 2026-12-01 (119 Node / 14 browser) |
+| Add/Delete Anchor tools | insertion/removal helper tests | store commands/history | browser tool gestures | Added; P0/P1 slice user-verified 2026-12-01 (119 Node / 14 browser) |
 
-The P0/P1 tests were added in the implementation commits. They are not verified until the user runs both `pnpm test` and `pnpm test:browser`.
+The P0/P1 integration slice was user-verified on 2026-12-01: `pnpm test` reported 119 passed / 0 failed and `pnpm test:browser` reported 14 passed / 0 failed. This result applies to the test set present at that time; it does not verify later P2 additions or mark every remaining P0/P1 roadmap item complete.
 
 
 ## Regression follow-up — user-reported P0/P1 test failures (2026-12-01)
@@ -242,7 +242,7 @@ Fixes committed:
 - Bézier pointer-move now updates preview only. The final anchor/handle geometry is committed once on pointer-up, preventing one history entry per pointer-move event and restoring predictable undo/redo.
 - Browser regression coverage now verifies two-step Bézier undo/redo and nested SVG group parent-child structure on import and round-trip.
 
-**Verification status:** source and regression tests are committed; the user-reported failures have not yet been rerun in a local environment. Run `pnpm test` and `pnpm test:browser` before marking this follow-up verified.
+**Verification status:** user reported the regression-fixed P0/P1 test set green on 2026-12-01: 119 Node tests and 14 browser tests passed. The later P2 flyout/taskbar tests are not included in that result and remain execution-pending.
 
 
 ## 3. P2 toolbar and contextual workflow coverage
