@@ -313,14 +313,14 @@ function renderEditor() {
   renderer = new SvgRenderer({ svg, store });
   interactions = new InteractionController({ svg, renderer });
 
-  // The full toolbar remains visible in this incremental phase. Flyouts add
-  // an accessible quick switcher without disrupting existing tool workflows.
+  // Keep one primary tool visible per family and move enabled alternatives
+  // into an accessible flyout. Disabled/planned tools remain visibly disabled.
   const flyoutDefinitions = [
-    { label: 'Selection', group: 'Selection tools', tools: ['select', 'directSelect', 'magicWand', 'lasso'] },
-    { label: 'Path', group: 'Drawing and path tools', tools: ['pen', 'pencil', 'smooth', 'anchor', 'addAnchor', 'deleteAnchor'] },
-    { label: 'Shape', group: 'Shape tools', tools: ['rect', 'roundRect', 'ellipse', 'polygon', 'star', 'line', 'arc', 'spiral', 'rectGrid', 'polarGrid'] },
-    { label: 'Paint', group: 'Paint and color tools', tools: ['brush', 'eyedropper'] },
-    { label: 'Navigation', group: 'Navigation tools', tools: ['hand', 'zoom'] },
+    { label: 'Selection', group: 'Selection tools', primary: 'select', tools: ['directSelect', 'magicWand', 'lasso'] },
+    { label: 'Path', group: 'Drawing and path tools', primary: 'pen', tools: ['pencil', 'smooth', 'anchor', 'addAnchor', 'deleteAnchor'] },
+    { label: 'Shape', group: 'Shape tools', primary: 'rect', tools: ['roundRect', 'ellipse', 'polygon', 'star', 'line', 'arc', 'spiral', 'rectGrid', 'polarGrid'] },
+    { label: 'Paint', group: 'Paint and color tools', primary: 'brush', tools: ['eyedropper'] },
+    { label: 'Navigation', group: 'Navigation tools', primary: 'hand', tools: ['zoom'] },
   ];
   const flyoutMenus = [];
   const lastUsedFlyoutTool = new Map();
@@ -342,19 +342,17 @@ function renderEditor() {
     menu.setAttribute('aria-label', `${definition.label} tools`);
     menu.hidden = true;
     for (const id of definition.tools) {
-      const source = sourceGroup.querySelector(`[data-tool="${id}"]`);
-      if (!source) continue;
-      const item = document.createElement('button');
-      item.type = 'button';
+      const item = sourceGroup.querySelector(`[data-tool="${id}"]`);
+      if (!item) continue;
+      const glyph = item.querySelector('.tool-glyph')?.textContent || '◇';
+      const label = item.getAttribute('aria-label') || id;
+      const shortcut = item.querySelector('small')?.textContent || '';
       item.className = 'tool-flyout-item';
-      item.dataset.tool = id;
       item.dataset.flyoutItem = id;
       item.setAttribute('role', 'menuitemradio');
       item.setAttribute('aria-checked', String(id === store.activeTool.peek()));
       item.tabIndex = -1;
-      const glyph = source.querySelector('.tool-glyph')?.textContent || '◇';
-      const label = source.getAttribute('aria-label') || id;
-      item.innerHTML = `<span class="tool-flyout-glyph">${escapeHtml(glyph)}</span><span>${escapeHtml(label)}</span><kbd>${escapeHtml(source.querySelector('small')?.textContent || '')}</kbd>`;
+      item.innerHTML = `<span class="tool-flyout-glyph">${escapeHtml(glyph)}</span><span>${escapeHtml(label)}</span><kbd>${escapeHtml(shortcut)}</kbd>`;
       menu.append(item);
     }
     container.append(trigger, menu);
@@ -745,7 +743,7 @@ function updatePanels() {
     ? (selected.length > 1 ? 'Multiple' : (shapes[0]?.kind || 'Object'))
     : 'Document';
 
-  const activeToolButton = document.querySelector(`.tool-group [data-tool="${store.activeTool.peek()}"]`);
+  const activeToolButton = document.querySelector(`[data-tool="${store.activeTool.peek()}"]`);
   const contextualSummary = document.querySelector('#contextual-summary');
   const contextualActions = document.querySelector('#contextual-actions');
   const activeToolName = activeToolButton?.getAttribute('aria-label') || 'Selection Tool';
