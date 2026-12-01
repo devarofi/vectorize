@@ -22,6 +22,90 @@ async function samplePngPixels(page, png, points) {
   });
 }
 
+async function compareCanvasScreenshotToSvgBaseline(page, screenshot, baselineSvg) {
+  const liveScene = await page.locator('#editor-canvas').evaluate((svg) => ({
+    viewBox: svg.getAttribute('viewBox'),
+    artboardTransform: svg.querySelector('.artboard')?.getAttribute('transform') || '',
+    sceneTransform: svg.querySelector('.scene')?.getAttribute('transform') || '',
+  }));
+
+  return page.evaluate(async ({ screenshotDataUrl, baselineSource, liveScene }) => {
+    const loadImage = async (src) => {
+      const image = new Image();
+      image.src = src;
+      await image.decode();
+      return image;
+    };
+    const actualImage = await loadImage(screenshotDataUrl);
+    const parsedBaseline = new DOMParser().parseFromString(baselineSource, 'image/svg+xml');
+    if (parsedBaseline.querySelector('parsererror')) throw new Error('Visual baseline SVG is invalid');
+
+    const expectedSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    expectedSvg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    expectedSvg.setAttribute('width', String(actualImage.width));
+    expectedSvg.setAttribute('height', String(actualImage.height));
+    expectedSvg.setAttribute('viewBox', liveScene.viewBox);
+
+    const baselineStyle = parsedBaseline.querySelector('style');
+    const artboard = parsedBaseline.querySelector('#baseline-artboard');
+    const scene = parsedBaseline.querySelector('#baseline-scene');
+    if (!artboard || !scene) throw new Error('Visual baseline must define #baseline-artboard and #baseline-scene');
+
+    if (baselineStyle) expectedSvg.append(baselineStyle.cloneNode(true));
+    const expectedArtboard = artboard.cloneNode(true);
+    expectedArtboard.setAttribute('transform', liveScene.artboardTransform);
+    const expectedScene = scene.cloneNode(true);
+    expectedScene.setAttribute('transform', liveScene.sceneTransform);
+    expectedSvg.append(expectedArtboard, expectedScene);
+
+    const baselineUrl = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(expectedSvg)], {
+      type: 'image/svg+xml',
+    }));
+    try {
+      const expectedImage = await loadImage(baselineUrl);
+      const canvas = document.createElement('canvas');
+      canvas.width = actualImage.width;
+      canvas.height = actualImage.height;
+      const context = canvas.getContext('2d', { willReadFrequently: true });
+      if (!context) throw new Error('Unable to create a canvas for visual comparison');
+
+      context.drawImage(actualImage, 0, 0);
+      const actualPixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(expectedImage, 0, 0, canvas.width, canvas.height);
+      const expectedPixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+
+      let differentPixels = 0;
+      let maximumChannelDifference = 0;
+      for (let index = 0; index < actualPixels.length; index += 4) {
+        let pixelDifference = false;
+        for (let channel = 0; channel < 4; channel += 1) {
+          const difference = Math.abs(actualPixels[index + channel] - expectedPixels[index + channel]);
+          maximumChannelDifference = Math.max(maximumChannelDifference, difference);
+          if (difference > 10) pixelDifference = true;
+        }
+        if (pixelDifference) differentPixels += 1;
+      }
+
+      return {
+        width: canvas.width,
+        height: canvas.height,
+        differentPixels,
+        totalPixels: canvas.width * canvas.height,
+        diffRatio: differentPixels / (canvas.width * canvas.height),
+        maximumChannelDifference,
+        expectedPngBase64: canvas.toDataURL('image/png').split(',')[1],
+      };
+    } finally {
+      URL.revokeObjectURL(baselineUrl);
+    }
+  }, {
+    screenshotDataUrl: `data:image/png;base64,${screenshot.toString('base64')}`,
+    baselineSource: baselineSvg,
+    liveScene,
+  });
+}
+
 async function worldPoint(page, x, y) {
   return page.locator('#editor-canvas').evaluate((svg, point) => {
     const rect = svg.getBoundingClientRect();
@@ -209,6 +293,32 @@ test('SVG renderer paints imported artwork with expected pixels in a real browse
     [0, 170, 0, 255],
     [255, 255, 255, 255],
   ]);
+});
+
+test('SVG renderer matches the approved visual baseline within the pixel-diff tolerance', async ({ page }, testInfo) => {
+  await page.locator('#open-svg-input').setInputFiles({
+    name: 'visual-baseline-fixture.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from(browserFixtureSvg),
+  });
+  await expect(page.locator('#editor-canvas [data-id]')).toHaveCount(2);
+
+  const screenshot = await page.locator('#editor-canvas').screenshot();
+  const baselineSvg = await readFile(new URL('../visual/baselines/imported-artwork.svg', import.meta.url), 'utf8');
+  const comparison = await compareCanvasScreenshotToSvgBaseline(page, screenshot, baselineSvg);
+
+  if (comparison.diffRatio > 0.002) {
+    await testInfo.attach('actual-canvas.png', { body: screenshot, contentType: 'image/png' });
+    await testInfo.attach('approved-baseline.png', {
+      body: Buffer.from(comparison.expectedPngBase64, 'base64'),
+      contentType: 'image/png',
+    });
+  }
+
+  expect(
+    comparison.diffRatio,
+    `Visual diff ${(comparison.diffRatio * 100).toFixed(3)}% (${comparison.differentPixels}/${comparison.totalPixels} pixels), max channel delta ${comparison.maximumChannelDifference}; allowed 0.200%`,
+  ).toBeLessThanOrEqual(0.002);
 });
 
 test('SVG import creates real shapes and SVG export downloads a valid document', async ({ page }) => {
