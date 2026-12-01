@@ -151,11 +151,110 @@ Acceptance:
 
 ## Recommended immediate execution order
 
-1. Phase 0 correctness fixes and tests.
-2. Phase 1 minimal application shell.
-3. Phase 2 native document format and SVG export/import.
-4. Phase 3 Bézier path model and direct selection.
-5. Then expand toward professional Illustrator-like workflows.
+1. Keep the verified document, history, renderer and interaction foundations stable.
+2. Complete the hierarchical document model (groups and nested groups) with undoable group/ungroup operations.
+3. Complete Bézier paths and Direct Selection (anchor, segment and handle editing).
+4. Make the Layers panel a true object tree with group nesting, selection sync, visibility, locking and reordering.
+5. Add toolbar flyouts and alternate-tool selection, including keyboard-accessible behavior.
+6. Add selection-aware contextual taskbar actions.
+7. Complete advanced transform controls and reference-point behavior.
+8. Implement a robust closed-path Boolean geometry engine and expose Pathfinder operations.
+9. Add interactive Shape Builder on top of the path-region geometry foundation.
+10. Continue with compound paths, clipping masks, and the remaining professional document workflows.
+
+## Illustrator-inspired workflow plan
+
+This is the ordered implementation plan derived from the Illustrator reference screenshot and the current Vectorize feature audit. It is a workflow plan, not a promise of Adobe Illustrator feature parity. Keep controls disabled until the corresponding operation is implemented and covered by tests.
+
+### P0 — Document hierarchy and grouping foundation
+
+- [ ] Define a versioned hierarchical scene/document representation that can contain shapes, groups and nested groups without losing existing document compatibility.
+- [ ] Implement Group and Ungroup as atomic, undoable transactions.
+- [ ] Preserve child geometry, appearance, order and identity when grouping/ungrouping.
+- [ ] Define group bounds, hit testing, selection, movement, resize, rotation and deletion behavior.
+- [ ] Support nested groups and group-aware selection.
+- [ ] Ensure SVG/native document serialization and import/export preserve supported group hierarchy.
+- [ ] Add unit, integration and browser regression tests for nested groups, transforms, history and serialization.
+
+**Acceptance:** grouping never changes the visible artwork; group transforms operate consistently; undo/redo restores the exact hierarchy and geometry; nested groups survive save/open and supported SVG round trips.
+
+### P1 — Direct editing and object workflow
+
+- [ ] Complete cubic Bézier segment and handle representation.
+- [ ] Implement Direct Selection for individual anchors, segments and handles.
+- [ ] Add anchor add/delete/convert and path close/open operations.
+- [ ] Upgrade the Layers panel into a hierarchical object tree synchronized with canvas selection.
+- [ ] Add object rename, reorder, visibility and lock controls; support drag-and-drop ordering.
+- [ ] Add group isolation mode and clear exit behavior.
+- [ ] Add regression coverage for mixed selections, nested groups and locked/hidden descendants.
+
+**Acceptance:** users can edit path geometry without selecting or moving the entire object; Layers and canvas selection remain synchronized; hierarchy operations are undoable.
+
+### P2 — Toolbar and contextual workflow
+
+- [ ] Add tool flyouts for related toolbar tools, with clear active-tool indication.
+- [ ] Support click/press interaction, keyboard navigation, Escape dismissal and remembered last-used subtool where appropriate.
+- [ ] Add contextual taskbar that changes with selection type, selection count and active tool.
+- [ ] Expose only applicable actions (for example Group/Ungroup, Arrange, Align, Duplicate and path conversion).
+- [ ] Add accessible labels, focus handling and browser interaction tests for flyouts and contextual actions.
+
+**Acceptance:** tool alternatives are discoverable without permanently widening the toolbar; contextual actions never appear enabled when their prerequisites are not met.
+
+### P3 — Advanced transform and alignment
+
+- [ ] Complete transform properties for rotation, scale, shear and reflection.
+- [ ] Add a nine-point reference point / transform origin selector.
+- [ ] Add Transform Each and repeat/copy transform workflows.
+- [ ] Support align-to selection, key object, artboard and canvas.
+- [ ] Add transform and alignment previews where operations are gesture-based.
+- [ ] Cover single objects, multi-selection and nested groups with undo/redo tests.
+
+**Acceptance:** numeric and pointer transforms share consistent geometry semantics; reference-point changes produce predictable results for objects and groups.
+
+### P4 — Pathfinder Boolean geometry
+
+- [ ] Select and document a robust path Boolean implementation strategy; define supported fill rules and curve handling before UI activation.
+- [ ] Normalize supported closed shapes into a common path representation.
+- [ ] Implement Unite, Minus Front, Intersect and Exclude.
+- [ ] Implement Divide, Trim, Merge, Crop and Outline as topology support allows.
+- [ ] Preserve appearance and define deterministic stacking/order rules for generated results.
+- [ ] Handle open paths, self-intersections, coincident edges and degenerate geometry explicitly (reject safely when unsupported).
+- [ ] Add geometry fixtures, numerical/tolerance tests, undo/redo tests and browser-level Pathfinder workflows.
+- [ ] Enable Pathfinder controls individually only after their acceptance tests pass.
+
+**Acceptance:** Boolean output is valid editable vector geometry, deterministic for supported inputs, and never silently corrupts or rasterizes source artwork.
+
+### P5 — Shape Builder and advanced object structures
+
+- [ ] Implement region detection from intersecting paths.
+- [ ] Add hover preview and add/remove region gestures for Shape Builder.
+- [ ] Add compound paths and compound-path release.
+- [ ] Add clipping masks and release/edit workflows.
+- [ ] Integrate these structures with group hierarchy, Layers, selection, serialization and SVG export.
+- [ ] Add tests for holes, overlapping regions, nested groups and clipping boundaries.
+
+**Acceptance:** region editing and compound structures remain editable and serialize without losing topology or hierarchy.
+
+### P6 — Follow-on professional workflow
+
+- [ ] Expand Appearance stack and reusable graphic styles.
+- [ ] Add advanced stroke controls (alignment, arrowheads, variable width and expand stroke).
+- [ ] Add gradients with editable stops/midpoints and on-canvas annotators, plus patterns and swatches.
+- [ ] Add text/typography and image placement workflows.
+- [ ] Add multiple artboards, guides, smart guides and workspace customization.
+- [ ] Add command search, shortcut customization, accessibility and localization improvements.
+
+**Acceptance:** each workflow has a defined document representation, usable inspector controls, import/export behavior and automated regression coverage.
+
+### Cross-phase engineering rules
+
+- Every user-visible operation must be an undoable transaction or explicitly documented as non-document UI state.
+- Keep document model, geometry operations, interaction controller, renderer and panels separated by responsibility.
+- Do not use SVG DOM nodes as the source of truth for geometry.
+- Prefer deterministic pure geometry functions and test them independently of the UI.
+- Preserve existing native document compatibility through explicit schema versions and migrations.
+- Never mark a feature complete based on its icon or panel being visible; require real behavior and tests.
+- Run Node and Playwright suites after each vertical slice; record user-reported local results accurately.
 
 ## Explicit non-goals for the first MVP
 
