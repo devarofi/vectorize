@@ -8,6 +8,7 @@ import {
   isGroup,
   ungroupNode,
 } from '../../src/core/hierarchy.js';
+import { allShapes, createDocument, createRect, findShape, validateDocument } from '../../src/core/document.js';
 
 const shape = (id) => ({ id, kind: 'rect', name: id, visible: true, geometry: {}, style: {} });
 
@@ -47,4 +48,32 @@ test('grouping rejects partial, duplicate and single-node selections without mut
   assert.equal(groupNodes(nodes, ['missing', 'a']).group, null);
   assert.equal(groupNodes(nodes, ['a']).group, null);
   assert.deepEqual(nodes.map((node) => node.id), ['a', 'b']);
+});
+
+
+test('document model validates nested groups and resolves their descendants', () => {
+  const document = createDocument();
+  const first = createRect(0, 0, 20, 20);
+  const second = createRect(30, 0, 20, 20);
+  const group = { id: 'document-group', kind: 'group', name: 'Pair', visible: true, locked: false, children: [first, second] };
+  document.layers[0].shapes.push(group);
+
+  const validated = validateDocument(document);
+  assert.equal(findShape(validated, first.id).shape.id, first.id);
+  assert.equal(findShape(validated, first.id).parent.id, group.id);
+  assert.deepEqual(allShapes(validated).map((node) => node.id), [first.id, second.id]);
+
+  group.visible = false;
+  assert.deepEqual(allShapes(document), []);
+  assert.deepEqual(allShapes(validateDocument(document)), []);
+});
+
+test('document validation rejects duplicate IDs inside nested groups', () => {
+  const document = createDocument();
+  const duplicate = createRect(0, 0, 20, 20);
+  document.layers[0].shapes.push({
+    id: 'duplicate-group', kind: 'group', name: 'Invalid', visible: true, locked: false,
+    children: [duplicate, { ...duplicate }],
+  });
+  assert.throws(() => validateDocument(document), /Duplicate document ID/);
 });
