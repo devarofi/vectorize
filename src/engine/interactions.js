@@ -200,7 +200,7 @@ export class InteractionController {
         return;
       }
       this.penPoints.push(snapped);
-      this.feedback.showPath(this.penPoints, snapped);
+      this.feedback.showPath(this.penPoints, snapped, this.activeProfile);
       store.statusText.value = 'Pen: click to add points · double-click or Enter to finish · Esc to cancel';
       return;
     }
@@ -261,7 +261,7 @@ export class InteractionController {
     if (!g) {
       this.#updateHoverCursor(e);
       if (store.activeTool.peek() === 'pen' && this.penPoints.length) {
-        this.feedback.showPath(this.penPoints, this.#snap(this.#world(e)));
+        this.feedback.showPath(this.penPoints, this.#snap(this.#world(e)), this.activeProfile);
       }
       return;
     }
@@ -318,7 +318,7 @@ export class InteractionController {
         g.current = this.#snap(this.#world(e));
         const box = boxFromCorners(g.start, g.current);
         if (g.kind === 'line') {
-          this.feedback.showGeometry(g.kind, box, g.start, g.current);
+          this.feedback.showGeometry(g.kind, box, g.start, g.current, g.profile);
         } else {
           this.feedback.showGeometry(g.kind, box, g.start, g.current);
         }
@@ -327,7 +327,7 @@ export class InteractionController {
       case 'marquee': {
         const p = this.#world(e);
         const box = boxFromCorners(g.start, p);
-        this.feedback.showMarquee(box);
+        this.feedback.showMarquee(box, this.activeProfile);
         g.box = box;
         break;
       }
