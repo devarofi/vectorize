@@ -245,3 +245,33 @@ test('workflow: grouping rejects selections from different parent containers wit
   assert.equal(editor.store.groupSelected(), false);
   assert.deepEqual(editor.document, before);
 });
+
+
+test('workflow: Bézier path previews commit once and preserve handles through undo and transforms', () => {
+  const editor = createEditorTestContext();
+  const curve = path({
+    id: 'bezier-history',
+    points: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 200, y: 0 }],
+  });
+  curve.geometry.points[1].inHandle = { x: 70, y: 50 };
+  curve.geometry.points[1].outHandle = { x: 130, y: 50 };
+  editor.addShape(curve);
+
+  const before = structuredClone(editor.selectedShapes[0].geometry.points);
+  const preview = structuredClone(before);
+  preview[1].x = 120;
+  editor.store.previewPathEdit(curve.id, preview);
+  assert.deepEqual(editor.selectedShapes[0].geometry.points, before);
+  assert.equal(editor.store.commitPathEdit(curve.id, preview), true);
+  assert.deepEqual(editor.selectedShapes[0].geometry.points, preview);
+
+  editor.undo();
+  assert.deepEqual(editor.selectedShapes[0].geometry.points, before);
+  editor.redo();
+  assert.deepEqual(editor.selectedShapes[0].geometry.points, preview);
+
+  editor.store.setSelectionBounds({ x: 20, y: 30, width: 400, height: 100 });
+  const transformed = editor.selectedShapes[0].geometry.points[1];
+  assert.deepEqual(transformed.inHandle, { x: 160, y: 80 });
+  assert.deepEqual(transformed.outHandle, { x: 280, y: 80 });
+});
