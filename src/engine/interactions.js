@@ -259,6 +259,13 @@ export class InteractionController {
     this.lastScreen = screen;
 
     if (!g) {
+      const hoverTool = store.activeTool.peek();
+      const hoverProfile = getToolProfile(hoverTool);
+      if (hoverProfile.preview.brushCursor) {
+        this.feedback.showBrushCursor(this.#world(e), hoverTool === 'brush' ? 2.5 : 12, hoverProfile);
+      } else {
+        this.renderer.hideBrushCursor?.();
+      }
       this.#updateHoverCursor(e);
       if (store.activeTool.peek() === 'pen' && this.penPoints.length) {
         this.feedback.showPath(this.penPoints, this.#snap(this.#world(e)), this.activeProfile);
@@ -302,6 +309,7 @@ export class InteractionController {
         if (Math.hypot(p.x - last.x, p.y - last.y) >= 3 / store.viewport.peek().scale) {
           g.points.push(p);
           this.feedback.showPath(g.points, p, g.profile);
+          if (g.profile.preview.brushCursor) this.feedback.showBrushCursor(p, 2.5, g.profile);
         }
         break;
       }
@@ -333,7 +341,7 @@ export class InteractionController {
   #updateHoverCursor(e) {
     const tool = store.activeTool.peek();
     if (this.spaceDown) { this.#setCursor('grab'); return; }
-    if (tool !== 'select') { this.#setCursor('crosshair'); return; }
+    if (tool !== 'select') { this.#setCursor(getToolProfile(tool).cursor); return; }
     const point = this.#world(e);
     const vp = store.viewport.peek();
     const selIds = store.selection.peek();
