@@ -326,7 +326,7 @@ Pure logic, store tests, and controller-level interaction tests use Node's `node
 ### Phase 5 — Visual regression and browser workflows
 - [ ] Establish deterministic SVG snapshots.
 - [x] Add browser tests for pointer/keyboard interactions, SVG preview DOM, and browser file workflows (8/8 passing, user-reported 2026-12-01).
-- [x] Add an independent SVG-backed golden visual baseline with controlled Chromium viewport/device scale.
+- [x] Add an independent SVG-backed golden visual baseline (artboard-only comparison; workspace CSS backdrop excluded) with controlled Chromium viewport/device scale.
 - [x] Define pixel-diff tolerance (10 channel levels; max 0.2% differing pixels) and attach actual/reference PNGs on failure.
 - [x] Add pixel assertions for browser-rendered canvas screenshots and exported PNG output.
 - [x] Execute the expanded PNG/pixel browser suite locally; user reported 8/8 passing on 2026-12-01.
