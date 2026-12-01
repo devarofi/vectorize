@@ -22,6 +22,7 @@ export class InteractionFeedback {
     if (kind === 'line') this.renderer.showLineGhost(start, end);
     else this.renderer.showGhost(box, kind);
     this.active.add('geometry');
+    if (toolProfile?.preview.dimensions) this.showDimensions(box, null, toolProfile);
     return true;
   }
 
