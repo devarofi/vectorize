@@ -15,6 +15,7 @@ export function createEditorTestContext() {
   store.gridSize.value = 0;
   store.dragPreview.value = null;
   store.resizePreview.value = null;
+  store.rotationPreview.value = null;
   store.isGesturing.value = false;
 
   return {
