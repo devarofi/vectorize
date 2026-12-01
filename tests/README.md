@@ -75,3 +75,20 @@ A test that does not exist is not passing. An unavailable feature is tracked as 
 ## Selection and transform handles
 
 The Selection Tool now has eight resize handles and a separate rotation grip above the aggregate selection bounds. Rotation is previewed as a transient SVG transform, Shift snaps to 15-degree increments, pointer-up creates one history entry, and pointer cancellation discards the preview. Integration tests cover snapped rotation, geometry bounds, undo/redo and cancellation; the browser test covers the visible grip, drag rotation and undo. Run both `pnpm test` and `pnpm test:browser` locally after pulling the latest `main`.
+
+
+## P0/P1 integration coverage
+
+The suite now includes:
+- Nested group document validation, recursive lookup and ancestor visibility.
+- Group/Ungroup, nested stacking order, group transforms, undo/redo, duplicate and arrange.
+- Bézier anchor/handle movement, De Casteljau insertion, handle-preserving transforms and cubic hit-testing.
+- Playwright flows for Group/Ungroup, Direct Selection, Anchor Point, Add/Delete Anchor and nested-group/cubic SVG import-export.
+
+Run both suites after each phase:
+```sh
+pnpm test
+pnpm exec playwright test
+```
+
+The tests in this increment are committed but still require a local execution result before this phase can be marked verified.
