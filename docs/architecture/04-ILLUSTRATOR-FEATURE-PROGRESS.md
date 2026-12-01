@@ -649,7 +649,7 @@ Still pending: dedicated browser gesture tests for every active toolbar tool, br
 - Coverage includes every active tool route plus selection move/resize/marquee, additive selection, create previews, pointer cancellation, pan/zoom, keyboard shortcuts, and representative undo behavior.
 - The suite is included in the user's subsequent **84/84 passing** Node run.
 - The original browser suite verifies native mouse/keyboard flows, SVG preview nodes, pointer cancellation, and SVG import/export. Expanded PNG raster/pixel scenarios were added 2026-12-01 and await local execution. Golden screenshot baselines and cross-browser visual diffs remain future work.
-\n\n### 2026-11-30 — Browser test layer added\n\n- Added Playwright + Chromium browser automation with `pnpm test:browser`; the Node `pnpm test` command remains separate.\n- Added real-browser scenarios for editor boot, toolbar availability, mouse-driven rectangle creation and ghost preview, selection handles, move, keyboard undo/redo, ellipse/line-specific previews, pointer-cancel cleanup, and SVG import/export download.\n- Added Playwright Vite webServer configuration and ignored generated test reports/results.\n- User-reported Node test result is now **84/84 passing**.\n- Browser tests are committed but have **not yet been executed locally**; install Chromium and run `pnpm test:browser` before marking this milestone verified. PNG canvas export and screenshot baseline comparisons remain future coverage.\n
+
 
 ### 2026-11-30 — Playwright browser suite verified
 
