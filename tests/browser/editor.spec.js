@@ -89,10 +89,14 @@ async function compareCanvasScreenshotToSvgBaseline(page, screenshot, baselineSv
       // the transparent SVG. The golden reference intentionally covers artwork
       // only, so compare the artboard's visible bounds rather than the workspace.
       const bounds = liveScene.artboardPixelBounds;
-      const left = Math.max(0, Math.floor(bounds.left));
-      const top = Math.max(0, Math.floor(bounds.top));
-      const right = Math.min(canvas.width, Math.ceil(bounds.right));
-      const bottom = Math.min(canvas.height, Math.ceil(bounds.bottom));
+      // Fractional artboard edges are composited against the workspace in the
+      // live screenshot, but remain partially transparent in the SVG reference.
+      // Exclude only those partially covered boundary pixels; compare the fully
+      // covered artboard interior at the original strict pixel tolerance.
+      const left = Math.max(0, Math.ceil(bounds.left));
+      const top = Math.max(0, Math.ceil(bounds.top));
+      const right = Math.min(canvas.width, Math.floor(bounds.right));
+      const bottom = Math.min(canvas.height, Math.floor(bounds.bottom));
       let differentPixels = 0;
       let comparedPixels = 0;
       let maximumChannelDifference = 0;
