@@ -160,3 +160,22 @@ User-reported local command: `pnpm exec playwright test` — **8 passed, 0 faile
 - Environment: Chromium viewport 1440 × 1000, device scale factor 1.
 - Tolerance: per-channel delta up to 10; no more than 0.2% differing pixels. On failure, actual and expected PNGs are attached.
 - **Status: ADDED / EXECUTION PENDING.** The previous 8/8 user-reported run predates this ninth test.
+
+
+## 13. Shared interaction feedback and profile coverage
+
+| Concern | Shared owner | Contract |
+|---|---|---|
+| Per-tool UX policy | `src/engine/toolProfiles.js` | Gesture, preview mode, realtime flag, anchor/handle strategy, guides, dimensions, snapping, commit and active/planned status |
+| Preview routing | `src/engine/interactionFeedback.js` | Geometry, line, path, marquee, anchor, guide and brush feedback |
+| Overlay drawing | `src/engine/renderer.js` | SVG screen-space overlays; never creates document shapes |
+| Gesture and history | `src/engine/interactions.js` + store | Pointer lifecycle; preview during movement; one document commit at gesture completion |
+| Overlay styling | `src/styles.css` | Consistent anchor, handle, guide and brush cursor appearance |
+
+New unit suites:
+- `tests/unit/tool-profiles.test.js`: active tool coverage, preview/commit policy, path anchors and planned-tool discoverability.
+- `tests/unit/interaction-feedback.test.js`: preview routing, optional overlays, cursor adapter and cleanup lifecycle.
+
+Profile availability is deliberately separate from implementation status. A planned Direct Selection, Gradient or Artboard profile documents its future interaction contract only; its toolbar entry remains disabled until the actual document operation is implemented and tested.
+
+Latest browser verification reported by the user: **9 passed, 0 failed** on 2026-12-01. This run predates the shared feedback/profile implementation in this change and must not be treated as verification of these new changes.
