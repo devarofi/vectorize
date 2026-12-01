@@ -698,6 +698,13 @@ export class InteractionController {
       e.preventDefault();
       return;
     }
+    if (mod && e.key.toLowerCase() === 'g') {
+      e.preventDefault();
+      if (e.shiftKey) store.ungroupSelected();
+      else store.groupSelected();
+      this.renderer.render();
+      return;
+    }
     if (mod && e.key.toLowerCase() === 'z') {
       e.preventDefault();
       e.shiftKey ? store.redo() : store.undo();
