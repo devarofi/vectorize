@@ -150,7 +150,7 @@ User-reported local command on 2026-12-01: `pnpm exec playwright test` — **8 p
 
 ## 11. Expanded browser suite execution verified — 2026-12-01
 
-User-reported local command: `pnpm exec playwright test` — **8 passed, 0 failed**. This verifies the three added scenarios for PNG raster export and pixel content, PNG encoding failure handling, and rendered-canvas screenshot pixels, in addition to the original five browser workflows. Golden screenshot baselines and cross-browser comparisons remain future work.
+User-reported local command: `pnpm exec playwright test` — **8 passed, 0 failed**. This verifies the three added scenarios for PNG raster export and pixel content, PNG encoding failure handling, and rendered-canvas screenshot pixels, in addition to the original five browser workflows. The SVG-backed golden visual baseline has been added and awaits execution; cross-browser comparisons remain future work.
 
 
 ## 12. Golden visual baseline — added 2026-12-01
