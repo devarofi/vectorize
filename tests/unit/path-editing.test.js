@@ -54,3 +54,11 @@ test('inserting an anchor on a cubic segment preserves the curve by subdivision'
     originalMidpoint,
   );
 });
+
+
+test('closed paths can insert an anchor on the closing segment', () => {
+  const points = [{ x: 0, y: 0 }, { x: 20, y: 0 }, { x: 20, y: 20 }];
+  const inserted = insertAnchor(points, 2, 0.5, { closed: true });
+  assert.equal(inserted.length, 4);
+  assert.deepEqual(inserted.at(-1), { x: 10, y: 10 });
+});
