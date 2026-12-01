@@ -655,7 +655,7 @@ Still pending: dedicated browser gesture tests for every active toolbar tool, br
 
 - User-reported local `pnpm exec playwright test`: **5 passed, 0 failed**.
 - Verified browser boot and toolbar availability; rectangle live preview, creation, selection, movement and undo/redo; ellipse/line previews; pointer cancellation; and SVG import/export download content.
-- The browser test milestone is verified for these five scenarios. PNG canvas export and screenshot-baseline visual regression remain pending.
+- The original browser test milestone is verified for these five scenarios. PNG canvas export and screenshot pixel tests have since been added and await local execution; golden screenshot baselines remain pending.
 - Boolean/pathfinder operations remain NOT IMPLEMENTED/BLOCKED and are not covered by this result.
 
 
