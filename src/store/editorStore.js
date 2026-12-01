@@ -88,9 +88,8 @@ export function selectionBounds() {
   return boundsOf(getSelectedShapes());
 }
 
-export const objectCount = computed(() =>
-  doc.value.layers.reduce((n, l) => n + l.shapes.length, 0)
-);
+const countNodes = (nodes) => nodes.reduce((count, node) => count + 1 + (node.kind === 'group' ? countNodes(node.children || []) : 0), 0);
+export const objectCount = computed(() => doc.value.layers.reduce((count, layer) => count + countNodes(layer.shapes), 0));
 
 export const canUndo = computed(() => historyRevision.value >= 0 && history.canUndo);
 export const canRedo = computed(() => historyRevision.value >= 0 && history.canRedo);
@@ -354,9 +353,13 @@ export function swapSelectedFillStroke() {
     for (const id of ids) {
       const shape = findShape(draft, id)?.shape;
       if (!shape) continue;
-      const fill = shape.style.fill;
-      shape.style.fill = shape.style.stroke;
-      shape.style.stroke = fill;
+      const swap = (node) => {
+        if (node.kind === 'group') { node.children.forEach(swap); return; }
+        const fill = node.style.fill;
+        node.style.fill = node.style.stroke;
+        node.style.stroke = fill;
+      };
+      swap(shape);
     }
   });
 }
