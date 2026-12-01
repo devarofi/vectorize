@@ -119,7 +119,7 @@ export class SvgRenderer {
       const g = this.layerGroup.get(layer.id);
       if (!layer.visible) { g.setAttribute('display', 'none'); continue; }
       g.removeAttribute('display');
-      for (const shape of layer.shapes) this.#syncShape(g, shape, vp, selected.has(shape.id), preview, resizePreview, rotationPreview, liveIds, pathEditPreview);
+      for (const shape of layer.shapes) this.#syncShape(g, shape, vp, selected.has(shape.id), preview, resizePreview, rotationPreview, liveIds, pathEditPreview, selected);
     }
     this.#pruneNodes(liveIds);
 
@@ -233,7 +233,7 @@ export class SvgRenderer {
     }
   }
 
-  #syncShape(group, shape, vp, isSelected, preview, resizePreview, rotationPreview, liveIds = new Set(), pathEditPreview = null) {
+  #syncShape(group, shape, vp, isSelected, preview, resizePreview, rotationPreview, liveIds = new Set(), pathEditPreview = null, selectedIds = new Set()) {
     if (pathEditPreview?.shapeId === shape.id && shape.kind === 'path') {
       shape = { ...shape, geometry: { ...shape.geometry, points: pathEditPreview.points } };
     }
@@ -275,7 +275,7 @@ export class SvgRenderer {
         if (!shape.visible) entry.node.setAttribute('display', 'none');
         else entry.node.removeAttribute('display');
       }
-      for (const child of shape.children || []) this.#syncShape(entry.node, child, vp, selected.has(child.id), preview, resizePreview, rotationPreview, liveIds, pathEditPreview);
+      for (const child of shape.children || []) this.#syncShape(entry.node, child, vp, selectedIds.has(child.id), preview, resizePreview, rotationPreview, liveIds, pathEditPreview, selectedIds);
       return;
     }
 
