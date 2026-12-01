@@ -53,6 +53,7 @@ export class SvgRenderer {
       ghost: el('rect', { class: 'ghost ghost-rect', visibility: 'hidden' }),
       ghostEllipse: el('ellipse', { class: 'ghost ghost-ellipse', visibility: 'hidden' }),
       ghostLine: el('line', { class: 'ghost ghost-line', visibility: 'hidden' }),
+      ghostPath: el('path', { class: 'ghost ghost-path ghost-path-open', visibility: 'hidden' }),
       marquee: el('rect', { class: 'marquee', fill: 'rgba(125,211,252,.12)', stroke: '#7dd3fc', 'stroke-width': 1, 'stroke-dasharray': '3 3', visibility: 'hidden' }),
       penPath: el('polyline', { class: 'pen-preview', visibility: 'hidden' }),
       penAnchors: el('g', { class: 'pen-anchors' }),
@@ -74,7 +75,7 @@ export class SvgRenderer {
       this.overlay.handles[name] = h;
       this.handleGroup.append(h);
     }
-    this.overlayRoot.append(this.overlay.outline, this.handleGroup, this.overlay.ghost, this.overlay.ghostEllipse, this.overlay.ghostLine, this.overlay.marquee, this.overlay.penPath, this.overlay.penAnchors, this.overlay.penCursor, this.overlay.guides, this.overlay.anchors, this.overlay.brushCursor, this.overlay.dimensions);
+    this.overlayRoot.append(this.overlay.outline, this.handleGroup, this.overlay.ghost, this.overlay.ghostEllipse, this.overlay.ghostLine, this.overlay.ghostPath, this.overlay.marquee, this.overlay.penPath, this.overlay.penAnchors, this.overlay.penCursor, this.overlay.guides, this.overlay.anchors, this.overlay.brushCursor, this.overlay.dimensions);
   }
 
   /* ---------------------------------------------------------------- */
@@ -326,26 +327,84 @@ export class SvgRenderer {
     const rect = this.overlay.ghost;
     const ellipse = this.overlay.ghostEllipse;
     const line = this.overlay.ghostLine;
+    const path = this.overlay.ghostPath;
     line.setAttribute('visibility', 'hidden');
+
     if (kind === 'ellipse') {
       rect.setAttribute('visibility', 'hidden');
+      path.setAttribute('visibility', 'hidden');
       ellipse.setAttribute('cx', fmt(tl.x + width / 2));
       ellipse.setAttribute('cy', fmt(tl.y + height / 2));
       ellipse.setAttribute('rx', fmt(width / 2));
       ellipse.setAttribute('ry', fmt(height / 2));
       ellipse.setAttribute('visibility', 'visible');
-    } else {
-      ellipse.setAttribute('visibility', 'hidden');
-      rect.setAttribute('x', fmt(tl.x)); rect.setAttribute('y', fmt(tl.y));
-      rect.setAttribute('width', fmt(width)); rect.setAttribute('height', fmt(height));
-      rect.setAttribute('visibility', 'visible');
+      return;
     }
+
+    if (['polygon', 'star', 'arc', 'spiral', 'rectGrid', 'polarGrid'].includes(kind)) {
+      rect.setAttribute('visibility', 'hidden');
+      ellipse.setAttribute('visibility', 'hidden');
+      const cx = tl.x + width / 2;
+      const cy = tl.y + height / 2;
+      let d = '';
+      let closed = false;
+      if (kind === 'polygon' || kind === 'star') {
+        const count = kind === 'star' ? 10 : 6;
+        const points = Array.from({ length: count }, (_, index) => {
+          const angle = -Math.PI / 2 + index * Math.PI / (kind === 'star' ? 5 : 3);
+          const factor = kind === 'star' && index % 2 ? 0.42 : 1;
+          return { x: cx + Math.cos(angle) * width / 2 * factor, y: cy + Math.sin(angle) * height / 2 * factor };
+        });
+        d = points.map((p, index) => `${index ? 'L' : 'M'} ${fmt(p.x)} ${fmt(p.y)}`).join(' ') + ' Z';
+        closed = true;
+      } else if (kind === 'arc') {
+        for (let i = 0; i <= 32; i += 1) {
+          const angle = Math.PI * i / 32;
+          d += `${i ? ' L' : 'M'} ${fmt(cx + Math.cos(angle) * width / 2)} ${fmt(cy - Math.sin(angle) * height / 2)}`;
+        }
+      } else if (kind === 'spiral') {
+        for (let i = 0; i <= 96; i += 1) {
+          const t = i / 96;
+          const angle = -Math.PI / 2 + t * Math.PI * 6;
+          d += `${i ? ' L' : 'M'} ${fmt(cx + Math.cos(angle) * width * 0.5 * t)} ${fmt(cy + Math.sin(angle) * height * 0.5 * t)}`;
+        }
+      } else if (kind === 'rectGrid') {
+        const divisions = 4;
+        for (let i = 0; i <= divisions; i += 1) {
+          const x = tl.x + width * i / divisions;
+          const y = tl.y + height * i / divisions;
+          d += ` M ${fmt(x)} ${fmt(tl.y)} L ${fmt(x)} ${fmt(br.y)} M ${fmt(tl.x)} ${fmt(y)} L ${fmt(br.x)} ${fmt(y)}`;
+        }
+      } else if (kind === 'polarGrid') {
+        for (let i = 1; i <= 4; i += 1) {
+          const rx = width * i / 8, ry = height * i / 8;
+          d += ` M ${fmt(cx - rx)} ${fmt(cy)} A ${fmt(rx)} ${fmt(ry)} 0 1 0 ${fmt(cx + rx)} ${fmt(cy)} A ${fmt(rx)} ${fmt(ry)} 0 1 0 ${fmt(cx - rx)} ${fmt(cy)}`;
+        }
+        for (let i = 0; i < 12; i += 1) {
+          const angle = i * Math.PI / 12;
+          d += ` M ${fmt(cx)} ${fmt(cy)} L ${fmt(cx + Math.cos(angle) * width / 2)} ${fmt(cy + Math.sin(angle) * height / 2)}`;
+        }
+      }
+      path.setAttribute('d', d.trim());
+      path.setAttribute('class', closed ? 'ghost ghost-path' : 'ghost ghost-path ghost-path-open');
+      path.setAttribute('visibility', 'visible');
+      return;
+    }
+
+    path.setAttribute('visibility', 'hidden');
+    ellipse.setAttribute('visibility', 'hidden');
+    rect.setAttribute('x', fmt(tl.x));
+    rect.setAttribute('y', fmt(tl.y));
+    rect.setAttribute('width', fmt(width));
+    rect.setAttribute('height', fmt(height));
+    rect.setAttribute('visibility', 'visible');
   }
 
   /** Draw a true line preview between the drag start and current pointer. */
   showLineGhost(startWorld, endWorld) {
     this.overlay.ghost.setAttribute('visibility', 'hidden');
     this.overlay.ghostEllipse.setAttribute('visibility', 'hidden');
+    this.overlay.ghostPath.setAttribute('visibility', 'hidden');
     const vp = this.store.viewport.peek();
     const start = worldToScreen(vp, startWorld);
     const end = worldToScreen(vp, endWorld);
@@ -361,6 +420,7 @@ export class SvgRenderer {
     this.overlay.ghost.setAttribute('visibility', 'hidden');
     this.overlay.ghostEllipse.setAttribute('visibility', 'hidden');
     this.overlay.ghostLine.setAttribute('visibility', 'hidden');
+    this.overlay.ghostPath.setAttribute('visibility', 'hidden');
   }
 
   /** Marquee selection rectangle in world coords. */
