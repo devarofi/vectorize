@@ -51,7 +51,7 @@ function renderEditor() {
         <aside class="tool-rail" aria-label="Illustration tools">
           <div class="tool-group" aria-label="Selection tools">
             ${toolButton('↖', 'Selection Tool', 'V', 'select')}
-            ${toolButton('⌖', 'Direct Selection Tool')}
+            ${toolButton('⌖', 'Direct Selection Tool', 'A', 'directSelect')}
             ${toolButton('▱', 'Group Selection Tool')}
             ${toolButton('✳', 'Magic Wand Tool', '', 'magicWand')}
             ${toolButton('⌁', 'Lasso Tool', '', 'lasso')}
@@ -64,7 +64,7 @@ function renderEditor() {
             ${toolButton('〰', 'Smooth Tool', '', 'smooth')}
             ${toolButton('⌫', 'Path Eraser Tool')}
             ${toolButton('⊣', 'Join Tool')}
-            ${toolButton('⌃', 'Anchor Point Tool')}
+            ${toolButton('⌃', 'Anchor Point Tool', '', 'anchor')}
             ${toolButton('+', 'Add Anchor Point Tool')}
             ${toolButton('−', 'Delete Anchor Point Tool')}
             ${toolButton('⌜', 'Convert Anchor Point Tool')}
