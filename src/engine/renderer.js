@@ -211,8 +211,18 @@ export class SvgRenderer {
       case 'path': {
         const pts = g.points;
         let d = pts.length ? `M ${fmt(pts[0].x)} ${fmt(pts[0].y)}` : '';
-        for (let i = 1; i < pts.length; i++) d += ` L ${fmt(pts[i].x)} ${fmt(pts[i].y)}`;
-        if (g.closed) d += ' Z';
+        const appendSegment = (from, to) => {
+          const c1 = from.outHandle || from;
+          const c2 = to.inHandle || to;
+          if (from.outHandle || to.inHandle) {
+            d += ` C ${fmt(c1.x)} ${fmt(c1.y)} ${fmt(c2.x)} ${fmt(c2.y)} ${fmt(to.x)} ${fmt(to.y)}`;
+          } else d += ` L ${fmt(to.x)} ${fmt(to.y)}`;
+        };
+        for (let i = 1; i < pts.length; i++) appendSegment(pts[i - 1], pts[i]);
+        if (g.closed && pts.length > 1) {
+          appendSegment(pts[pts.length - 1], pts[0]);
+          d += ' Z';
+        }
         return { d };
       }
       default:
