@@ -294,3 +294,14 @@ kbd { padding: 2px 5px; border: 1px solid #3b475b; border-radius: 4px; color: #c
 }
 .smart-guide-intersection { stroke: #f59e0b; }
 .brush-cursor { vector-effect: non-scaling-stroke; }
+
+.interaction-dimensions {
+  fill: #e2e8f0;
+  stroke: #0f172a;
+  stroke-width: 3px;
+  paint-order: stroke;
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  vector-effect: non-scaling-stroke;
+}
