@@ -210,16 +210,17 @@ export class InteractionController {
       const doc = store.doc.peek();
       const tolerance = 10 / Math.max(store.viewport.peek().scale, 1e-6);
       let pathShape = store.selection.peek().map((id) => findShape(doc, id)?.shape).find((shape) => shape?.kind === 'path');
-      if (!pathShape) {
-        const hit = hitTest(allShapes(doc), point, 6, store.viewport.peek().scale);
+      const hit = hitTest(allShapes(doc), point, 6, store.viewport.peek().scale);
+      if (!pathShape || (hit && hit.id !== pathShape.id)) {
         if (hit) {
           store.select([hit.id]);
           this.renderer.render();
           pathShape = hit.kind === 'path' ? hit : null;
+        } else if (!pathShape) {
+          store.clearSelection();
         }
       }
       if (!pathShape) {
-        if (!hitTest(allShapes(doc), point, 6, store.viewport.peek().scale)) store.clearSelection();
         this.renderer.render();
         return;
       }
