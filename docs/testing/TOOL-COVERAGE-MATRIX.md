@@ -53,7 +53,7 @@ Direct Selection, Group Selection, Curvature, Path Eraser, Join, Anchor Point/Ad
 | Import SVG | `importSvgDocument` in `src/main.js` | supported primitives, malformed input, unsafe elements, skipped count | PARTIAL / TEST PENDING |
 | Save JSON | File menu serialization | version wrapper, valid JSON, round-trip normalization | TEST PENDING |
 | Export SVG | `exportSvg` in `src/main.js` | valid markup, shape geometry/style/gradient output, safe output | TEST PENDING |
-| Export PNG | `exportPng` in `src/main.js` | raster dimensions, render completion, export errors | BROWSER TEST REQUIRED |
+| Export PNG | `exportPng` in `src/main.js` | PNG signature/dimensions, decoded pixels, null-blob error | ADDED / EXECUTION PENDING (expanded Playwright suite) |
 | Undo / Redo | `HistoryManager`, `store.undo/redo` | exact snapshots, stack bounds, redo invalidation, no-op behavior | EXISTING STORE TESTS; expand |
 | Select all / Deselect | `store.selectAll/clearSelection` | visible objects only, hidden layer/object exclusion | TEST PENDING |
 | Duplicate / Delete | `store.duplicateSelected/deleteSelected` | fresh IDs, offset, same layer/style, selection, history | EXISTING STORE TESTS; expand |
@@ -126,7 +126,7 @@ Pure geometry, document validation, store mutations, selection, history, and vie
 - Added `tests/integration/toolbar-interactions.test.js` using the real `InteractionController`, real editor store/document, and a deterministic event-target/renderer spy harness. No dependency was added.
 - Covered active tool routes: Selection, Magic Wand, Lasso, Pen, Pencil, Smooth, Rectangle, Rounded Rectangle, Ellipse, Polygon, Star, Line, Arc, Spiral, Rectangular Grid, Polar Grid, Paintbrush, Eyedropper, Eraser, Hand, and Zoom.
 - Also covered move/resize/marquee, additive selection, Space-pan, wheel zoom, keyboard tool shortcuts, preview lifecycle, pointer cancellation, minimum-size rejection, and undo for transforms/smoothing.
-- **Status: execution pending.** These tests are Node-level controller tests with synthetic events; they are not a substitute for browser DOM, renderer, or visual regression tests.
+- **Status: controller tests verified.** User-reported Node run passed 84/84, including the synthetic InteractionController suite. These tests do not substitute for browser DOM, renderer, or visual regression tests.
 ## 9. Original browser execution verified — 2026-11-30
 
 User-reported local command: `pnpm exec playwright test` — **5 passed, 0 failed**.
