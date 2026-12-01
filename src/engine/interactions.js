@@ -14,7 +14,7 @@
 import { allShapes } from '../core/document.js';
 import { createRect, createEllipse, createLine, createPath, rectFromDrag } from '../core/document.js';
 import { boxFromCorners, resizeBox, snapToGrid } from '../utils/geometry.js';
-import { hitTest, shapesInMarquee, pickHandle, HANDLE_CURSORS } from '../core/hitTest.js';
+import { hitTest, shapesInMarquee, pickHandle, pickRotationHandle, HANDLE_CURSORS } from '../core/hitTest.js';
 import { screenToWorld, wheelZoomFactor } from '../core/viewport.js';
 import * as store from '../store/editorStore.js';
 import { getToolProfile } from './toolProfiles.js';
@@ -215,6 +215,13 @@ export class InteractionController {
       const selShapes = selIds.map((id) => shapes.find((s) => s.id === id)).filter(Boolean);
       const box = selShapes.length ? unionBoundsOf(selShapes) : null;
       if (box) {
+        if (pickRotationHandle(box, point, vp.scale)) {
+          const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+          store.beginTransformGesture();
+          this.gesture = { mode: 'rotate', profile: this.activeProfile, ids: selIds.slice(), center,
+            startAngle: Math.atan2(point.y - center.y, point.x - center.x), angle: 0 };
+          return;
+        }
         const handle = pickHandle(box, point, vp.scale);
         if (handle) {
           store.beginTransformGesture();
@@ -289,6 +296,16 @@ export class InteractionController {
         if (Math.abs(dx) + Math.abs(dy) > 1e-9) g.moved = true;
         const vp = store.viewport.peek();
         this.#queuePreview(g.ids, dx * vp.scale, dy * vp.scale);
+        break;
+      }
+      case 'rotate': {
+        const p = this.#world(e);
+        const current = Math.atan2(p.y - g.center.y, p.x - g.center.x);
+        let degrees = (current - g.startAngle) * 180 / Math.PI;
+        if (e.shiftKey) degrees = Math.round(degrees / 15) * 15;
+        g.angle = degrees;
+        store.previewRotation(g.ids, g.center, degrees);
+        this.renderer.render();
         break;
       }
       case 'resize': {
@@ -389,6 +406,15 @@ export class InteractionController {
             if (found) store.applyBoxToShape(found.shape, shiftBounds(found.shape, dx, dy));
           }
         });
+        break;
+      }
+
+      case 'rotate': {
+        store.endTransformGesture((draft, markChanged) => {
+          if (Math.abs(g.angle) < 1e-6) return;
+          if (store.applyRotationToShapes(draft, g.ids, g.center, g.angle)) markChanged();
+        });
+        this.renderer.render();
         break;
       }
 
@@ -531,7 +557,7 @@ export class InteractionController {
     if (!gesture) return;
     this.gesture = null;
     this._pendingPreview = null;
-    if (gesture.mode === 'move' || gesture.mode === 'resize') store.endTransformGesture(null);
+    if (gesture.mode === 'move' || gesture.mode === 'resize' || gesture.mode === 'rotate') store.endTransformGesture(null);
     this.feedback.clearTransient();
     this.renderer.render();
     this.#setCursor('default');
