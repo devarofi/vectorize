@@ -292,7 +292,7 @@ export class InteractionController {
         break;
       }
       case 'resize': {
-        const p = this.#snap(this.#world(e));
+        const p = this.#snap(this.#world(e), g.profile);
         const delta = { x: p.x - g.origin.x, y: p.y - g.origin.y };
         const next = resizeBox(g.startBox, g.handle, delta, { keepAspect: e.shiftKey || g.keepAspect });
         g.nextBox = next;
@@ -313,7 +313,7 @@ export class InteractionController {
         break;
       }
       case 'freehand': {
-        const p = this.#snap(this.#world(e));
+        const p = this.#snap(this.#world(e), g.profile);
         const last = g.points[g.points.length - 1];
         if (Math.hypot(p.x - last.x, p.y - last.y) >= 1.5 / store.viewport.peek().scale) {
           g.points.push(p);
