@@ -684,3 +684,27 @@ Still pending: dedicated browser gesture tests for every active toolbar tool, br
 - Playwright attaches actual and expected PNGs when the visual threshold is exceeded.
 - Pinned the browser viewport to 1440 × 1000 at device scale factor 1.
 - The previous user-reported 8/8 run predates this ninth browser test; local verification remains pending.
+
+
+## 13. Shared interaction feedback and tool profiles — 2026-12-01
+
+The interaction UX contract is now centralized instead of being reimplemented independently by tools.
+
+### Architecture
+- `src/engine/toolProfiles.js` is the declarative registry for active and planned toolbar tools. It records gesture type, preview kind, realtime behavior, anchors, handles, guides, dimensions, snapping policy, cursor intent, commit boundary and availability.
+- `src/engine/interactionFeedback.js` is the shared transient-feedback facade. It routes geometry/path/marquee/anchor/guide/brush feedback to the renderer and provides one cleanup operation for transient overlays.
+- `src/engine/interactions.js` uses the registry for snapping and supplies the active gesture profile to feedback calls. It remains the only owner of pointer events and document mutations.
+- `src/engine/renderer.js` owns SVG rendering for selection handles, ghosts, pen anchors, editable anchor/handle markers, smart guides and brush-radius cursor.
+- `src/styles.css` styles the new overlay primitives. These overlays are screen-space feedback and are not document objects or undo history entries.
+
+### UX policy
+- Drag-created geometry, path drawing, lasso and transforms use frame-updated previews; document mutations remain deferred until the gesture's commit boundary.
+- Click-only tools (Magic Wand, Eyedropper, Smooth, object Eraser) perform their action immediately and do not display a creation ghost.
+- Selection uses bounding-box handles; Pen uses anchor dots; path-editing profiles request anchors and Bézier handles; brush/deformation profiles request a brush footprint; alignment-sensitive profiles can request smart guides.
+- Pointer cancellation and Escape clear transient overlays. A cancelled move/resize ends the transform transaction without committing.
+
+### Verification added
+- `tests/unit/tool-profiles.test.js` verifies active route coverage, profile semantics and planned-tool availability.
+- `tests/unit/interaction-feedback.test.js` verifies renderer delegation, cursor adapter and complete feedback cleanup.
+- The Node and browser suites must be run locally after pulling this commit. No test result is claimed from the GitHub file-edit session.
+- Profiles for planned tools describe the intended UX only; they do not activate those tools or mark their functionality as implemented.
