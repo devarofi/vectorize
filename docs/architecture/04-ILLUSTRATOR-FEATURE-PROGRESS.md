@@ -530,6 +530,7 @@ This is the per-button inventory for the current left toolbar. A visible button 
 
 - [x] Rectangle, rounded rectangle, ellipse, line, polygon, star and polyline path geometry
 - [x] Selection, move, resize (live object preview while dragging), delete
+- [x] Direct rotation handle above selection bounds with realtime group preview and one-step undo/redo
 - [x] Fill, stroke, opacity, stroke width, cap, join, dash and blend mode properties
 - [x] Multi-selection align, arrange and duplicate
 - [x] Undo/redo with snapshot-based history
@@ -711,3 +712,16 @@ The interaction UX contract is now centralized instead of being reimplemented in
 
 - The polygon gesture now uses a full 360-degree vertex distribution; its preview and committed six-sided geometry share the same orientation and extents.
 - Active profiles do not advertise smart-guide or Bézier-handle feedback until those interactions are actually wired to geometry and snapping logic.
+
+
+## 14. Direct selection rotation — 2026-12-01
+
+- [x] Add a dedicated rotation grip above the selection bounding box, separate from the eight resize handles.
+- [x] Keep the rotation grip offset and hit target stable in screen pixels at every zoom level.
+- [x] Rotate one or multiple selected objects around the aggregate selection center.
+- [x] Render a realtime SVG transform preview without mutating document geometry during pointer movement.
+- [x] Commit the final rotation once on pointer-up; undo/redo treats the complete gesture as one operation.
+- [x] Hold Shift during rotation to snap to 15-degree increments.
+- [x] Escape / pointer cancellation discards the preview and leaves the document unchanged.
+- [x] Show a grab cursor when hovering the rotation grip.
+- [ ] Browser and Node tests are added in this commit; awaiting the user's local test run.
