@@ -92,7 +92,7 @@ The following behaviors still require a real DOM/browser test layer because they
 - Browser SVG import/export and PNG canvas output.
 - Screenshot/pixel regression.
 
-Pure geometry, document validation, store mutations, selection, history, and viewport math should remain Node-testable without a browser. The user's later 84/84 Node run includes the controller suite. Playwright's original five browser scenarios were user-verified. The suite now additionally contains PNG raster validation and screenshot pixel assertions; these new scenarios await a fresh local run.
+Pure geometry, document validation, store mutations, selection, history, and viewport math should remain Node-testable without a browser. The user's 84/84 Node run includes the controller suite. The complete Playwright browser suite is user-verified at 8/8, including PNG raster validation, simulated encoding failure, and screenshot pixel assertions.
 
 ## 5. Audit findings
 
@@ -109,7 +109,7 @@ Pure geometry, document validation, store mutations, selection, history, and vie
 ## 6. Latest execution result — 2026-11-30 (updated)
 
 - `pnpm test`: **84 passed / 84 total**, 0 failed, 0 cancelled, 0 skipped, 0 todo (user-reported local run).
-- Coverage remains partial by design: Node controller behavior is verified. The original Playwright browser tests for DOM rendering, mouse/keyboard interactions, pointer-cancel cleanup, and SVG import/export passed **5/5** in the user's local run. PNG raster and pixel assertions have since been added and await local execution.
+- Coverage remains partial by design: Node controller behavior is verified. The expanded Playwright browser suite for DOM rendering, mouse/keyboard interactions, pointer-cancel cleanup, SVG import/export, PNG raster output, encoding failure, and screenshot pixel assertions passed **8/8** in the user's local run on 2026-12-01.
 - Do not interpret the green Node suite as full Illustrator-tool coverage; use the per-tool statuses above as the source of truth.
 
 
@@ -139,10 +139,15 @@ PNG export and screenshot pixel assertions are now ADDED; expanded execution is 
 
 | Scenario | Assertions | Status |
 |---|---|---|
-| PNG export | PNG signature, IHDR dimensions, decoded red/green artwork pixels, transparent background | ADDED / EXECUTION PENDING |
-| PNG encoding failure | Simulated `canvas.toBlob(null)` produces a user-visible failure dialog | ADDED / EXECUTION PENDING |
-| Canvas screenshot pixels | Browser screenshot contains expected artwork colors and white artboard pixels | ADDED / EXECUTION PENDING |
+| PNG export | PNG signature, IHDR dimensions, decoded red/green artwork pixels, transparent background | VERIFIED / PASS (user-reported) |
+| PNG encoding failure | Simulated `canvas.toBlob(null)` produces a user-visible failure dialog | VERIFIED / PASS (user-reported) |
+| Canvas screenshot pixels | Browser screenshot contains expected artwork colors and white artboard pixels | VERIFIED / PASS (user-reported) |
 | Golden screenshot baseline | Approved stored screenshot and pixel-diff threshold | NOT COVERED |
 | Cross-browser visual regression | Compare Chromium, Firefox, and WebKit output | NOT COVERED |
 
-The earlier 5/5 Playwright result verifies only the original five tests. Run `pnpm exec playwright test` after pulling the expanded suite before marking these scenarios verified.
+User-reported local command on 2026-12-01: `pnpm exec playwright test` — **8 passed, 0 failed**. All current browser scenarios are verified; golden screenshot baselines and cross-browser visual regression remain NOT COVERED.
+
+
+## 11. Expanded browser suite execution verified — 2026-12-01
+
+User-reported local command: `pnpm exec playwright test` — **8 passed, 0 failed**. This verifies the three added scenarios for PNG raster export and pixel content, PNG encoding failure handling, and rendered-canvas screenshot pixels, in addition to the original five browser workflows. Golden screenshot baselines and cross-browser comparisons remain future work.
