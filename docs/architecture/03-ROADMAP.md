@@ -192,7 +192,7 @@ This is the ordered implementation plan derived from the Illustrator reference s
 
 ### P2 — Toolbar and contextual workflow
 
-- [~] Add accessible quick-access flyouts for Selection, Path, Shape, Paint and Navigation groups; consolidate the visible toolbar into primary tools plus flyouts in a follow-up.
+- [~] Consolidate enabled alternatives into primary-tool flyouts for Selection, Path, Shape, Paint and Navigation; disabled/planned tools still need category cleanup.
 - [~] Support click interaction, keyboard navigation, Escape dismissal, focus restoration and per-family last-used subtool for the current session; touch/long-press remains pending.
 - [~] Add selection-aware contextual taskbar with Group/Ungroup, Duplicate, Arrange, Align-left and Delete; expand context-specific actions by object type and active tool.
 - [~] Expose selection-gated Group/Ungroup, Arrange, Align-left, Duplicate and Delete; add path conversion and richer prerequisite gating.
