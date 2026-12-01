@@ -264,7 +264,7 @@ export class InteractionController {
       if (hoverProfile.preview.brushCursor) {
         this.feedback.showBrushCursor(this.#world(e), hoverTool === 'brush' ? 2.5 : 12, hoverProfile);
       } else {
-        this.renderer.hideBrushCursor?.();
+        this.feedback.hideBrushCursor();
       }
       this.#updateHoverCursor(e);
       if (store.activeTool.peek() === 'pen' && this.penPoints.length) {
