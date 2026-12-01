@@ -25,6 +25,7 @@ import {
 import { HistoryManager, produceCommand } from '../core/history.js';
 import { createViewport, fitViewport, panBy, zoomAt } from '../core/viewport.js';
 import { nextId } from '../core/id.js';
+import { allShapes } from '../core/document.js';
 
 /* ------------------------------------------------------------------ */
 /* Reactive states                                                     */
@@ -151,7 +152,8 @@ export function deleteSelected() {
   if (!ids.length) return;
   transact(ids.length > 1 ? `Delete ${ids.length} objects` : 'Delete object', (draft) => {
     for (const layer of draft.layers) {
-      layer.shapes = layer.shapes.filter((s) => !ids.includes(s.id));
+      const remove = (nodes) => { for (let i = nodes.length - 1; i >= 0; i--) { const node = nodes[i]; if (ids.includes(node.id)) nodes.splice(i, 1); else if (node.kind === 'group') remove(node.children); } };
+      remove(layer.shapes);
     }
   });
   selection.value = [];
@@ -201,6 +203,7 @@ export function distributeSelected(axis = 'x') {
 
 
 function shapePointsForTransform(shape) {
+  if (shape.kind === 'group') { (shape.children || []).forEach((child) => transformShapePoints(child, transformPoint)); return; }
   const g = shape.geometry;
   if (shape.kind === 'rect') {
     const rx = Math.min(g.rx || 0, g.width / 2), ry = Math.min(g.ry || 0, g.height / 2);
@@ -364,10 +367,19 @@ export function setShapeBox(id, box) {
 
 /** Apply a world-box onto a shape's geometry (kind-aware). */
 export function applyBoxToShape(shape, box) {
+  if (shape.kind === 'group') {
+    const source = shapeBounds(shape);
+    const sx = source.width === 0 ? 1 : box.width / source.width;
+    const sy = source.height === 0 ? 1 : box.height / source.height;
+    for (const child of shape.children || []) {
+      const childBox = shapeBounds(child);
+      applyBoxToShape(child, { x: box.x + (childBox.x - source.x) * sx, y: box.y + (childBox.y - source.y) * sy, width: childBox.width * sx, height: childBox.height * sy });
+    }
+    return;
+  }
   const g = shape.geometry;
   switch (shape.kind) {
     case 'rect': {
-      const sx = g.width === 0 ? 1 : box.width / g.width;
       const sy = g.height === 0 ? 1 : box.height / g.height;
       g.x = box.x; g.y = box.y; g.width = box.width; g.height = box.height;
       if (Number.isFinite(g.rx)) g.rx *= Math.abs(sx);
@@ -557,9 +569,55 @@ export function smoothSelectedPaths() {
 
 /** Select every visible object in the document. */
 export function selectAll() {
-  selection.value = doc.peek().layers
-    .filter((layer) => layer.visible)
-    .flatMap((layer) => layer.shapes.filter((shape) => shape.visible).map((shape) => shape.id));
+  selection.value = allShapes(doc.peek()).map((shape) => shape.id);
+}
+
+/** Group selected sibling objects into one nested document node. */
+export function groupSelected(name = 'Group') {
+  const ids = selection.peek();
+  if (ids.length < 2) return false;
+  const current = doc.peek();
+  const found = ids.map((id) => findShape(current, id));
+  if (found.some((item) => !item)) return false;
+  const siblings = found[0].siblings;
+  if (found.some((item) => item.siblings !== siblings)) {
+    statusText.value = 'Group objects must share the same parent';
+    return false;
+  }
+  const groupId = nextId('group');
+  transact('Group objects', (draft) => {
+    const parent = findShape(draft, ids[0]);
+    if (!parent) return;
+    const selected = parent.siblings.filter((node) => ids.includes(node.id));
+    const first = Math.min(...parent.siblings.map((node, index) => ids.includes(node.id) ? index : Infinity));
+    const remaining = parent.siblings.filter((node) => !ids.includes(node.id));
+    remaining.splice(first, 0, { id: groupId, kind: 'group', name: String(name || 'Group').slice(0, 80), visible: true, locked: false, children: selected });
+    parent.siblings.splice(0, parent.siblings.length, ...remaining);
+  });
+  selection.value = [groupId];
+  statusText.value = 'Objects grouped';
+  return true;
+}
+
+/** Ungroup selected group nodes, preserving their stacking order. */
+export function ungroupSelected() {
+  const ids = selection.peek();
+  const groups = ids.map((id) => findShape(doc.peek(), id)).filter((item) => item?.shape.kind === 'group');
+  if (!groups.length) return false;
+  const restored = [];
+  transact('Ungroup objects', (draft) => {
+    for (const id of ids) {
+      const found = findShape(draft, id);
+      if (!found || found.shape.kind !== 'group') continue;
+      const index = found.shapeIndex;
+      const children = found.shape.children;
+      found.siblings.splice(index, 1, ...children);
+      restored.push(...children.map((child) => child.id));
+    }
+  });
+  selection.value = restored;
+  statusText.value = 'Objects ungrouped';
+  return true;
 }
 
 /** Duplicate selected objects in their original layers and select the copies. */
