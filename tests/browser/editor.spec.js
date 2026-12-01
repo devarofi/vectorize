@@ -599,3 +599,47 @@ test('Direct Selection moves path anchors and Anchor Point Tool creates mirrored
   await page.keyboard.press('Control+z');
   await expect(page.locator('#editor-canvas [data-id="bezier-path"]')).toHaveAttribute('d', original);
 });
+
+
+test('SVG import and export preserve nested groups and cubic Bézier paths', async ({ page }) => {
+  const source = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480" viewBox="0 0 640 480">
+    <g id="outer" aria-label="Outer group">
+      <g id="inner" aria-label="Inner group">
+        <path d="M 100 150 C 130 40 220 40 250 150 L 400 150" fill="none" stroke="#1e3a8a" stroke-width="3"/>
+      </g>
+      <rect x="420" y="100" width="60" height="50" fill="#ff0000"/>
+    </g>
+  </svg>`;
+  await page.locator('#open-svg-input').setInputFiles({
+    name: 'nested-bezier.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from(source),
+  });
+  await expect(page.locator('#editor-canvas g[data-id]')).toHaveCount(2);
+  await expect(page.locator('#editor-canvas path[data-id]')).toHaveAttribute('d', / C /);
+  await expect(page.locator('.layer-object-row')).toHaveCount(4);
+
+  await page.locator('[data-menu="File"]').click();
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('[data-command="svg"]').click();
+  const download = await downloadPromise;
+  const directory = await mkdtemp(path.join(tmpdir(), 'vectorize-svg-roundtrip-'));
+  try {
+    const output = path.join(directory, download.suggestedFilename());
+    await download.saveAs(output);
+    const exported = await readFile(output, 'utf8');
+    expect(exported).toContain('aria-label="Outer group"');
+    expect(exported).toContain('aria-label="Inner group"');
+    expect(exported).toContain(' C ');
+
+    await page.locator('#open-svg-input').setInputFiles({
+      name: 'roundtrip.svg',
+      mimeType: 'image/svg+xml',
+      buffer: Buffer.from(exported),
+    });
+    await expect(page.locator('#editor-canvas g[data-id]')).toHaveCount(2);
+    await expect(page.locator('#editor-canvas path[data-id]')).toHaveAttribute('d', / C /);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
