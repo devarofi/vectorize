@@ -91,7 +91,7 @@ pnpm test
 pnpm test:browser
 ```
 
-The tests in this increment are committed but still require a local execution result before this phase can be marked verified.
+The P0/P1 integration slice was subsequently user-verified on 2026-12-01: 119 Node tests and 14 browser tests passed. Later P2 additions are tracked separately below.
 
 
 ## Regression follow-up — user-reported P0/P1 test failures (2026-12-01)
@@ -102,19 +102,26 @@ Fixes committed:
 - Bézier pointer-move now updates preview only. The final anchor/handle geometry is committed once on pointer-up, preventing one history entry per pointer-move event and restoring predictable undo/redo.
 - Browser regression coverage now verifies two-step Bézier undo/redo and nested SVG group parent-child structure on import and round-trip.
 
-**Verification status:** source and regression tests are committed; the user-reported failures have not yet been rerun in a local environment. Run `pnpm test` and `pnpm test:browser` before marking this follow-up verified.
+**Verification status:** the user reported 119 Node tests and 14 browser tests passing after these regression fixes on 2026-12-01. This confirms the P0/P1 integration slice at that point, not later P2 test additions.
 
 
 ## P2 toolbar and contextual workflow tests
 
-Two new Playwright scenarios cover accessible quick-access tool flyouts (radio state, arrow navigation, Enter, Escape and focus restoration) and the selection-aware contextual taskbar (Group/Ungroup actions). Enabled alternatives now live in primary-tool flyouts while each family keeps one primary button visible. Disabled/planned tools remain in the toolbar and still need category cleanup.
+Two new Playwright scenarios cover accessible quick-access tool flyouts (radio state, arrow navigation, Enter, Escape and focus restoration) and the selection-aware contextual taskbar (Duplicate with undo, Group/Ungroup actions). Enabled alternatives now live in primary-tool flyouts while each family keeps one primary button visible. Disabled/planned tools remain in the toolbar and still need category cleanup.
 
-## Latest user-reported test results before P2 test additions
+## Verification snapshot — before P2 test additions
 
 - Node suite: **119 passed, 0 failed**.
 - Browser suite: **14 passed, 0 failed**.
-- The two P2 browser scenarios were committed after those results and are **pending local execution**. Run:
+- The two P2 browser scenarios were committed after those results and are **pending local execution**. These counts must not be described as the latest-main test result until the P2 scenarios are rerun. Run:
   ```sh
   pnpm test
   pnpm test:browser
   ```
+
+
+## Current verification rule
+
+- P0/P1 integration slice: **USER-VERIFIED** by the 119 Node / 14 browser results reported on 2026-12-01.
+- P2 flyout/contextual-taskbar scenarios: **EXECUTION PENDING**; they were committed after that green run.
+- For the latest `main`, run `pnpm test` and `pnpm test:browser`. Update these status lines only from the actual reported output.
