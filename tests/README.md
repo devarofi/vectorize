@@ -45,7 +45,7 @@ The Playwright config starts the Vite dev server at `http://127.0.0.1:4173`. Bro
 
 ## Latest local run
 
-As reported by the user on 2026-11-30, `pnpm test` completed with **84 passed, 0 failed, 0 skipped** after the toolbar controller suite was added. The user also reported `pnpm exec playwright test` completed with **5 passed, 0 failed** on 2026-11-30. The original five scenarios were verified. The suite has since been expanded with PNG raster and screenshot pixel checks; rerun it locally to verify the expanded suite.
+As reported by the user, `pnpm test` completed with **84 passed, 0 failed, 0 skipped**. On 2026-12-01, the user also reported `pnpm exec playwright test` completed with **8 passed, 0 failed**. This verifies the full current browser suite, including PNG raster export, simulated encoding failure, and screenshot pixel assertions.
 
 ## Current coverage boundary
 
