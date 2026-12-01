@@ -305,3 +305,21 @@ test('workflow: duplicate and arrange nested groups without reusing descendant I
   assert.equal(editor.document.layers[0].shapes[0].id, duplicateId);
   assertDocumentValid(editor.document);
 });
+
+
+test('workflow: hiding a group excludes all descendants and clears hidden selection', () => {
+  const editor = createEditorTestContext();
+  const a = rect({ id: 'visibility-a' });
+  const b = ellipse({ id: 'visibility-b', x: 80 });
+  editor.addShapes([a, b]);
+  editor.store.select([a.id, b.id]);
+  editor.store.groupSelected();
+  const groupId = editor.selection[0];
+  editor.store.toggleShapeVisible(groupId);
+  assert.deepEqual(editor.selection, []);
+  assert.equal(editor.document.layers[0].shapes[0].visible, false);
+  assertShapeCount(editor.document, 0, { visibleOnly: true });
+  editor.undo();
+  assert.equal(editor.document.layers[0].shapes[0].visible, true);
+  assertShapeCount(editor.document, 2, { visibleOnly: true });
+});
