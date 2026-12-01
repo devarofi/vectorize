@@ -411,6 +411,11 @@ export class InteractionController {
       }
 
       case 'rotate': {
+        const p = this.#world(e);
+        const current = Math.atan2(p.y - g.center.y, p.x - g.center.x);
+        let finalAngle = (current - g.startAngle) * 180 / Math.PI;
+        if (e.shiftKey) finalAngle = Math.round(finalAngle / 15) * 15;
+        g.angle = finalAngle;
         store.endTransformGesture((draft, markChanged) => {
           if (Math.abs(g.angle) < 1e-6) return;
           if (store.applyRotationToShapes(draft, g.ids, g.center, g.angle)) markChanged();
