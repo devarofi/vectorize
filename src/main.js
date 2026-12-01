@@ -749,11 +749,22 @@ function updatePanels() {
   const contextualSummary = document.querySelector('#contextual-summary');
   const contextualActions = document.querySelector('#contextual-actions');
   const activeToolName = activeToolButton?.getAttribute('aria-label') || 'Selection Tool';
+  const parentCollections = new Map();
+  const mapObjectParents = (nodes) => {
+    for (const node of nodes) {
+      parentCollections.set(node.id, nodes);
+      if (node.kind === 'group') mapObjectParents(node.children || []);
+    }
+  };
+  for (const layer of store.doc.peek().layers) mapObjectParents(layer.shapes);
+  const canGroupSelection = selected.length > 1 &&
+    selected.every((id) => parentCollections.has(id) && parentCollections.get(id) === parentCollections.get(selected[0]));
   const actions = [];
   if (selected.length) {
     const isSingleGroup = selected.length === 1 && shapes[0]?.kind === 'group';
     if (selected.length > 1) {
-      actions.push(['group', 'Group', false], ['align-left', 'Align left', false]);
+      if (canGroupSelection) actions.push(['group', 'Group', false]);
+      actions.push(['align-left', 'Align left', false]);
     }
     if (isSingleGroup) actions.push(['ungroup', 'Ungroup', false]);
     actions.push(['duplicate', 'Duplicate', false], ['front', 'Bring to front', false], ['back', 'Send to back', false], ['delete', 'Delete', false]);
