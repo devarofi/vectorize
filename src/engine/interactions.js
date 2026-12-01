@@ -301,7 +301,7 @@ export class InteractionController {
         const last = g.points[g.points.length - 1];
         if (Math.hypot(p.x - last.x, p.y - last.y) >= 3 / store.viewport.peek().scale) {
           g.points.push(p);
-          this.renderer.showPenPreview(g.points, p);
+          this.feedback.showPath(g.points, p, g.profile);
         }
         break;
       }
@@ -317,11 +317,7 @@ export class InteractionController {
       case 'create': {
         g.current = this.#snap(this.#world(e));
         const box = boxFromCorners(g.start, g.current);
-        if (g.kind === 'line') {
-          this.feedback.showGeometry(g.kind, box, g.start, g.current, g.profile);
-        } else {
-          this.feedback.showGeometry(g.kind, box, g.start, g.current);
-        }
+        this.feedback.showGeometry(g.kind, box, g.start, g.current, g.profile);
         break;
       }
       case 'marquee': {
@@ -433,7 +429,7 @@ export class InteractionController {
         break;
       }
       case 'create': {
-        this.renderer.hideGhost();
+        this.feedback.hideGeometry();
         const b = boxFromCorners(g.start, g.current);
         let shape = null;
         if (b.width >= MIN_CREATE_SIZE && b.height >= MIN_CREATE_SIZE) {
@@ -617,7 +613,7 @@ export class InteractionController {
   /* ---------------------------------------------------------------- */
 
   #finishPen(commit = false) {
-    this.renderer.hidePenPreview();
+    this.feedback.hidePath();
     const pts = this.penPoints;
     this.penPoints = [];
     if (commit && pts.length >= 2) {
