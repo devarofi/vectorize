@@ -648,7 +648,7 @@ Still pending: dedicated browser gesture tests for every active toolbar tool, br
 - Added `tests/integration/toolbar-interactions.test.js` against the real InteractionController and editor store with a deterministic synthetic event target; no package dependency was added.
 - Coverage includes every active tool route plus selection move/resize/marquee, additive selection, create previews, pointer cancellation, pan/zoom, keyboard shortcuts, and representative undo behavior.
 - The suite is included in the user's subsequent **84/84 passing** Node run.
-- The browser suite verifies native mouse/keyboard flows, SVG preview nodes, pointer cancellation, SVG import/export, PNG raster output and pixel checks. The user reported 8/8 Playwright tests passing on 2026-12-01. An SVG-backed golden visual baseline has since been added; its new browser test awaits local execution. Cross-browser visual diffs remain future work.
+- The browser suite verifies native mouse/keyboard flows, SVG preview nodes, pointer cancellation, SVG import/export, PNG raster output and pixel checks. The user reported 8/8 Playwright tests passing on 2026-12-01. An SVG-backed golden visual baseline has since been added. The first local run exposed a test-harness issue: the actual SVG screenshot also includes the CSS workspace grid behind its transparent regions, while the baseline intentionally represents the artboard. The comparison now masks out pixels outside the artboard bounds; the corrected test awaits local execution. Cross-browser visual diffs remain future work.
 
 
 ### 2026-11-30 — Playwright browser suite verified
@@ -666,7 +666,7 @@ Still pending: dedicated browser gesture tests for every active toolbar tool, br
 - Added a simulated PNG encoding failure test to verify the failure dialog.
 - Added a screenshot pixel test for the rendered SVG canvas, checking known artwork colors and the white artboard.
 - The user subsequently reported the expanded Playwright suite passed **8/8** on 2026-12-01.
-- A reviewable SVG golden visual baseline, pixel comparison (channel tolerance 10; 0.2% max differing pixels), and failure image attachments have since been added; the new test awaits local execution. Cross-browser pixel comparisons remain pending.
+- A reviewable SVG golden visual baseline, pixel comparison (channel tolerance 10; 0.2% max differing pixels within the artboard), and failure image attachments have been added. The initial run compared the editor's CSS workspace backdrop against transparent baseline pixels; the comparison now excludes pixels outside the artboard and awaits local verification. Cross-browser pixel comparisons remain pending.
 
 
 ### 2026-12-01 — Expanded Playwright suite verified
