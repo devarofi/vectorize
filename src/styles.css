@@ -308,3 +308,9 @@ kbd { padding: 2px 5px; border: 1px solid #3b475b; border-radius: 4px; color: #c
 
 .ghost-path { fill: rgba(79, 142, 247, .12); }
 .ghost-path-open { fill: none; }
+
+
+/* Direct-manipulation selection rotation grip. */
+.rotation-controls { pointer-events: none; }
+.rotation-stem { stroke: #38bdf8; stroke-width: 1.25; vector-effect: non-scaling-stroke; }
+.rotation-handle { fill: #f8fafc; stroke: #0284c7; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
