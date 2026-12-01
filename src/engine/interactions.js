@@ -12,7 +12,7 @@
  */
 
 import { allShapes, findShape } from '../core/document.js';
-import { moveAnchor, moveAnchorHandle } from '../core/pathEditing.js';
+import { cubicPoint, moveAnchor, moveAnchorHandle } from '../core/pathEditing.js';
 import { createRect, createEllipse, createLine, createPath, rectFromDrag } from '../core/document.js';
 import { boxFromCorners, resizeBox, snapToGrid } from '../utils/geometry.js';
 import { hitTest, shapesInMarquee, pickHandle, pickRotationHandle, HANDLE_CURSORS } from '../core/hitTest.js';
@@ -206,7 +206,7 @@ export class InteractionController {
     }
 
     // --- Direct Selection / anchor editing ---------------------------
-    if (tool === 'directSelect' || tool === 'anchor') {
+    if (['directSelect', 'anchor', 'addAnchor', 'deleteAnchor'].includes(tool)) {
       const doc = store.doc.peek();
       const tolerance = 10 / Math.max(store.viewport.peek().scale, 1e-6);
       let pathShape = store.selection.peek().map((id) => findShape(doc, id)?.shape).find((shape) => shape?.kind === 'path');
@@ -220,6 +220,37 @@ export class InteractionController {
       }
       if (!pathShape) {
         if (!hitTest(allShapes(doc), point, 6, store.viewport.peek().scale)) store.clearSelection();
+        this.renderer.render();
+        return;
+      }
+      if (tool === 'addAnchor') {
+        const points = pathShape.geometry.points;
+        let segment = null;
+        let nearest = tolerance;
+        for (let index = 0; index < points.length - 1; index += 1) {
+          const from = points[index], to = points[index + 1];
+          const c1 = from.outHandle || from, c2 = to.inHandle || to;
+          for (let step = 1; step <= 40; step += 1) {
+            const t = step / 40;
+            const sample = from.outHandle || to.inHandle ? cubicPoint(from, c1, c2, to, t) : {
+              x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t,
+            };
+            const distance = Math.hypot(point.x - sample.x, point.y - sample.y);
+            if (distance < nearest) { nearest = distance; segment = { index, t }; }
+          }
+        }
+        if (segment) store.insertSelectedPathAnchor(pathShape.id, segment.index, segment.t);
+        this.renderer.render();
+        return;
+      }
+      if (tool === 'deleteAnchor') {
+        let anchorIndex = -1;
+        let nearest = tolerance;
+        pathShape.geometry.points.forEach((anchor, index) => {
+          const distance = Math.hypot(point.x - anchor.x, point.y - anchor.y);
+          if (distance < nearest) { nearest = distance; anchorIndex = index; }
+        });
+        if (anchorIndex >= 0) store.removeSelectedPathAnchor(pathShape.id, anchorIndex);
         this.renderer.render();
         return;
       }
