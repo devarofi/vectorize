@@ -183,7 +183,7 @@ export function commitPathEdit(shapeId, points, label = 'Edit path anchors') {
 export function insertSelectedPathAnchor(shapeId, segmentIndex, t = 0.5) {
   const shape = findShape(doc.peek(), shapeId)?.shape;
   if (shape?.kind !== 'path') return false;
-  commitPathEdit(shapeId, insertAnchor(shape.geometry.points, segmentIndex, t), 'Add path anchor');
+  commitPathEdit(shapeId, insertAnchor(shape.geometry.points, segmentIndex, t, { closed: shape.geometry.closed }), 'Add path anchor');
   return true;
 }
 export function removeSelectedPathAnchor(shapeId, index) {
