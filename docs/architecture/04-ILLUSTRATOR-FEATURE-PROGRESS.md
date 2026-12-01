@@ -117,7 +117,7 @@ The visible toolbar is grouped into logical sections. Implemented tools are wire
 - [x] Default fill/stroke
 - [x] Set selected fill to None
 - [ ] Toolbar customization and tear-off tool groups
-- [~] Accessible quick-access flyouts for Selection, Path, Shape, Paint and Navigation tool families; full-toolbar consolidation remains pending
+- [~] Accessible flyouts for Selection, Path, Shape, Paint and Navigation; enabled alternatives are consolidated while disabled/planned controls remain visible
 
 ## 3. Right Properties panel — contextual inspector
 
@@ -798,14 +798,14 @@ Fixes committed:
 - [x] Flyout items reflect the active tool and use radio-menu semantics for assistive technology.
 - [x] Support Arrow Up/Down, Home/End, Escape, outside-click dismissal and focus restoration.
 - [x] Remember the last tool selected from each flyout for the current editor session.
-- [~] Keep the full toolbar visible while flyouts are introduced, preserving existing tool discoverability and browser-test selectors. Consolidating the toolbar into primary tools plus flyouts is still required.
+- [~] Keep each family’s primary tool visible and move enabled alternatives into flyouts; disabled/planned buttons remain visible pending complete toolbar cleanup.
 - [x] Add a selection-aware contextual taskbar above the canvas.
 - [x] Expose Group for multi-selection, Ungroup for a selected group, and Duplicate/Arrange/Delete actions for a non-empty selection.
 - [x] Route taskbar actions through existing editor commands so document operations retain their undo/redo behavior.
 - [x] Add browser tests for keyboard flyout navigation, Escape/focus restoration, and contextual Group/Ungroup actions.
 
 ### Remaining P2 work
-- [ ] Consolidate related tools into primary toolbar buttons with flyouts instead of showing duplicate quick-access entries.
+- [ ] Move disabled/planned tools into appropriately organized disabled flyouts or remove them from the compact toolbar, then polish family layout and active-tool indicators.
 - [ ] Complete flyout placement and dismissal behavior for narrow viewports, touch and long-press.
 - [ ] Add remembered subtool behavior to direct toolbar interaction and define persistence scope.
 - [ ] Expand contextual actions by selection type (path, group, mixed selection) and active tool.
