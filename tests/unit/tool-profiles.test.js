@@ -26,7 +26,7 @@ test('drag-created geometry declares realtime preview and pointer-up commit', ()
 
 test('pen and direct path editing declare anchor-oriented feedback', () => {
   assert.equal(getToolProfile('pen').preview.anchors, 'created');
-  assert.equal(getToolProfile('pen').preview.handles, 'bezier');
+  assert.equal(getToolProfile('pen').preview.handles, false);
   assert.equal(getToolProfile('directSelect').preview.anchors, 'all');
   assert.equal(getToolProfile('directSelect').preview.handles, 'bezier');
 });
