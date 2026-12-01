@@ -35,7 +35,7 @@ test('click-only utilities do not request realtime ghost feedback', () => {
   for (const id of ['magicWand', 'eyedropper', 'smooth', 'eraser']) {
     const item = getToolProfile(id);
     assert.equal(item.preview.realtime, false);
-    assert.equal(item.preview.kind === 'none', false);
+    assert.ok(!['geometry', 'line', 'stroke'].includes(item.preview.kind));
     assert.equal(item.commit, 'immediate');
   }
 });
