@@ -18,6 +18,10 @@
 
 | UI tool | Active tool ID / interaction route | Current implementation | Required test target | Status |
 |---|---|---|---|---|
+| Direct Selection | `directSelect` | Selects path anchors; drag moves an anchor and its relative handles | path selection, anchor drag, multi-path switching, pointer cancel, undo/redo | IMPLEMENTED / TEST PENDING (browser scenario added) |
+| Anchor Point | `anchor` | Creates mirrored Bézier handles from an anchor or moves an existing handle | handle creation, mirrored geometry, independent handle drag, cancel, undo/redo | IMPLEMENTED / TEST PENDING (browser scenario added) |
+| Add Anchor Point | `addAnchor` | Inserts an anchor on the nearest path segment; cubic segments use De Casteljau subdivision | line/cubic insertion, exact curve preservation, tolerance, history | IMPLEMENTED / TEST PENDING (browser scenario added) |
+| Delete Anchor Point | `deleteAnchor` | Removes the nearest anchor while preserving open/closed minimum point counts | nearest anchor, minimum counts, history, undo/redo | IMPLEMENTED / TEST PENDING (browser scenario added) |
 | Selection | `select` | `InteractionController`: hit test, click select, move, resize, marquee | click, additive toggle, deselect, topmost hit, move, resize, cancel, history | CONTROLLER TEST VERIFIED (user-reported 84/84) (click, additive toggle, move, resize, marquee, cancel, history) |
 | Magic Wand | `magicWand` | Interaction controller matches fill, stroke, stroke width, opacity | exact match, partial mismatch, hidden layer, no hit, additive selection | CONTROLLER TEST VERIFIED (user-reported 84/84) (exact appearance match) |
 | Lasso | `lasso` | Interaction controller selects visible objects whose centers fall in polygon | inside/outside, boundary, open/short lasso, additive mode | CONTROLLER TEST VERIFIED (user-reported 84/84) (freeform center-in-polygon selection) |
@@ -42,7 +46,7 @@
 
 ### Disabled toolbar tools
 
-Direct Selection, Group Selection, Curvature, Path Eraser, Join, Anchor Point/Add/Delete/Convert, all Type tools, Flare, Blob Brush, Mesh, Gradient annotator, Live Paint, Scissors, Knife, Width, Shape Builder, Free Transform, dedicated Rotate/Reflect/Scale/Shear tools, warp/distortion family, Symbol tools, Graph tools, Slice tools, Measure, and Perspective tools are disabled or have no corresponding active tool route. Track them as **DISABLED / NOT IMPLEMENTED** until real behavior exists.
+Group Selection, Curvature, Path Eraser, Join, Anchor Point Convert, all Type tools, Flare, Blob Brush, Mesh, Gradient annotator, Live Paint, Scissors, Knife, Width, Shape Builder, Free Transform, dedicated Rotate/Reflect/Scale/Shear tools, warp/distortion family, Symbol tools, Graph tools, Slice tools, Measure, and Perspective tools are disabled or have no corresponding active tool route. Track them as **DISABLED / NOT IMPLEMENTED** until real behavior exists.
 
 ## 2. Enabled menu, inspector, and store commands
 
@@ -214,3 +218,17 @@ New tests added:
 - Realtime preview rotates all selected SVG nodes around the aggregate selection center; the document remains unchanged until pointer-up.
 - Shift snaps the total gesture angle to 15° increments. Pointer cancellation discards the preview.
 - Unit/integration and browser regression tests are present; user-local execution is pending.
+
+
+## 5. P0/P1 hierarchy and path-editing coverage — 2026-12-01
+
+| Feature | Unit coverage | Integration coverage | Browser coverage | Current verification |
+|---|---|---|---|---|
+| Nested group document model | recursive lookup, visibility, schema and duplicate IDs | nested group transforms and validity | SVG group rendering and Layers tree | Added; local run pending |
+| Group/Ungroup | hierarchy primitives | sibling order, nesting, undo/redo | Object menu group/ungroup flow | Added; local run pending |
+| Group transforms and object commands | bounds and recursive operations | move/resize, duplicate, arrange, history | group SVG nodes | Added; local run pending |
+| Bézier handles | handle math, De Casteljau insertion | edit preview, commit, undo/redo, transforms | anchor/handle drag | Added; local run pending |
+| Curved path rendering and hit-testing | cubic path hit tests | document handle persistence | SVG cubic import/export round-trip | Added; local run pending |
+| Add/Delete Anchor tools | insertion/removal helper tests | store commands/history | browser tool gestures | Added; local run pending |
+
+The P0/P1 tests were added in the implementation commits. They are not verified until the user runs both `pnpm test` and `pnpm exec playwright test`.
