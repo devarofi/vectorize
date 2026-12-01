@@ -631,27 +631,26 @@ export function ungroupSelected() {
   return true;
 }
 
-/** Duplicate selected objects in their original layers and select the copies. */
+/** Duplicate selected objects in their original parent containers. */
 export function duplicateSelected() {
   const ids = selection.peek();
   if (!ids.length) return;
   const copies = [];
   transact('Duplicate objects', (draft) => {
-    for (const layer of draft.layers) {
-      const originals = layer.shapes.filter((shape) => ids.includes(shape.id));
-      for (const original of originals) {
-        const copy = cloneDocument(original);
-        copy.id = nextId('copy');
-        copy.name = `${original.name} copy`;
-        const box = shapeBounds(copy);
-        applyBoxToShape(copy, {
-          ...box,
-          x: box.x + 12,
-          y: box.y + 12,
-        });
-        layer.shapes.splice(layer.shapes.indexOf(original) + 1, 0, copy);
-        copies.push(copy.id);
-      }
+    for (const id of ids) {
+      const found = findShape(draft, id);
+      if (!found) continue;
+      const copy = cloneDocument(found.shape);
+      const assignIds = (node) => {
+        node.id = nextId(node.kind === 'group' ? 'group' : 'copy');
+        if (node.kind === 'group') node.children.forEach(assignIds);
+      };
+      assignIds(copy);
+      copy.name = `${found.shape.name} copy`;
+      const box = shapeBounds(copy);
+      applyBoxToShape(copy, { ...box, x: box.x + 12, y: box.y + 12 });
+      found.siblings.splice(found.shapeIndex + 1, 0, copy);
+      copies.push(copy.id);
     }
   });
   selection.value = copies;
