@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 
 import { InteractionController } from '../../src/engine/interactions.js';
 import { worldToScreen } from '../../src/core/viewport.js';
+import { rotationHandleAnchor } from '../../src/core/hitTest.js';
+import { shapeBounds } from '../../src/core/document.js';
 import { createEditorTestContext } from '../helpers/editorTestContext.js';
 import { rect, path as fixturePath } from '../helpers/shapeFactory.js';
 
@@ -488,4 +490,33 @@ test('toolbar: Shift-click toggles an object in the current selection', (t) => {
   h.down({ x: 200, y: 120 }, { shiftKey: true });
   h.up({ x: 200, y: 120 }, { shiftKey: true });
   assert.deepEqual(h.context.selection, [first.id]);
+});
+
+
+test('selection: rotation handle previews a snapped group rotation and commits one undoable change', (t) => {
+  const h = createHarness(t);
+  const shape = rect({ id: 'rotate-handle-target', x: 100, y: 100, width: 80, height: 40 });
+  h.context.addShapes([shape]);
+  const viewport = h.context.store.viewport.peek();
+  const box = { x: 100, y: 100, width: 80, height: 40 };
+  const center = { x: 140, y: 120 };
+  const handle = rotationHandleAnchor(box, viewport.scale);
+
+  h.down(handle);
+  h.move({ x: center.x + 50, y: center.y }, { shiftKey: true });
+  assert.equal(h.context.store.rotationPreview.peek().angle, 90);
+  assert.equal(h.shapes()[0].kind, 'rect', 'preview must not mutate document geometry');
+
+  h.up({ x: center.x + 50, y: center.y }, { shiftKey: true });
+  const rotated = h.shapes()[0];
+  assert.equal(rotated.kind, 'path');
+  assert.equal(rotated.rotation, 90);
+  assert.deepEqual(shapeBounds(rotated), { x: 120, y: 80, width: 40, height: 80 });
+  assert.equal(h.context.store.rotationPreview.peek(), null);
+
+  h.context.store.undo();
+  assert.equal(h.shapes()[0].kind, 'rect');
+  assert.deepEqual(h.shapes()[0].geometry, { x: 100, y: 100, width: 80, height: 40 });
+  h.context.store.redo();
+  assert.equal(h.shapes()[0].rotation, 90);
 });
