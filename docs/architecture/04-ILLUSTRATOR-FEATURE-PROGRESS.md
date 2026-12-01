@@ -788,7 +788,7 @@ Fixes committed:
 - Bézier pointer-move now updates preview only. The final anchor/handle geometry is committed once on pointer-up, preventing one history entry per pointer-move event and restoring predictable undo/redo.
 - Browser regression coverage now verifies two-step Bézier undo/redo and nested SVG group parent-child structure on import and round-trip.
 
-**Verification status:** source and regression tests are committed; the user-reported failures have not yet been rerun in a local environment. Run `pnpm test` and `pnpm test:browser` before marking this follow-up verified.
+**Verification status:** after the regression fixes, the user reported `pnpm test` with **119 passed, 0 failed** and `pnpm test:browser` with **14 passed, 0 failed** on 2026-12-01. The delivered P0/P1 integration slice therefore has positive local test results. The remaining P0/P1 items listed above are still incomplete; do not mark the entire P0/P1 phase complete.
 
 
 ## P2 implementation update — 2026-12-01
