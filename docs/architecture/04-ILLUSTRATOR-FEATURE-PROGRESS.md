@@ -648,14 +648,14 @@ Still pending: dedicated browser gesture tests for every active toolbar tool, br
 - Added `tests/integration/toolbar-interactions.test.js` against the real InteractionController and editor store with a deterministic synthetic event target; no package dependency was added.
 - Coverage includes every active tool route plus selection move/resize/marquee, additive selection, create previews, pointer cancellation, pan/zoom, keyboard shortcuts, and representative undo behavior.
 - The suite is included in the user's subsequent **84/84 passing** Node run.
-- The browser suite verifies native mouse/keyboard flows, SVG preview nodes, pointer cancellation, SVG import/export, PNG raster output and pixel checks. The user reported 8/8 Playwright tests passing on 2026-12-01. Golden screenshot baselines and cross-browser visual diffs remain future work.
+- The browser suite verifies native mouse/keyboard flows, SVG preview nodes, pointer cancellation, SVG import/export, PNG raster output and pixel checks. The user reported 8/8 Playwright tests passing on 2026-12-01. An SVG-backed golden visual baseline has since been added; its new browser test awaits local execution. Cross-browser visual diffs remain future work.
 
 
 ### 2026-11-30 — Playwright browser suite verified
 
 - User-reported local `pnpm exec playwright test`: **5 passed, 0 failed**.
 - Verified browser boot and toolbar availability; rectangle live preview, creation, selection, movement and undo/redo; ellipse/line previews; pointer cancellation; and SVG import/export download content.
-- The expanded browser suite is now verified at 8/8 passing (user-reported 2026-12-01), including PNG canvas export and screenshot pixel tests. Golden screenshot baselines remain pending.
+- The expanded browser suite was verified at 8/8 passing (user-reported 2026-12-01), including PNG canvas export and screenshot pixel tests. An SVG-backed golden visual baseline was added afterward and is awaiting execution.
 - Boolean/pathfinder operations remain NOT IMPLEMENTED/BLOCKED and are not covered by this result.
 
 
@@ -666,7 +666,7 @@ Still pending: dedicated browser gesture tests for every active toolbar tool, br
 - Added a simulated PNG encoding failure test to verify the failure dialog.
 - Added a screenshot pixel test for the rendered SVG canvas, checking known artwork colors and the white artboard.
 - The user subsequently reported the expanded Playwright suite passed **8/8** on 2026-12-01.
-- Golden screenshot baselines and cross-browser pixel comparisons remain pending.
+- A reviewable SVG golden visual baseline, pixel comparison (channel tolerance 10; 0.2% max differing pixels), and failure image attachments have since been added; the new test awaits local execution. Cross-browser pixel comparisons remain pending.
 
 
 ### 2026-12-01 — Expanded Playwright suite verified
@@ -675,3 +675,12 @@ Still pending: dedicated browser gesture tests for every active toolbar tool, br
 - Verified PNG download signature and dimensions, decoded artwork and transparency pixels, simulated PNG encoding failure handling, and representative pixels from a real browser screenshot.
 - Together with the original five scenarios, the current Playwright browser suite is fully green.
 - Golden screenshot baselines, tolerance-based screenshot diffs, and cross-browser visual comparisons remain future work. Boolean/pathfinder operations remain NOT IMPLEMENTED/BLOCKED.
+
+
+### 2026-12-01 — Golden visual regression baseline added
+
+- Added `tests/visual/baselines/imported-artwork.svg` as an independent reference for the artboard, rectangle and ellipse.
+- Added a Chromium screenshot comparison that reuses the current viewport transforms, rasterizes the approved SVG reference at the same dimensions, and enforces a 0.2% differing-pixel ceiling (per-channel delta threshold 10).
+- Playwright attaches actual and expected PNGs when the visual threshold is exceeded.
+- Pinned the browser viewport to 1440 × 1000 at device scale factor 1.
+- The previous user-reported 8/8 run predates this ninth browser test; local verification remains pending.
