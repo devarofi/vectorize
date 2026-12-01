@@ -12,7 +12,7 @@
 - **FOUNDATION COVERED** — reusable test infrastructure or an initial scenario exists; full feature coverage is not implied.
 - **PARTIALLY TESTED** — meaningful pure-logic/store behavior is covered, but gesture/browser or edge-case coverage remains.
 - **CONTROLLER TEST VERIFIED (user-reported 84/84)** — controller-level synthetic event suite passed in the user's local Node run.
-- **BROWSER TEST VERIFIED (user-reported 8/8)** — Playwright + Chromium browser suite passed in the user's local run before the latest golden-baseline test was added.
+- **BROWSER TEST VERIFIED (user-reported 9/9 before interaction-feedback changes)** — Playwright + Chromium browser suite passed in the user's local run before the latest golden-baseline test was added.
 
 ## 1. Enabled toolbar tools
 
