@@ -117,10 +117,7 @@ export class SvgRenderer {
       const g = this.layerGroup.get(layer.id);
       if (!layer.visible) { g.setAttribute('display', 'none'); continue; }
       g.removeAttribute('display');
-      for (const shape of layer.shapes) {
-        liveIds.add(shape.id);
-        this.#syncShape(g, shape, vp, selected.has(shape.id), preview, resizePreview, rotationPreview);
-      }
+      for (const shape of layer.shapes) this.#syncShape(g, shape, vp, selected.has(shape.id), preview, resizePreview, rotationPreview, liveIds);
     }
     this.#pruneNodes(liveIds);
 
@@ -223,7 +220,8 @@ export class SvgRenderer {
     }
   }
 
-  #syncShape(group, shape, vp, isSelected, preview, resizePreview, rotationPreview) {
+  #syncShape(group, shape, vp, isSelected, preview, resizePreview, rotationPreview, liveIds = new Set()) {
+    liveIds.add(shape.id);
     let entry = this.nodes.get(shape.id);
     if (!entry || entry.kindTag !== shape.kind) {
       // A shape may change SVG element type when converted to editable path
@@ -231,13 +229,38 @@ export class SvgRenderer {
       // node first; otherwise stale nodes with the same data-id remain visible
       // and browser queries can observe the uncommitted element.
       entry?.node.remove();
-      const tag = shape.kind === 'path' ? 'path' : shape.kind;
+      const tag = shape.kind === 'group' || shape.kind === 'path' ? (shape.kind === 'group' ? 'g' : 'path') : shape.kind;
       const node = el(tag, { 'data-id': shape.id });
       entry = { node, kindTag: shape.kind, sig: '' };
       this.nodes.set(shape.id, entry);
       group.append(node);
     } else if (entry.node.parentNode !== group) {
       group.append(entry.node); // moved between layers
+    }
+
+    if (shape.kind === 'group') {
+      const dx = preview && preview.ids.includes(shape.id) ? preview.dx / vp.scale : 0;
+      const dy = preview && preview.ids.includes(shape.id) ? preview.dy / vp.scale : 0;
+      let transform = '';
+      if (rotationPreview && rotationPreview.ids.includes(shape.id)) {
+        const center = rotationPreview.center;
+        transform = `rotate(${fmt(rotationPreview.angle, 6)} ${fmt(center.x)} ${fmt(center.y)})`;
+      } else if (resizePreview && resizePreview.ids.includes(shape.id)) {
+        const a = resizePreview.startBox, b = resizePreview.endBox;
+        const sx = a.width === 0 ? 1 : b.width / a.width;
+        const sy = a.height === 0 ? 1 : b.height / a.height;
+        transform = `translate(${fmt(b.x - sx * a.x)},${fmt(b.y - sy * a.y)}) scale(${fmt(sx, 6)},${fmt(sy, 6)})`;
+      } else if (dx || dy) transform = `translate(${fmt(dx)},${fmt(dy)})`;
+      const signature = JSON.stringify([shape.visible, transform]);
+      if (signature !== entry.sig) {
+        entry.sig = signature;
+        if (transform) entry.node.setAttribute('transform', transform);
+        else entry.node.removeAttribute('transform');
+        if (!shape.visible) entry.node.setAttribute('display', 'none');
+        else entry.node.removeAttribute('display');
+      }
+      for (const child of shape.children || []) this.#syncShape(entry.node, child, vp, selected.has(child.id), preview, resizePreview, rotationPreview, liveIds);
+      return;
     }
 
     // Build a signature; skip setAttribute work when nothing changed.
