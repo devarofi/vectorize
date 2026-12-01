@@ -262,6 +262,15 @@ test('shape tools share profile-driven path ghosts and live dimension feedback',
   await page.mouse.up();
   await expect(page.locator('#editor-canvas .interaction-dimensions')).toHaveAttribute('visibility', 'hidden');
 
+  await page.locator('[data-tool="roundRect"]').click();
+  start = await worldPoint(page, 100, 200);
+  end = await worldPoint(page, 210, 280);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(end.x, end.y, { steps: 3 });
+  await expect(page.locator('#editor-canvas .ghost-rect')).toHaveAttribute('rx', /[1-9]/);
+  await page.mouse.up();
+
   for (const [tool, origin, target] of [
     ['star', [220, 80], [320, 180]],
     ['arc', [360, 80], [460, 180]],
@@ -277,7 +286,7 @@ test('shape tools share profile-driven path ghosts and live dimension feedback',
     await expect(page.locator('#editor-canvas .ghost-path')).toHaveAttribute('d', /M/);
     await page.mouse.up();
   }
-  await expect(page.locator('#editor-canvas [data-id]')).toHaveCount(13);
+  await expect(page.locator('#editor-canvas [data-id]')).toHaveCount(14);
 });
 
 test('pointer cancellation clears an in-progress shape preview without creating artwork', async ({ page }) => {
