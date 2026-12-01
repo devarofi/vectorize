@@ -674,7 +674,7 @@ Still pending: dedicated browser gesture tests for every active toolbar tool, br
 - User-reported local `pnpm exec playwright test`: **8 passed, 0 failed**.
 - Verified PNG download signature and dimensions, decoded artwork and transparency pixels, simulated PNG encoding failure handling, and representative pixels from a real browser screenshot.
 - Together with the original five scenarios, the current Playwright browser suite is fully green.
-- Golden screenshot baselines, tolerance-based screenshot diffs, and cross-browser visual comparisons remain future work. Boolean/pathfinder operations remain NOT IMPLEMENTED/BLOCKED.
+- At this milestone, golden visual baselines had not yet been added; the subsequent entry below records the SVG-backed baseline implementation. Cross-browser visual comparisons remain future work. Boolean/pathfinder operations remain NOT IMPLEMENTED/BLOCKED.
 
 
 ### 2026-12-01 — Golden visual regression baseline added
