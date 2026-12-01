@@ -226,6 +226,11 @@ export class SvgRenderer {
   #syncShape(group, shape, vp, isSelected, preview, resizePreview, rotationPreview) {
     let entry = this.nodes.get(shape.id);
     if (!entry || entry.kindTag !== shape.kind) {
+      // A shape may change SVG element type when converted to editable path
+      // geometry (for example, rotating a rectangle). Remove the previous
+      // node first; otherwise stale nodes with the same data-id remain visible
+      // and browser queries can observe the uncommitted element.
+      entry?.node.remove();
       const tag = shape.kind === 'path' ? 'path' : shape.kind;
       const node = el(tag, { 'data-id': shape.id });
       entry = { node, kindTag: shape.kind, sig: '' };
