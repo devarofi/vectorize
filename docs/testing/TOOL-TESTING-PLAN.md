@@ -442,7 +442,7 @@ A feature must not be marked complete solely because:
 ## 12. Current verification snapshot — 2026-12-01
 
 - Node `pnpm test`: **84 passed, 0 failed, 0 skipped** (user-reported).
-- Playwright `pnpm exec playwright test`: expanded suite **8 passed, 0 failed** (user-reported 2026-12-01).
+- Playwright `pnpm test:browser`: expanded suite **8 passed, 0 failed** (user-reported 2026-12-01).
 - Verified browser scenarios: editor boot and toolbar availability; rectangle live preview, geometry, selection, move and undo/redo; ellipse/line previews; pointer-cancel cleanup; SVG import and downloaded export content.
 - PNG export and representative screenshot pixel assertions are covered by the verified browser suite. An SVG-backed golden visual baseline is now committed; its new test awaits local execution. Cross-browser visual diffs remain pending.
 - Boolean/pathfinder tests: BLOCKED until the corresponding geometry engine exists.
@@ -462,7 +462,7 @@ Run locally after pulling:
 
 ```bash
 pnpm test
-pnpm exec playwright test
+pnpm test:browser
 ```
 
 That 8/8 result covers the PNG/pixel expansion but predates the new golden visual baseline test. The current inventory is 9 tests; rerun `pnpm test:browser` to verify the baseline comparison. The baseline is stored as a reviewable SVG reference and rasterized by Chromium at runtime; cross-browser screenshot diffs remain future work.
@@ -487,7 +487,7 @@ P0/P1 implementation added dedicated tests for:
 
 For every subsequent phase, implementation is not considered complete until:
 1. `pnpm test` passes.
-2. `pnpm exec playwright test` passes for the relevant browser workflows.
+2. `pnpm test:browser` passes for the relevant browser workflows.
 3. Existing regression coverage remains green.
 4. The feature progress and coverage matrix are updated with the actual verification result.
 
