@@ -305,11 +305,12 @@ The isolated helper modules are foundations only; neither P0 nor P1 is considere
 - [x] Add anchor/handle SVG overlays and tool-specific interaction profiles.
 - [~] P1 remaining: independent-handle conversion UX, segment-level selection, curvature tool, and richer anchor constraints/keyboard nudging.
 
-### Required verification for this increment
-- Node: `pnpm test`
-- Browser: `pnpm test:browser`
-- New coverage: nested group document validation, group/ungroup/history/transform/duplicate/arrange integration, Bézier handle math, curve hit-testing, Direct Selection/Anchor/Add/Delete browser gestures, and nested-group/cubic SVG round-trip.
-- These new tests have been committed but have **not** been executed in this GitHub editing session. Do not treat P0/P1 as verified until both commands pass locally.
+### Verification result — P0/P1 integration slice
+- [x] Node suite: user reported `pnpm test` — **119 passed, 0 failed** (2026-12-01).
+- [x] Browser suite: user reported `pnpm test:browser` — **14 passed, 0 failed** (2026-12-01).
+- Covered workflows include nested group model/rendering, Group/Ungroup, hierarchy transforms and object commands, Bézier anchor/handle editing, Direct Selection and anchor tools, plus SVG group/path round-trip.
+- This verifies the delivered P0/P1 integration slice at that point in time, not every remaining item in P0/P1. The remaining items below stay open.
+- [ ] Re-run both suites after the later P2 flyout/contextual-taskbar commits; their newly added browser tests have not yet been executed.
 
 
 ## Regression follow-up — user-reported P0/P1 test failures (2026-12-01)
@@ -325,8 +326,10 @@ Fixes committed:
 
 ## P2 implementation status — 2026-12-01
 
-- [x] Accessible flyout quick-access menus and keyboard navigation committed.
-- [x] Selection-aware contextual taskbar and Group/Ungroup action wiring committed.
-- [x] Browser regression tests added for flyout and contextual actions.
-- [~] Toolbar consolidation and full contextual action coverage remain incomplete.
-- Verification pending: run `pnpm test` and `pnpm test:browser` after this increment. Earlier user-reported results were 119 unit tests and 14 browser tests passing before the new P2 browser tests were added.
+- [x] Consolidated enabled alternatives into accessible flyouts for Selection, Path, Shape, Paint and Navigation; each family retains one primary tool.
+- [x] Keyboard navigation, active radio state, Escape dismissal, outside-click dismissal and focus restoration.
+- [x] Per-family last-used subtool remembered for the current editor session.
+- [x] Selection-aware contextual taskbar with selection-gated Group/Ungroup and existing Duplicate/Arrange/Delete commands.
+- [x] Browser regression scenarios added for flyout navigation and contextual taskbar workflows, including Duplicate and Group/Ungroup.
+- [ ] Verify the new P2 browser scenarios locally. The last user-reported green run (119 Node, 14 browser) predates these P2 test additions.
+- [~] Remaining: clean up disabled/planned toolbar tools, touch/long-press, richer path/group contextual actions, prerequisite explanations and keyboard shortcuts.
