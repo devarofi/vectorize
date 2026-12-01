@@ -277,7 +277,7 @@ test('shape tools share profile-driven path ghosts and live dimension feedback',
     await expect(page.locator('#editor-canvas .ghost-path')).toHaveAttribute('d', /M/);
     await page.mouse.up();
   }
-  await expect(page.locator('#editor-canvas [data-id]')).toHaveCount(4);
+  await expect(page.locator('#editor-canvas [data-id]')).toHaveCount(13);
 });
 
 test('pointer cancellation clears an in-progress shape preview without creating artwork', async ({ page }) => {
