@@ -972,9 +972,7 @@ function exportSvg(doc) {
     }
     return '';
   };
-  const nodes = doc.layers.filter((layer) => layer.visible).map((layer) =>
-    `<g id="${escapeHtml(layer.id)}" aria-label="${escapeHtml(layer.name)}">${layer.shapes.map(renderNode).join('')}</g>`
-  ).join('');
+  const nodes = doc.layers.filter((layer) => layer.visible).flatMap((layer) => layer.shapes).map(renderNode).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${doc.width}" height="${doc.height}" viewBox="0 0 ${doc.width} ${doc.height}"><defs>${defs}</defs>${nodes}</svg>`;
 }
 function starPoints(cx, cy, outer, inner, count) {
