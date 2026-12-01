@@ -1,6 +1,6 @@
 # Vectorize — Automated Tool Testing Plan
 
-> Status: **IN PROGRESS — Node suite: 84/84 passing; Playwright browser suite: 5/5 passing (user-reported local runs, 2026-11-30)**
+> Status: **IN PROGRESS — Node suite: 84/84 passing; original Playwright suite: 5/5 passing (user-reported); expanded PNG/pixel suite: committed, awaiting local execution**
 > Scope: a dedicated, repeatable test system for verifying individual tools, combinations of tools, geometry results, rendered output, and end-to-end editing workflows.
 > Guiding principle: tests must verify the resulting document and artwork, not merely that a command was invoked without throwing.
 
@@ -328,7 +328,7 @@ Pure logic, store tests, and controller-level interaction tests use Node's `node
 - [x] Add browser tests for pointer/keyboard interactions, SVG preview DOM, and browser file workflows (5/5 passing, user-reported 2026-11-30).
 - [ ] Add screenshot baselines with controlled viewport/device scale.
 - [ ] Define pixel-diff tolerance and artifact retention.
-- [ ] Verify canvas preview versus SVG/PNG exports.
+- [x] Verify expected pixels in browser-rendered canvas screenshots and exported PNG output.
 
 **Exit criteria:** critical workflows have both geometry/document assertions and visual evidence.
 
@@ -439,10 +439,30 @@ A feature must not be marked complete solely because:
 - The synthetic event harness tests controller routing, not native browser pointer capture/bubbling, actual SVG DOM updates, or visual rendering.
 \n\n## 11. Browser automation phase — Playwright\n\n- [x] Add `@playwright/test` as a development dependency and `pnpm test:browser` script.\n- [x] Add `playwright.config.js` with a managed Vite dev server at `127.0.0.1:4173`.\n- [x] Add Chromium browser tests for application boot, enabled toolbar controls, rectangle ghost and geometry, selection outline/handles, move, keyboard undo/redo, ellipse and line-specific previews, pointer-cancel cleanup, SVG import, and SVG download/export content.\n- [x] Ignore Playwright report and test-results output.\n- [ ] Install dependencies and Chromium locally, run browser tests, and fix any real browser failures.\n- [ ] Add PNG canvas export coverage.\n- [ ] Add screenshot baselines and reviewed visual-regression checks.\n\nRun locally:\n\n```bash\npnpm install\npnpm exec playwright install chromium\npnpm test\npnpm test:browser\n```\n\nThe Playwright suite is committed but **not yet executed** in this environment. Do not mark browser scenarios PASS until the user reports a successful run.\n\n## 12. Current verification snapshot — 2026-11-30\n\n- Node `pnpm test`: **84 passed, 0 failed, 0 skipped** (user-reported).\n- Playwright browser suite: scaffold and scenarios committed; first local execution pending.\n- PNG canvas output and screenshot/pixel regression: not yet covered.\n- Boolean/pathfinder tests: BLOCKED until the corresponding geometry engine exists.\n\n\n### Latest browser suite status — 2026-11-30\n\n- Playwright + Chromium configuration and browser specs are committed.\n- First local browser execution is still pending; do not mark browser scenarios PASS until `pnpm test:browser` succeeds locally.\n- Current user-reported Node result: **84 passed, 0 failed**.
 
-## 12. Current verification snapshot — 2026-11-30 (updated)
+## 12. Current verification snapshot — 2026-12-01
 
 - Node `pnpm test`: **84 passed, 0 failed, 0 skipped** (user-reported).
-- Playwright `pnpm exec playwright test`: **5 passed, 0 failed** (user-reported).
+- Playwright `pnpm exec playwright test`: original suite **5 passed, 0 failed** (user-reported); expanded PNG/pixel suite has not yet been run.
 - Verified browser scenarios: editor boot and toolbar availability; rectangle live preview, geometry, selection, move and undo/redo; ellipse/line previews; pointer-cancel cleanup; SVG import and downloaded export content.
-- PNG canvas export and screenshot/pixel regression: not yet covered.
+- PNG export and representative screenshot pixel assertions are now covered by committed browser tests; golden screenshot baselines and cross-browser visual diffs remain pending.
 - Boolean/pathfinder tests: BLOCKED until the corresponding geometry engine exists.
+
+
+## 13. Expanded browser verification — 2026-12-01
+
+New Playwright scenarios added (local execution pending):
+
+- PNG export downloads a real PNG and validates the PNG signature and IHDR dimensions against the imported document.
+- Decode the downloaded PNG in Chromium and assert known red/green artwork pixels plus transparent background pixels.
+- Force `HTMLCanvasElement.toBlob` to return `null` and verify the user receives the PNG export failure dialog.
+- Capture the rendered SVG canvas as a browser screenshot and assert representative artwork and artboard pixels.
+- Harden `exportPng` so missing 2D contexts, null PNG blobs, image decode failures, and canvas exceptions report an error and release the temporary SVG object URL.
+
+Run locally after pulling:
+
+```bash
+pnpm test
+pnpm exec playwright test
+```
+
+Expected browser inventory is now 8 tests. The previously reported 5/5 result applies to the earlier suite only; do not mark the expanded suite green until a fresh local run passes. Golden screenshot files and cross-browser screenshot diffs are still future work.
