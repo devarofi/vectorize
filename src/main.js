@@ -795,8 +795,8 @@ function importSvgDocument(source, filename = 'Imported SVG') {
     return Array.from({ length: values.length / 2 }, (_, index) => ({ x: values[index * 2], y: values[index * 2 + 1] }));
   };
   const parseLinearPath = (value) => {
-    const tokens = value.match(/[MLCZmlcz]|[-+]?(?:\\d*\\.\\d+|\\d+\\.?\\d*)(?:[eE][-+]?\\d+)?/g) || [];
-    if (tokens.join('').replace(/\\s/g, '') !== value.replace(/[\\s,]/g, '')) return null;
+    const tokens = value.match(/[MLCZmlcz]|[-+]?(?:\d*\.\d+|\d+\.?\d*)(?:[eE][-+]?\d+)?/g) || [];
+    if (tokens.join('').replace(/\s/g, '') !== value.replace(/[\s,]/g, '')) return null;
     const points = [];
     let index = 0, command = '', closed = false, x = 0, y = 0;
     const read = () => Number(tokens[index++]);
