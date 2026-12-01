@@ -648,14 +648,14 @@ Still pending: dedicated browser gesture tests for every active toolbar tool, br
 - Added `tests/integration/toolbar-interactions.test.js` against the real InteractionController and editor store with a deterministic synthetic event target; no package dependency was added.
 - Coverage includes every active tool route plus selection move/resize/marquee, additive selection, create previews, pointer cancellation, pan/zoom, keyboard shortcuts, and representative undo behavior.
 - The suite is included in the user's subsequent **84/84 passing** Node run.
-- The original browser suite verifies native mouse/keyboard flows, SVG preview nodes, pointer cancellation, and SVG import/export. Expanded PNG raster/pixel scenarios were added 2026-12-01 and await local execution. Golden screenshot baselines and cross-browser visual diffs remain future work.
+- The browser suite verifies native mouse/keyboard flows, SVG preview nodes, pointer cancellation, SVG import/export, PNG raster output and pixel checks. The user reported 8/8 Playwright tests passing on 2026-12-01. Golden screenshot baselines and cross-browser visual diffs remain future work.
 
 
 ### 2026-11-30 — Playwright browser suite verified
 
 - User-reported local `pnpm exec playwright test`: **5 passed, 0 failed**.
 - Verified browser boot and toolbar availability; rectangle live preview, creation, selection, movement and undo/redo; ellipse/line previews; pointer cancellation; and SVG import/export download content.
-- The original browser test milestone is verified for these five scenarios. PNG canvas export and screenshot pixel tests have since been added and await local execution; golden screenshot baselines remain pending.
+- The expanded browser suite is now verified at 8/8 passing (user-reported 2026-12-01), including PNG canvas export and screenshot pixel tests. Golden screenshot baselines remain pending.
 - Boolean/pathfinder operations remain NOT IMPLEMENTED/BLOCKED and are not covered by this result.
 
 
@@ -665,5 +665,13 @@ Still pending: dedicated browser gesture tests for every active toolbar tool, br
 - Added a browser test that downloads PNG, checks the PNG signature and dimensions, decodes the raster, and verifies artwork/transparent pixels.
 - Added a simulated PNG encoding failure test to verify the failure dialog.
 - Added a screenshot pixel test for the rendered SVG canvas, checking known artwork colors and the white artboard.
-- The expanded Playwright suite is committed but awaits a fresh local run. The previous user-reported 5/5 result applies to the original suite only.
+- The user subsequently reported the expanded Playwright suite passed **8/8** on 2026-12-01.
 - Golden screenshot baselines and cross-browser pixel comparisons remain pending.
+
+
+### 2026-12-01 — Expanded Playwright suite verified
+
+- User-reported local `pnpm exec playwright test`: **8 passed, 0 failed**.
+- Verified PNG download signature and dimensions, decoded artwork and transparency pixels, simulated PNG encoding failure handling, and representative pixels from a real browser screenshot.
+- Together with the original five scenarios, the current Playwright browser suite is fully green.
+- Golden screenshot baselines, tolerance-based screenshot diffs, and cross-browser visual comparisons remain future work. Boolean/pathfinder operations remain NOT IMPLEMENTED/BLOCKED.
