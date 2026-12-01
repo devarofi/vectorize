@@ -280,3 +280,33 @@ First prove that the browser editor can reliably create, edit, save, reopen, and
 - [ ] Add browser coverage for group selection/transforms, nested Layers tree, anchor/handle editing, cancellation, undo/redo and import/export round trips.
 
 The isolated helper modules are foundations only; neither P0 nor P1 is considered delivered until the integration checklist above is complete.
+
+
+## P0/P1 integration update — 2026-12-01
+
+### P0 — document hierarchy and group workflow
+- [x] Store nested group nodes in the existing layer document model without invalidating legacy flat documents.
+- [x] Recursive document lookup, visible-object flattening, bounds, validation and duplicate-ID checks.
+- [x] Group/Ungroup selected siblings with stable stacking order and nested-group support.
+- [x] Group-aware move, resize, rotate, reflect, appearance edits, delete, duplicate and arrange operations.
+- [x] Render nested groups as SVG `<g>` nodes and respect ancestor visibility.
+- [x] Add Group/Ungroup Object-menu commands and Ctrl/Cmd+G / Ctrl/Cmd+Shift+G shortcuts.
+- [x] Add nested object rows, visibility toggles and selection synchronization in the Layers panel.
+- [x] Preserve nested groups through SVG import/export (untransformed SVG groups).
+- [~] P0 remaining: lock/isolation mode, cross-parent multi-selection grouping, object drag-reordering, and transformed SVG group import.
+
+### P1 — direct path editing
+- [x] Preserve absolute Bézier in/out handles in path document geometry and validation.
+- [x] Render cubic SVG path segments and hit-test their curves.
+- [x] Direct Selection anchor movement with live preview and one-step undo/redo.
+- [x] Anchor Point Tool creates mirrored handles and edits existing handles.
+- [x] Add/Delete Anchor Point tools; cubic insertion uses De Casteljau subdivision.
+- [x] Preserve Bézier handles through resize, rotation, reflection and SVG import/export.
+- [x] Add anchor/handle SVG overlays and tool-specific interaction profiles.
+- [~] P1 remaining: independent-handle conversion UX, segment-level selection, curvature tool, and richer anchor constraints/keyboard nudging.
+
+### Required verification for this increment
+- Node: `pnpm test`
+- Browser: `pnpm exec playwright test`
+- New coverage: nested group document validation, group/ungroup/history/transform/duplicate/arrange integration, Bézier handle math, curve hit-testing, Direct Selection/Anchor/Add/Delete browser gestures, and nested-group/cubic SVG round-trip.
+- These new tests have been committed but have **not** been executed in this GitHub editing session. Do not treat P0/P1 as verified until both commands pass locally.
