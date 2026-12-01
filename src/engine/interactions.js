@@ -17,6 +17,8 @@ import { boxFromCorners, resizeBox, snapToGrid } from '../utils/geometry.js';
 import { hitTest, shapesInMarquee, pickHandle, HANDLE_CURSORS } from '../core/hitTest.js';
 import { screenToWorld, wheelZoomFactor } from '../core/viewport.js';
 import * as store from '../store/editorStore.js';
+import { getToolProfile } from './toolProfiles.js';
+import { InteractionFeedback } from './interactionFeedback.js';
 
 const MIN_CREATE_SIZE = 2; // world units — ignore accidental micro-drags
 
@@ -27,6 +29,8 @@ export class InteractionController {
   constructor({ svg, renderer, requestFrame }) {
     this.svg = svg;
     this.renderer = renderer;
+    this.feedback = new InteractionFeedback(renderer, { setCursor: (cursor) => { this.svg.style.cursor = cursor; } });
+    this.activeProfile = getToolProfile(store.activeTool.peek());
     this.raf = requestFrame || ((cb) => requestAnimationFrame(cb));
 
     /** @type {null|Object} active gesture descriptor */
@@ -77,6 +81,8 @@ export class InteractionController {
   }
 
   #snap(p) {
+    const profile = getToolProfile(store.activeTool.peek());
+    if (!profile.snapping) return p;
     const g = store.gridSize.peek();
     return { x: snapToGrid(p.x, g), y: snapToGrid(p.y, g) };
   }
@@ -114,6 +120,7 @@ export class InteractionController {
 
     const point = this.#world(e);
     const tool = store.activeTool.peek();
+    this.activeProfile = getToolProfile(tool);
 
     if (tool === 'magicWand') {
       const hit = hitTest(allShapes(store.doc.peek()), point, 8, store.viewport.peek().scale);
@@ -192,7 +199,7 @@ export class InteractionController {
         return;
       }
       this.penPoints.push(snapped);
-      this.renderer.showPenPreview(this.penPoints, snapped);
+      this.feedback.showPath(this.penPoints, snapped);
       store.statusText.value = 'Pen: click to add points · double-click or Enter to finish · Esc to cancel';
       return;
     }
@@ -310,16 +317,16 @@ export class InteractionController {
         g.current = this.#snap(this.#world(e));
         const box = boxFromCorners(g.start, g.current);
         if (g.kind === 'line') {
-          this.renderer.showLineGhost(g.start, g.current);
+          this.feedback.showGeometry(g.kind, box, g.start, g.current);
         } else {
-          this.renderer.showGhost(box, g.kind);
+          this.feedback.showGeometry(g.kind, box, g.start, g.current);
         }
         break;
       }
       case 'marquee': {
         const p = this.#world(e);
         const box = boxFromCorners(g.start, p);
-        this.renderer.showMarquee(box);
+        this.feedback.showMarquee(box);
         g.box = box;
         break;
       }
@@ -347,7 +354,7 @@ export class InteractionController {
   }
 
   #setCursor(c) {
-    this.svg.style.cursor = c;
+    this.feedback.setCursor(c);
   }
 
   /* ---------------------------------------------------------------- */
@@ -381,7 +388,7 @@ export class InteractionController {
       }
 
       case 'resize': {
-        this.renderer.hideGhost();
+        this.feedback.hideGeometry();
         if (g.nextBox) {
           const box = g.nextBox;
           store.endTransformGesture((draft, markChanged) => {
@@ -400,7 +407,7 @@ export class InteractionController {
       }
 
       case 'lasso': {
-        this.renderer.hidePenPreview();
+        this.feedback.hidePath();
         if (g.points.length >= 3) {
           const picked = allShapes(store.doc.peek()).filter((shape) => {
             const box = shapeBounds(shape);
@@ -504,7 +511,7 @@ export class InteractionController {
       }
 
       case 'marquee': {
-        this.renderer.hideMarquee();
+        this.feedback.hideMarquee();
         if (g.box && (g.box.width > 2 || g.box.height > 2)) {
           const picked = shapesInMarquee(allShapes(store.doc.peek()), g.box).map((s) => s.id);
           store.select(picked, { additive: g.additive });
@@ -520,9 +527,7 @@ export class InteractionController {
     this.gesture = null;
     this._pendingPreview = null;
     if (gesture.mode === 'move' || gesture.mode === 'resize') store.endTransformGesture(null);
-    this.renderer.hideGhost();
-    this.renderer.hideMarquee();
-    this.renderer.hidePenPreview();
+    this.feedback.clearTransient();
     this.renderer.render();
     this.#setCursor('default');
   }
@@ -579,8 +584,7 @@ export class InteractionController {
       this.#finishPen();
       store.clearSelection();
       this.gesture = null;
-      this.renderer.hideGhost();
-      this.renderer.hideMarquee();
+      this.feedback.clearTransient();
       return;
     }
     if (e.key === 'Enter' && store.activeTool.peek() === 'pen') {
