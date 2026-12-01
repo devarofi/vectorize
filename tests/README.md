@@ -107,7 +107,7 @@ Fixes committed:
 
 ## P2 toolbar and contextual workflow tests
 
-Two new Playwright scenarios cover accessible quick-access tool flyouts (radio state, arrow navigation, Enter, Escape and focus restoration) and the selection-aware contextual taskbar (Group/Ungroup actions). The flyouts currently supplement the full toolbar; collapsing related tools into a primary-button/flyout pattern remains future work.
+Two new Playwright scenarios cover accessible quick-access tool flyouts (radio state, arrow navigation, Enter, Escape and focus restoration) and the selection-aware contextual taskbar (Group/Ungroup actions). Enabled alternatives now live in primary-tool flyouts while each family keeps one primary button visible. Disabled/planned tools remain in the toolbar and still need category cleanup.
 
 ## Latest user-reported test results before P2 test additions
 
