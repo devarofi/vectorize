@@ -503,3 +503,10 @@ Fixes committed:
 - Browser regression coverage now verifies two-step Bézier undo/redo and nested SVG group parent-child structure on import and round-trip.
 
 **Verification status:** source and regression tests are committed; the user-reported failures have not yet been rerun in a local environment. Run `pnpm test` and `pnpm test:browser` before marking this follow-up verified.
+
+
+## P2 browser test additions
+
+- Flyout menus: keyboard navigation, active radio state, Enter selection, Escape dismissal and focus restoration.
+- Contextual taskbar: no-selection hint, multi-selection Group action, selected-group Ungroup action and resulting SVG hierarchy.
+- These tests were added after the previously reported local green run and must be executed locally with `pnpm test:browser`.
