@@ -598,6 +598,15 @@ test('Direct Selection moves path anchors and Anchor Point Tool creates mirrored
   expect(restoredPath).toBe(movedPath);
   await page.keyboard.press('Control+z');
   await expect(page.locator('#editor-canvas [data-id="bezier-path"]')).toHaveAttribute('d', original);
+
+  await page.locator('[data-tool="addAnchor"]').click();
+  const segmentPoint = await worldPoint(page, 160, 150);
+  await page.mouse.click(segmentPoint.x, segmentPoint.y);
+  await expect(page.locator('#editor-canvas .path-anchor')).toHaveCount(4);
+
+  await page.locator('[data-tool="deleteAnchor"]').click();
+  await page.mouse.click(segmentPoint.x, segmentPoint.y);
+  await expect(page.locator('#editor-canvas .path-anchor')).toHaveCount(3);
 });
 
 
