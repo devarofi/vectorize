@@ -356,10 +356,13 @@ test('PNG export reports a failure when the browser cannot encode the canvas', a
   });
   await page.locator('[data-menu="File"]').click();
   const dialogPromise = page.waitForEvent('dialog');
-  await page.locator('[data-command="png"]').click();
+  // Do not await click() before handling the dialog: Playwright can keep the
+  // click action pending while the browser's alert blocks the page.
+  const clickPromise = page.locator('[data-command="png"]').click();
   const dialog = await dialogPromise;
   expect(dialog.message()).toBe('PNG export failed.');
   await dialog.accept();
+  await clickPromise;
 });
 
 test('SVG renderer paints imported artwork with expected pixels in a real browser screenshot', async ({ page }) => {
