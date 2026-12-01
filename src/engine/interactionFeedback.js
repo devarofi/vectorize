@@ -17,35 +17,47 @@ export class InteractionFeedback {
     this.renderer.setCursor?.(cursor);
   }
 
-  showGeometry(kind, box, start, end) {
+  showGeometry(kind, box, start, end, toolProfile = null) {
+    if (toolProfile && !toolProfile.preview.realtime) return false;
     if (kind === 'line') this.renderer.showLineGhost(start, end);
     else this.renderer.showGhost(box, kind);
     this.active.add('geometry');
+    return true;
   }
 
-  showPath(points, cursor) {
+  showPath(points, cursor, toolProfile = null) {
+    if (toolProfile && !toolProfile.preview.realtime) return false;
     this.renderer.showPenPreview(points, cursor);
     this.active.add('path');
+    return true;
   }
 
-  showMarquee(box) {
+  showMarquee(box, toolProfile = null) {
+    if (toolProfile && !toolProfile.preview.realtime) return false;
     this.renderer.showMarquee(box);
     this.active.add('marquee');
+    return true;
   }
 
-  showAnchors(points, options) {
+  showAnchors(points, options, toolProfile = null) {
+    if (toolProfile && !toolProfile.preview.anchors) return false;
     this.renderer.showAnchors?.(points, options);
     this.active.add('anchors');
+    return true;
   }
 
-  showGuides(lines) {
+  showGuides(lines, toolProfile = null) {
+    if (toolProfile && !toolProfile.preview.guides) return false;
     this.renderer.showGuides?.(lines);
     this.active.add('guides');
+    return true;
   }
 
-  showBrushCursor(point, radius) {
+  showBrushCursor(point, radius, toolProfile = null) {
+    if (toolProfile && !toolProfile.preview.brushCursor) return false;
     this.renderer.showBrushCursor?.(point, radius);
     this.active.add('brush');
+    return true;
   }
 
   hideGeometry() {
