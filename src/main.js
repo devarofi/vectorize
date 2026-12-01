@@ -795,20 +795,38 @@ function importSvgDocument(source, filename = 'Imported SVG') {
     return Array.from({ length: values.length / 2 }, (_, index) => ({ x: values[index * 2], y: values[index * 2 + 1] }));
   };
   const parseLinearPath = (value) => {
-    const tokens = value.match(/[MLZmlz]|[-+]?(?:\d*\.\d+|\d+\.?\d*)(?:[eE][-+]?\d+)?/g) || [];
-    if (tokens.join('').replace(/\s/g, '') !== value.replace(/[\s,]/g, '')) return null;
+    const tokens = value.match(/[MLCZmlcz]|[-+]?(?:\\d*\\.\\d+|\\d+\\.?\\d*)(?:[eE][-+]?\\d+)?/g) || [];
+    if (tokens.join('').replace(/\\s/g, '') !== value.replace(/[\\s,]/g, '')) return null;
     const points = [];
     let index = 0, command = '', closed = false, x = 0, y = 0;
+    const read = () => Number(tokens[index++]);
     while (index < tokens.length) {
-      if (/^[MLZmlz]$/.test(tokens[index])) command = tokens[index++];
-      if (command.toUpperCase() === 'Z') { closed = true; command = ''; continue; }
-      if (!['M', 'L'].includes(command.toUpperCase()) || index + 1 >= tokens.length) return null;
-      const nx = Number(tokens[index++]), ny = Number(tokens[index++]);
+      if (/^[MLCZmlcz]$/.test(tokens[index])) command = tokens[index++];
+      const upper = command.toUpperCase();
+      const relative = command === command.toLowerCase();
+      if (upper === 'Z') { closed = true; command = ''; continue; }
+      if (upper === 'C') {
+        if (index + 5 >= tokens.length) return null;
+        const values = Array.from({ length: 6 }, read);
+        if (values.some((item) => !Number.isFinite(item))) return null;
+        const [x1, y1, x2, y2, x3, y3] = values;
+        const offsetX = relative ? x : 0, offsetY = relative ? y : 0;
+        const control1 = { x: x1 + offsetX, y: y1 + offsetY };
+        const control2 = { x: x2 + offsetX, y: y2 + offsetY };
+        const endpoint = { x: x3 + offsetX, y: y3 + offsetY, inHandle: control2 };
+        if (!points.length) return null;
+        points.at(-1).outHandle = control1;
+        points.push(endpoint);
+        x = endpoint.x; y = endpoint.y;
+        continue;
+      }
+      if (!['M', 'L'].includes(upper) || index + 1 >= tokens.length) return null;
+      const nx = read(), ny = read();
       if (!Number.isFinite(nx) || !Number.isFinite(ny)) return null;
-      x = command === command.toLowerCase() ? x + nx : nx;
-      y = command === command.toLowerCase() ? y + ny : ny;
+      x = relative ? x + nx : nx;
+      y = relative ? y + ny : ny;
       points.push({ x, y });
-      if (command.toUpperCase() === 'M') command = command === 'm' ? 'l' : 'L';
+      if (upper === 'M') command = relative ? 'l' : 'L';
     }
     return points.length >= 2 ? { points, closed } : null;
   };
