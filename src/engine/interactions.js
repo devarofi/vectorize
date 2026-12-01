@@ -11,7 +11,8 @@
  * zoom. The store never sees PointerEvent objects.
  */
 
-import { allShapes } from '../core/document.js';
+import { allShapes, findShape } from '../core/document.js';
+import { moveAnchor, moveAnchorHandle } from '../core/pathEditing.js';
 import { createRect, createEllipse, createLine, createPath, rectFromDrag } from '../core/document.js';
 import { boxFromCorners, resizeBox, snapToGrid } from '../utils/geometry.js';
 import { hitTest, shapesInMarquee, pickHandle, pickRotationHandle, HANDLE_CURSORS } from '../core/hitTest.js';
@@ -204,6 +205,50 @@ export class InteractionController {
       return;
     }
 
+    // --- Direct Selection / anchor editing ---------------------------
+    if (tool === 'directSelect' || tool === 'anchor') {
+      const doc = store.doc.peek();
+      const tolerance = 10 / Math.max(store.viewport.peek().scale, 1e-6);
+      let pathShape = store.selection.peek().map((id) => findShape(doc, id)?.shape).find((shape) => shape?.kind === 'path');
+      if (!pathShape) {
+        const hit = hitTest(allShapes(doc), point, 6, store.viewport.peek().scale);
+        if (hit) {
+          store.select([hit.id]);
+          this.renderer.render();
+          pathShape = hit.kind === 'path' ? hit : null;
+        }
+      }
+      if (!pathShape) {
+        if (!hitTest(allShapes(doc), point, 6, store.viewport.peek().scale)) store.clearSelection();
+        this.renderer.render();
+        return;
+      }
+      let target = null;
+      let best = tolerance;
+      pathShape.geometry.points.forEach((anchor, index) => {
+        for (const handle of ['inHandle', 'outHandle']) {
+          if (!anchor[handle]) continue;
+          const distance = Math.hypot(point.x - anchor[handle].x, point.y - anchor[handle].y);
+          if (distance < best) { best = distance; target = { index, handle }; }
+        }
+        const distance = Math.hypot(point.x - anchor.x, point.y - anchor.y);
+        if (distance < best) { best = distance; target = { index, handle: null }; }
+      });
+      if (target) {
+        const originalPoints = pathShape.geometry.points;
+        const createHandle = tool === 'anchor' && !target.handle;
+        this.gesture = {
+          mode: 'anchor-edit', shapeId: pathShape.id, index: target.index,
+          handle: target.handle || (createHandle ? 'outHandle' : null),
+          mirrored: createHandle || e.altKey,
+          originalPoints: structuredClone(originalPoints),
+          points: structuredClone(originalPoints),
+        };
+      }
+      this.renderer.render();
+      return;
+    }
+
     // --- Select tool -------------------------------------------------
     const doc = store.doc.peek();
     const vp = store.viewport.peek();
@@ -280,12 +325,30 @@ export class InteractionController {
     }
 
     switch (g.mode) {
+      case 'anchor-edit': {
+        const position = this.#world(e);
+        const points = g.handle
+          ? moveAnchorHandle(g.originalPoints, g.index, g.handle, position, { mirrored: g.mirrored || e.altKey })
+          : moveAnchor(g.originalPoints, g.index, position);
+        store.commitPathEdit(g.shapeId, points, g.handle ? 'Edit Bézier handle' : 'Move path anchor');
+        this.renderer.render();
+        break;
+      }
       case 'pan': {
         const dx = screen.x - g.last.x;
         const dy = screen.y - g.last.y;
         g.last = screen;
         // Pan mutates only the viewport transform group — no doc churn.
         store.pan(dx, dy);
+        this.renderer.render();
+        break;
+      }
+      case 'anchor-edit': {
+        const position = this.#world(e);
+        g.points = g.handle
+          ? moveAnchorHandle(g.originalPoints, g.index, g.handle, position, { mirrored: g.mirrored || e.altKey })
+          : moveAnchor(g.originalPoints, g.index, position);
+        store.previewPathEdit(g.shapeId, g.points);
         this.renderer.render();
         break;
       }
@@ -562,6 +625,7 @@ export class InteractionController {
     const gesture = this.gesture;
     if (!gesture) return;
     this.gesture = null;
+    store.pathEditPreview.value = null;
     this._pendingPreview = null;
     if (gesture.mode === 'move' || gesture.mode === 'resize' || gesture.mode === 'rotate') store.endTransformGesture(null);
     this.feedback.clearTransient();
@@ -682,11 +746,7 @@ function pointInPolygon(point, polygon) {
 }
 
 function findShapeById(doc, id) {
-  for (const layer of doc.layers) {
-    const shape = layer.shapes.find((s) => s.id === id);
-    if (shape) return { layer, shape };
-  }
-  return null;
+  return findShape(doc, id);
 }
 
 function unionBoundsOf(shapes) {
