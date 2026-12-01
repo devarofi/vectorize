@@ -526,7 +526,7 @@ test('group and ungroup update SVG hierarchy and the Layers object tree', async 
   await expect(group).toHaveCount(1);
   await expect(group.locator(':scope > rect, :scope > ellipse')).toHaveCount(2);
   await expect(page.locator('.layer-object-tree .layer-object-row')).toHaveCount(3);
-  await expect(page.locator('.layer-object-row .layer-object-select')).toContainText('Group');
+  await expect(page.getByRole('button', { name: 'Select Group' })).toHaveCount(1);
 
   await page.locator('[data-menu="Object"]').click();
   await page.locator('[data-command="ungroup"]').click();
@@ -608,7 +608,13 @@ test('Direct Selection moves path anchors and Anchor Point Tool creates mirrored
   await expect(page.locator('#editor-canvas [data-id="bezier-path"]')).toHaveAttribute('d', curvedPath);
 
   await page.locator('[data-tool="addAnchor"]').click();
-  const segmentPoint = await worldPoint(page, 160, 150);
+  // The previous handle edit curved the first segment. Target a point on
+  // that cubic (t = 0.25), not the old straight-line midpoint.
+  const t = 0.25;
+  const u = 1 - t;
+  const segmentX = u ** 3 * 100 + 3 * u ** 2 * t * 100 + 3 * u * t ** 2 * 240 + t ** 3 * 270;
+  const segmentY = u ** 3 * 150 + 3 * u ** 2 * t * 150 + 3 * u * t ** 2 * 250 + t ** 3 * 190;
+  const segmentPoint = await worldPoint(page, segmentX, segmentY);
   await page.mouse.click(segmentPoint.x, segmentPoint.y);
   await expect(page.locator('#editor-canvas .path-anchor')).toHaveCount(4);
 
