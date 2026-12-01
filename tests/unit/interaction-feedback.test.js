@@ -7,9 +7,9 @@ function createRenderer() {
   const renderer = {};
   for (const name of [
     'showGhost', 'showLineGhost', 'showPenPreview', 'showMarquee',
-    'showAnchors', 'showGuides', 'showBrushCursor',
+    'showAnchors', 'showGuides', 'showBrushCursor', 'showDimensions',
     'hideGhost', 'hidePenPreview', 'hideMarquee',
-    'hideAnchors', 'hideGuides', 'hideBrushCursor',
+    'hideAnchors', 'hideGuides', 'hideBrushCursor', 'hideDimensions',
   ]) renderer[name] = (...args) => calls.push({ name, args });
   return { renderer, calls };
 }
