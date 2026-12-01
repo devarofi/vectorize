@@ -12,7 +12,7 @@
 - **FOUNDATION COVERED** — reusable test infrastructure or an initial scenario exists; full feature coverage is not implied.
 - **PARTIALLY TESTED** — meaningful pure-logic/store behavior is covered, but gesture/browser or edge-case coverage remains.
 - **CONTROLLER TEST VERIFIED (user-reported 84/84)** — controller-level synthetic event suite passed in the user's local Node run.
-- **BROWSER TEST VERIFIED (user-reported 5/5)** — Playwright + Chromium browser suite passed in the user's local run.
+- **BROWSER TEST VERIFIED (user-reported 8/8)** — Playwright + Chromium browser suite passed in the user's local run before the latest golden-baseline test was added.
 
 ## 1. Enabled toolbar tools
 
@@ -69,7 +69,7 @@ Direct Selection, Group Selection, Curvature, Path Eraser, Join, Anchor Point/Ad
 | Divide / Trim / Merge / Crop / Outline | no operation implementation | operation-specific output regions, style and topology | DISABLED / NOT IMPLEMENTED |
 | Type / Effects | no text/effect model | object model and rendering semantics first | DISABLED / NOT IMPLEMENTED |
 
-## 3. Test inventory (Node 84/84 and original Playwright 5/5 verified by user; expanded suite pending)
+## 3. Test inventory (Node 84/84 and Playwright 8/8 verified by user; latest golden-baseline test pending)
 
 - Existing suite: `src/store/editorStore.test.js` (store/document/history-focused).
 - Foundation suite: `tests/foundation.test.js`.
@@ -92,7 +92,7 @@ The following behaviors still require a real DOM/browser test layer because they
 - Browser SVG import/export and PNG canvas output.
 - Screenshot/pixel regression.
 
-Pure geometry, document validation, store mutations, selection, history, and viewport math should remain Node-testable without a browser. The user's 84/84 Node run includes the controller suite. The complete Playwright browser suite is user-verified at 8/8, including PNG raster validation, simulated encoding failure, and screenshot pixel assertions.
+Pure geometry, document validation, store mutations, selection, history, and viewport math should remain Node-testable without a browser. The user's 84/84 Node run includes the controller suite. The Playwright browser suite was user-verified at 8/8, including PNG raster validation, simulated encoding failure, and screenshot pixel assertions. A ninth golden visual baseline comparison has since been added and awaits execution.
 
 ## 5. Audit findings
 
@@ -132,7 +132,7 @@ User-reported local command: `pnpm exec playwright test` — **5 passed, 0 faile
 | Pointer cancellation | Preview cleared and no artwork committed |
 | SVG import/export | Two fixture shapes imported and downloaded SVG content validated |
 
-PNG export and screenshot pixel assertions are now ADDED; expanded execution is pending. Golden screenshot baselines and cross-browser visual diffs remain NOT COVERED. This browser result does not change the status of unimplemented tools or Boolean/pathfinder operations.
+PNG export and screenshot pixel assertions are VERIFIED. An SVG-backed golden visual baseline is now ADDED / EXECUTION PENDING; cross-browser visual diffs remain NOT COVERED. This browser result does not change the status of unimplemented tools or Boolean/pathfinder operations.
 
 
 ## 10. PNG and pixel-level browser scenarios — added 2026-12-01
@@ -142,12 +142,21 @@ PNG export and screenshot pixel assertions are now ADDED; expanded execution is 
 | PNG export | PNG signature, IHDR dimensions, decoded red/green artwork pixels, transparent background | VERIFIED / PASS (user-reported) |
 | PNG encoding failure | Simulated `canvas.toBlob(null)` produces a user-visible failure dialog | VERIFIED / PASS (user-reported) |
 | Canvas screenshot pixels | Browser screenshot contains expected artwork colors and white artboard pixels | VERIFIED / PASS (user-reported) |
-| Golden screenshot baseline | Approved stored screenshot and pixel-diff threshold | NOT COVERED |
+| Golden visual baseline | Independent SVG reference rasterized against a browser screenshot; channel tolerance 10, max 0.2% differing pixels | ADDED / EXECUTION PENDING |
 | Cross-browser visual regression | Compare Chromium, Firefox, and WebKit output | NOT COVERED |
 
-User-reported local command on 2026-12-01: `pnpm exec playwright test` — **8 passed, 0 failed**. All current browser scenarios are verified; golden screenshot baselines and cross-browser visual regression remain NOT COVERED.
+User-reported local command on 2026-12-01: `pnpm exec playwright test` — **8 passed, 0 failed**, before the ninth golden-baseline test was added. Run `pnpm test:browser` to verify the current nine-test suite. The golden visual comparison is ADDED / EXECUTION PENDING; cross-browser visual regression remains NOT COVERED.
 
 
 ## 11. Expanded browser suite execution verified — 2026-12-01
 
 User-reported local command: `pnpm exec playwright test` — **8 passed, 0 failed**. This verifies the three added scenarios for PNG raster export and pixel content, PNG encoding failure handling, and rendered-canvas screenshot pixels, in addition to the original five browser workflows. Golden screenshot baselines and cross-browser comparisons remain future work.
+
+
+## 12. Golden visual baseline — added 2026-12-01
+
+- Reference: `tests/visual/baselines/imported-artwork.svg` (independent artboard + shape reference).
+- Test: capture the real `#editor-canvas` SVG in Chromium, apply the live viewport transforms to the approved reference, rasterize both at identical output dimensions, and compare pixel channels.
+- Environment: Chromium viewport 1440 × 1000, device scale factor 1.
+- Tolerance: per-channel delta up to 10; no more than 0.2% differing pixels. On failure, actual and expected PNGs are attached.
+- **Status: ADDED / EXECUTION PENDING.** The previous 8/8 user-reported run predates this ninth test.
