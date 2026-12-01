@@ -118,7 +118,7 @@ Pure geometry, document validation, store mutations, selection, history, and vie
 - Added `tests/integration/toolbar-interactions.test.js` using the real `InteractionController`, real editor store/document, and a deterministic event-target/renderer spy harness. No dependency was added.
 - Covered active tool routes: Selection, Magic Wand, Lasso, Pen, Pencil, Smooth, Rectangle, Rounded Rectangle, Ellipse, Polygon, Star, Line, Arc, Spiral, Rectangular Grid, Polar Grid, Paintbrush, Eyedropper, Eraser, Hand, and Zoom.
 - Also covered move/resize/marquee, additive selection, Space-pan, wheel zoom, keyboard tool shortcuts, preview lifecycle, pointer cancellation, minimum-size rejection, and undo for transforms/smoothing.
-- **Status: execution pending.** These tests are Node-level controller tests with synthetic events; they are not a substitute for browser DOM, renderer, or visual regression tests.
+- **Status: controller tests verified.** User-reported Node run passed 84/84, including the synthetic InteractionController suite. These tests do not substitute for browser DOM, renderer, or visual regression tests.
 
 
 ## 7. Toolbar interaction suite — added 2026-11-30
@@ -127,8 +127,6 @@ Pure geometry, document validation, store mutations, selection, history, and vie
 - Covered active tool routes: Selection, Magic Wand, Lasso, Pen, Pencil, Smooth, Rectangle, Rounded Rectangle, Ellipse, Polygon, Star, Line, Arc, Spiral, Rectangular Grid, Polar Grid, Paintbrush, Eyedropper, Eraser, Hand, and Zoom.
 - Also covered move/resize/marquee, additive selection, Space-pan, wheel zoom, keyboard tool shortcuts, preview lifecycle, pointer cancellation, minimum-size rejection, and undo for transforms/smoothing.
 - **Status: execution pending.** These tests are Node-level controller tests with synthetic events; they are not a substitute for browser DOM, renderer, or visual regression tests.
-\n\n## 8. Playwright browser coverage — added 2026-11-30\n\n| Browser scenario | Assertions | Status |\n|---|---|---|\n| App boot | Editor shell, canvas, enabled toolbar controls, initial object count | ADDED / EXECUTION PENDING |\n| Rectangle | Native mouse drag, visible ghost rectangle, committed geometry and count | ADDED / EXECUTION PENDING |\n| Selection and transform | Selection outline/handles, move geometry, Ctrl+Z/Ctrl+Y | ADDED / EXECUTION PENDING |\n| Ellipse and Line | Ellipse-specific and line-specific SVG ghost nodes; created shape kinds | ADDED / EXECUTION PENDING |\n| Pointer cancellation | Dispatch pointercancel during drawing; preview hidden and no object committed | ADDED / EXECUTION PENDING |\n| SVG import/export | Upload fixture SVG, inspect imported shapes, download export and inspect markup | ADDED / EXECUTION PENDING |\n| PNG export | Raster dimensions, browser canvas rendering and download | NOT COVERED |\n| Visual regression | Approved screenshots/pixel diffs across supported browsers | NOT COVERED |\n\nRunner: `pnpm test:browser` using `@playwright/test` and Chromium. Install browser once with `pnpm exec playwright install chromium`. The tests are committed but no local Playwright execution result has been reported yet.\n\n\nLatest Node result: user-reported `pnpm test` passed **84/84** on 2026-11-30, including the active toolbar controller tests.
-
 ## 9. Original browser execution verified — 2026-11-30
 
 User-reported local command: `pnpm exec playwright test` — **5 passed, 0 failed**.
