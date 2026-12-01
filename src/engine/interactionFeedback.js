@@ -70,7 +70,9 @@ export class InteractionFeedback {
 
   hideGeometry() {
     this.renderer.hideGhost();
+    this.renderer.hideDimensions?.();
     this.active.delete('geometry');
+    this.active.delete('dimensions');
   }
 
   hidePath() {
