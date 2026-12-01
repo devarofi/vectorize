@@ -468,11 +468,12 @@ test('selection rotation handle rotates the selected object and supports undo', 
     y: Number(node.getAttribute('y')),
     width: Number(node.getAttribute('width')),
     height: Number(node.getAttribute('height')),
-    rect: node.ownerSVGElement.getBoundingClientRect(),
+    left: node.ownerSVGElement.getBoundingClientRect().left,
+    top: node.ownerSVGElement.getBoundingClientRect().top,
   }));
   const pivot = {
-    x: outline.rect.left + outline.x + outline.width / 2,
-    y: outline.rect.top + outline.y + outline.height / 2,
+    x: outline.left + outline.x + outline.width / 2,
+    y: outline.top + outline.y + outline.height / 2,
   };
   await page.mouse.move(grip.x, grip.y);
   await page.mouse.down();
