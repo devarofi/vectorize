@@ -35,3 +35,22 @@ test('cubicPoint evaluates endpoints and midpoint', () => {
   const p = cubicPoint({ x: 0, y: 0 }, { x: 0, y: 10 }, { x: 10, y: 10 }, { x: 10, y: 0 }, 0.5);
   assert.deepEqual(p, { x: 5, y: 7.5 });
 });
+
+
+test('inserting an anchor on a cubic segment preserves the curve by subdivision', () => {
+  const points = [
+    { x: 0, y: 0, outHandle: { x: 0, y: 100 } },
+    { x: 100, y: 0, inHandle: { x: 100, y: 100 } },
+  ];
+  const originalMidpoint = cubicPoint(points[0], points[0].outHandle, points[1].inHandle, points[1], 0.5);
+  const inserted = insertAnchor(points, 0, 0.5);
+  assert.deepEqual({ x: inserted[1].x, y: inserted[1].y }, originalMidpoint);
+  assert.deepEqual(
+    cubicPoint(inserted[0], inserted[0].outHandle, inserted[1].inHandle, inserted[1], 1),
+    originalMidpoint,
+  );
+  assert.deepEqual(
+    cubicPoint(inserted[1], inserted[1].outHandle, inserted[2].inHandle, inserted[2], 0),
+    originalMidpoint,
+  );
+});
