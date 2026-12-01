@@ -736,6 +736,26 @@ function updatePanels() {
   document.querySelector('#selection-kind').textContent = selected.length
     ? (selected.length > 1 ? 'Multiple' : (shapes[0]?.kind || 'Object'))
     : 'Document';
+
+  const activeToolButton = document.querySelector(`.tool-group [data-tool="${store.activeTool.peek()}"]`);
+  const contextualSummary = document.querySelector('#contextual-summary');
+  const contextualActions = document.querySelector('#contextual-actions');
+  const activeToolName = activeToolButton?.getAttribute('aria-label') || 'Selection Tool';
+  const actions = [];
+  if (selected.length) {
+    const isSingleGroup = selected.length === 1 && shapes[0]?.kind === 'group';
+    if (selected.length > 1) {
+      actions.push(['group', 'Group', false], ['align-left', 'Align left', false]);
+    }
+    if (isSingleGroup) actions.push(['ungroup', 'Ungroup', false]);
+    actions.push(['duplicate', 'Duplicate', false], ['front', 'Bring to front', false], ['back', 'Send to back', false], ['delete', 'Delete', false]);
+    contextualSummary.textContent = `${selected.length} ${selected.length === 1 ? 'object' : 'objects'} selected · ${isSingleGroup ? 'Group' : selected.length > 1 ? 'Multiple selection' : (shapes[0]?.kind || 'Object')}`;
+  } else {
+    contextualSummary.textContent = `${activeToolName} · Select artwork to see object actions`;
+  }
+  contextualActions.innerHTML = actions.map(([command, label, disabled]) =>
+    `<button type="button" class="contextual-action" data-context-command="${command}" ${disabled ? 'disabled' : ''}>${escapeHtml(label)}</button>`
+  ).join('');
   document.querySelector('#object-properties').hidden = selected.length === 0;
   document.querySelector('#appearance-properties').hidden = selected.length === 0;
   document.querySelector('#stroke-properties').hidden = selected.length === 0;
@@ -827,7 +847,9 @@ function updatePanels() {
   }
   document.querySelectorAll('[data-transform]').forEach((input) => { input.disabled = !hasSelection; });
   document.querySelectorAll('[data-tool]').forEach((button) => {
-    button.classList.toggle('active', button.dataset.tool === store.activeTool.peek());
+    const active = button.dataset.tool === store.activeTool.peek();
+    button.classList.toggle('active', active);
+    if (button.hasAttribute('data-flyout-item')) button.setAttribute('aria-checked', String(active));
   });
 }
 
