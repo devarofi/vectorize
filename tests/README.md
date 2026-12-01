@@ -1,6 +1,6 @@
 # Vectorize tests
 
-The project has two complementary test layers: Node's built-in `node:test` runner for logic/controller tests, and Playwright + Chromium for real browser interaction, SVG rendering, file workflows, PNG raster validation, pixel-level checks, and an SVG-backed golden visual baseline.
+The project has two complementary test layers: Node's built-in `node:test` runner for logic/controller tests, and Playwright + Chromium for real browser interaction, SVG rendering, file workflows, PNG raster validation, pixel-level checks, and an SVG-backed golden visual baseline (artboard-only pixel comparison).
 
 ## Run
 
