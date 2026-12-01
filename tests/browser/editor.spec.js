@@ -101,11 +101,11 @@ async function compareCanvasScreenshotToSvgBaseline(page, screenshot, baselineSv
           const index = (y * canvas.width + x) * 4;
           comparedPixels += 1;
           let pixelDifference = false;
-        for (let channel = 0; channel < 4; channel += 1) {
-          const difference = Math.abs(actualPixels[index + channel] - expectedPixels[index + channel]);
-          maximumChannelDifference = Math.max(maximumChannelDifference, difference);
-          if (difference > 10) pixelDifference = true;
-        }
+          for (let channel = 0; channel < 4; channel += 1) {
+            const difference = Math.abs(actualPixels[index + channel] - expectedPixels[index + channel]);
+            maximumChannelDifference = Math.max(maximumChannelDifference, difference);
+            if (difference > 10) pixelDifference = true;
+          }
           if (pixelDifference) differentPixels += 1;
         }
       }
