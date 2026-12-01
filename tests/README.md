@@ -1,6 +1,6 @@
 # Vectorize tests
 
-The project has two complementary test layers: Node's built-in `node:test` runner for logic/controller tests, and Playwright + Chromium for real browser interaction, SVG rendering, and file workflows.
+The project has two complementary test layers: Node's built-in `node:test` runner for logic/controller tests, and Playwright + Chromium for real browser interaction, SVG rendering, file workflows, PNG raster validation, and pixel-level visual checks.
 
 ## Run
 
@@ -41,15 +41,15 @@ The Playwright config starts the Vite dev server at `http://127.0.0.1:4173`. Bro
 - `unit/viewport.test.js`: coordinate mapping, pan and zoom math.
 - `integration/editor-workflows.test.js`: multi-command document workflows and history assertions.
 - `integration/toolbar-interactions.test.js`: synthetic pointer/keyboard events routed through the real InteractionController, covering active toolbar tools, selection gestures, previews, cancellation, pan/zoom, and history.
-- `browser/editor.spec.js`: Playwright/Chromium tests for app boot, native mouse drawing and move, SVG ghost previews, selection handles, keyboard undo/redo, pointer cancellation, and SVG import/export.
+- `browser/editor.spec.js`: Playwright/Chromium tests for app boot, native mouse drawing and move, SVG ghost previews, selection handles, keyboard undo/redo, pointer cancellation, SVG import/export, PNG download/encoding failures, and rendered pixel colors.
 
 ## Latest local run
 
-As reported by the user on 2026-11-30, `pnpm test` completed with **84 passed, 0 failed, 0 skipped** after the toolbar controller suite was added. The user also reported `pnpm exec playwright test` completed with **5 passed, 0 failed** on 2026-11-30. The browser suite now verifies the five scenarios listed above.
+As reported by the user on 2026-11-30, `pnpm test` completed with **84 passed, 0 failed, 0 skipped** after the toolbar controller suite was added. The user also reported `pnpm exec playwright test` completed with **5 passed, 0 failed** on 2026-11-30. The original five scenarios were verified. The suite has since been expanded with PNG raster and screenshot pixel checks; rerun it locally to verify the expanded suite.
 
 ## Current coverage boundary
 
-The controller suite dispatches deterministic synthetic events through the real InteractionController. The Playwright suite adds real Chromium DOM/pointer input, SVG ghost and selection DOM checks, keyboard undo/redo, pointer-cancel dispatch, and SVG file import/export. PNG canvas export and screenshot-baseline visual regression are not covered yet; see `docs/testing/TOOL-TESTING-PLAN.md`.
+The controller suite dispatches deterministic synthetic events through the real InteractionController. The Playwright suite adds real Chromium DOM/pointer input, SVG ghost and selection DOM checks, keyboard undo/redo, pointer-cancel dispatch, and SVG file import/export. PNG export is checked for file signature, dimensions, pixel content, and null-blob failure; the browser screenshot is checked at representative pixels. Golden screenshot baselines and cross-browser pixel diffs are still not covered; see `docs/testing/TOOL-TESTING-PLAN.md`.
 
 ## Test isolation
 
