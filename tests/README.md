@@ -25,7 +25,7 @@ Run the browser suite separately from Node tests:
 pnpm test:browser
 ```
 
-The Playwright config starts the Vite dev server at `http://127.0.0.1:4173`. Browser tests live in `browser/` and are intentionally named `*.spec.js`, so Node's `pnpm test` does not collect them.
+The Playwright config starts the Vite dev server at `http://127.0.0.1:4173`. Browser tests live in `tests/browser/` and are intentionally named `*.spec.js`, so Node's `pnpm test` does not collect them.
 
 ## Structure
 
