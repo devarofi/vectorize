@@ -356,7 +356,8 @@ export class SvgRenderer {
   }
 
   #renderOverlay(doc, vp, selected, offset, resizePreview, rotationPreview) {
-    const ids = [...selected];
+    const pathEditing = ['directSelect', 'anchor'].includes(this.store.activeTool.peek());
+    const ids = pathEditing ? [] : [...selected];
     const shapes = ids.map((id) => findShape(doc, id)?.shape).filter(Boolean);
 
     if (shapes.length > 0) {
