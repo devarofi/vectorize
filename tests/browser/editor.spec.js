@@ -513,6 +513,13 @@ test('group and ungroup update SVG hierarchy and the Layers object tree', async 
   let first = await worldPoint(page, 135, 130);
   let second = await worldPoint(page, 275, 130);
   await page.mouse.click(first.x, first.y);
+  await expect(page.locator('[data-context-command="duplicate"]')).toBeVisible();
+  await page.locator('[data-context-command="duplicate"]').click();
+  await expect(page.locator('#editor-canvas [data-id]')).toHaveCount(3);
+  await page.keyboard.press('Control+z');
+  await expect(page.locator('#editor-canvas [data-id]')).toHaveCount(2);
+
+  await page.mouse.click(first.x, first.y);
   await page.keyboard.down('Shift');
   await page.mouse.click(second.x, second.y);
   await page.keyboard.up('Shift');
