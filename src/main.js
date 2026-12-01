@@ -367,7 +367,7 @@ function renderEditor() {
       menu.hidden = false;
       trigger.setAttribute('aria-expanded', 'true');
       const rect = trigger.getBoundingClientRect();
-      menu.style.left = `${Math.min(rect.right + 8, window.innerWidth - 236)}px`;
+      menu.style.left = `${Math.max(8, Math.min(rect.right + 8, window.innerWidth - 236))}px`;
       menu.style.top = `${Math.max(8, Math.min(rect.top, window.innerHeight - 340))}px`;
       const remembered = lastUsedFlyoutTool.get(definition.label);
       const selected = menu.querySelector(`[data-flyout-item="${remembered || store.activeTool.peek()}"]`) || menu.querySelector('[data-flyout-item]');
