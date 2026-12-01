@@ -455,7 +455,7 @@ export class InteractionController {
             const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
             const outerX = b.width / 2, outerY = b.height / 2;
             const points = Array.from({ length: count * (g.kind === 'star' ? 2 : 1) }, (_, index) => {
-              const angle = -Math.PI / 2 + index * Math.PI / count;
+              const angle = -Math.PI / 2 + index * (g.kind === 'star' ? Math.PI / count : Math.PI * 2 / count);
               const inner = g.kind === 'star' && index % 2;
               const factor = inner ? 0.42 : 1;
               return { x: cx + Math.cos(angle) * outerX * factor, y: cy + Math.sin(angle) * outerY * factor };
