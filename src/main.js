@@ -164,6 +164,10 @@ function renderEditor() {
         <input id="open-svg-input" type="file" accept=".svg,image/svg+xml" hidden />
         <section class="canvas-area" aria-label="Drawing canvas">
           <div class="canvas-meta"><span>ARTBOARD · 1280 × 800</span><span id="zoom-label">100%</span></div>
+          <section class="contextual-taskbar" id="contextual-taskbar" aria-label="Contextual actions">
+            <div class="contextual-summary" id="contextual-summary" aria-live="polite">Selection Tool · Choose an object to see actions</div>
+            <div class="contextual-actions" id="contextual-actions"></div>
+          </section>
           <div class="canvas-wrap"><svg id="editor-canvas" role="img" aria-label="Vector artwork canvas"></svg></div>
           <footer class="statusbar"><span id="status-text">Ready</span><span id="object-count">0 objects</span></footer>
         </section>
@@ -308,6 +312,93 @@ function renderEditor() {
   const svg = document.querySelector('#editor-canvas');
   renderer = new SvgRenderer({ svg, store });
   interactions = new InteractionController({ svg, renderer });
+
+  // The full toolbar remains visible in this incremental phase. Flyouts add
+  // an accessible quick switcher without disrupting existing tool workflows.
+  const flyoutDefinitions = [
+    { label: 'Selection', group: 'Selection tools', tools: ['select', 'directSelect', 'magicWand', 'lasso'] },
+    { label: 'Path', group: 'Drawing and path tools', tools: ['pen', 'pencil', 'smooth', 'anchor', 'addAnchor', 'deleteAnchor'] },
+    { label: 'Shape', group: 'Shape tools', tools: ['rect', 'roundRect', 'ellipse', 'polygon', 'star', 'line', 'arc', 'spiral', 'rectGrid', 'polarGrid'] },
+    { label: 'Paint', group: 'Paint and color tools', tools: ['brush', 'eyedropper'] },
+    { label: 'Navigation', group: 'Navigation tools', tools: ['hand', 'zoom'] },
+  ];
+  const flyoutMenus = [];
+  for (const definition of flyoutDefinitions) {
+    const sourceGroup = [...document.querySelectorAll('.tool-group')].find((node) => node.getAttribute('aria-label') === definition.group);
+    if (!sourceGroup) continue;
+    const container = document.createElement('div');
+    container.className = 'tool-flyout-container';
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'tool-flyout-trigger';
+    trigger.textContent = '···';
+    trigger.setAttribute('aria-label', `More ${definition.label} tools`);
+    trigger.setAttribute('aria-haspopup', 'menu');
+    trigger.setAttribute('aria-expanded', 'false');
+    const menu = document.createElement('div');
+    menu.className = 'tool-flyout-menu';
+    menu.setAttribute('role', 'menu');
+    menu.setAttribute('aria-label', `${definition.label} tools`);
+    menu.hidden = true;
+    for (const id of definition.tools) {
+      const source = sourceGroup.querySelector(`[data-tool="${id}"]`);
+      if (!source) continue;
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'tool-flyout-item';
+      item.dataset.tool = id;
+      item.dataset.flyoutItem = id;
+      item.setAttribute('role', 'menuitemradio');
+      item.setAttribute('aria-checked', String(id === store.activeTool.peek()));
+      item.tabIndex = -1;
+      const glyph = source.querySelector('.tool-glyph')?.textContent || '◇';
+      const label = source.getAttribute('aria-label') || id;
+      item.innerHTML = `<span class="tool-flyout-glyph">${escapeHtml(glyph)}</span><span>${escapeHtml(label)}</span><kbd>${escapeHtml(source.querySelector('small')?.textContent || '')}</kbd>`;
+      menu.append(item);
+    }
+    container.append(trigger, menu);
+    sourceGroup.after(container);
+    const close = (restoreFocus = false) => {
+      menu.hidden = true;
+      trigger.setAttribute('aria-expanded', 'false');
+      if (restoreFocus) trigger.focus();
+    };
+    const open = () => {
+      flyoutMenus.forEach((entry) => entry.close());
+      menu.hidden = false;
+      trigger.setAttribute('aria-expanded', 'true');
+      const selected = menu.querySelector(`[data-flyout-item="${store.activeTool.peek()}"]`) || menu.querySelector('[data-flyout-item]');
+      selected?.focus();
+    };
+    trigger.addEventListener('click', () => menu.hidden ? open() : close());
+    menu.addEventListener('keydown', (event) => {
+      const items = [...menu.querySelectorAll('[data-flyout-item]')];
+      const current = items.indexOf(document.activeElement);
+      let next = current;
+      if (event.key === 'ArrowDown') next = (current + 1) % items.length;
+      else if (event.key === 'ArrowUp') next = (current - 1 + items.length) % items.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = items.length - 1;
+      else if (event.key === 'Escape') { event.preventDefault(); close(true); return; }
+      else return;
+      event.preventDefault();
+      items[next]?.focus();
+    });
+    menu.querySelectorAll('[data-flyout-item]').forEach((item) => item.addEventListener('click', () => close(true)));
+    flyoutMenus.push({ container, trigger, menu, close });
+  }
+  document.addEventListener('pointerdown', (event) => {
+    if (!event.target.closest('.tool-flyout-container')) flyoutMenus.forEach((entry) => entry.close());
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') flyoutMenus.forEach((entry) => entry.close());
+  });
+
+  const contextualTaskbar = document.querySelector('#contextual-taskbar');
+  contextualTaskbar.addEventListener('click', (event) => {
+    const action = event.target.closest('[data-context-command]');
+    if (action && !action.disabled) runCommand(action.dataset.contextCommand);
+  });
 
   const menuItems = {
     File: [['New', 'new'], ['Open JSON…', 'open'], ['Import SVG…', 'open-svg'], ['Save JSON', 'save'], ['Export SVG', 'svg'], ['Export PNG (1×)', 'png']],
