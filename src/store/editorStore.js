@@ -636,6 +636,7 @@ export function replaceDocument(nextDocument) {
     doc.setState(validateDocument(nextDocument));
     activeLayerId.value = doc.peek().layers.find((layer) => layer.visible)?.id || null;
     selection.value = [];
+    rotationPreview.value = null;
     history.clear();
     historyRevision.value += 1;
     resetView();
