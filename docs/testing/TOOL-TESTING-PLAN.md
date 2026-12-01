@@ -1,6 +1,6 @@
 # Vectorize — Automated Tool Testing Plan
 
-> Status: **IN PROGRESS — baseline Node and browser suites were user-verified before P0/P1 integration; the newly added P0/P1 tests are awaiting local execution.**
+> Status: **IN PROGRESS — user reported 119 Node tests and 14 browser tests passing after P0/P1 regression fixes; the newly added P2 flyout/taskbar browser tests are awaiting local execution.**
 > Scope: a dedicated, repeatable test system for verifying individual tools, combinations of tools, geometry results, rendered output, and end-to-end editing workflows.
 > Guiding principle: tests must verify the resulting document and artwork, not merely that a command was invoked without throwing.
 
