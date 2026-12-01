@@ -53,6 +53,13 @@ export class InteractionFeedback {
     return true;
   }
 
+  showDimensions(box, label = null, toolProfile = null) {
+    if (toolProfile && !toolProfile.preview.dimensions) return false;
+    this.renderer.showDimensions?.(box, label);
+    this.active.add('dimensions');
+    return true;
+  }
+
   showBrushCursor(point, radius, toolProfile = null) {
     if (toolProfile && !toolProfile.preview.brushCursor) return false;
     this.renderer.showBrushCursor?.(point, radius);
@@ -82,6 +89,7 @@ export class InteractionFeedback {
     this.renderer.hideAnchors?.();
     this.renderer.hideGuides?.();
     this.renderer.hideBrushCursor?.();
+    this.renderer.hideDimensions?.();
     this.active.clear();
   }
 }
