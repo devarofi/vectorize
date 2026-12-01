@@ -179,10 +179,15 @@ async function activateTool(page, toolId) {
     return;
   }
   const item = page.locator(`[data-flyout-item="${toolId}"]`);
-  if (!(await item.count())) throw new Error(`Tool is not exposed in the toolbar or a flyout: ${toolId}`);
-  const flyout = page.locator('.tool-flyout-container').filter({ has: item });
-  await flyout.locator('.tool-flyout-trigger').click();
-  await item.click();
+  if (await item.count()) {
+    const flyout = page.locator('.tool-flyout-container').filter({ has: item });
+    await flyout.locator('.tool-flyout-trigger').click();
+    await item.click();
+    return;
+  }
+  // A tool exposed as its family's current tool has no flyout entry.
+  if (await page.locator(`[data-family-current][data-tool="${toolId}"]`).count()) return;
+  throw new Error(`Tool is not exposed in the toolbar or a flyout: ${toolId}`);
 }
 
 test.beforeEach(async ({ page }) => {

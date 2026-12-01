@@ -105,15 +105,17 @@ Fixes committed:
 **Verification status:** the user reported 119 Node tests and 14 browser tests passing after these regression fixes on 2026-12-01. This confirms the P0/P1 integration slice at that point, not later P2 test additions.
 
 
-## P2 toolbar and contextual workflow tests
+## P2 toolbar and contextual workflow tests — completed and verified 2026-12-01
 
-Two new Playwright scenarios cover accessible quick-access tool flyouts (radio state, arrow navigation, Enter, Escape and focus restoration) and the selection-aware contextual taskbar (Duplicate with undo, Group/Ungroup actions). Enabled alternatives now live in primary-tool flyouts while each family keeps one primary button visible. Disabled/planned tools remain in the toolbar and still need category cleanup.
+The P2 suite covers the consolidated toolbar (one current-tool button per family, organized planned-tool flyouts with explanations), accessible quick-access flyouts (radio state, arrow navigation, Enter, Escape, focus restoration, viewport-clamped placement, touch tap and long-press), remembered subtool behavior with session persistence, and the gated contextual taskbar (prerequisites with disabled-state reasons, selection-type actions, Smooth path, Duplicate/Group/Ungroup with undo, keyboard shortcuts and focus order).
 
-## Verification snapshot — before P2 test additions
+Node additions: `tests/unit/tool-catalog.test.js` and `tests/unit/contextual-actions.test.js`. Browser additions: `tests/browser/toolbar.spec.js`.
 
-- Node suite: **119 passed, 0 failed**.
-- Browser suite: **14 passed, 0 failed**.
-- The two P2 browser scenarios were committed after those results and are **pending local execution**. These counts must not be described as the latest-main test result until the P2 scenarios are rerun. Run:
+## Verification snapshot — 2026-12-01 (latest `main`)
+
+- Node suite: **129 passed, 0 failed**.
+- Browser suite: **24 passed, 0 failed**.
+- Both suites were executed locally on 2026-12-01 against the latest `main`, twice, with stable results. Run:
   ```sh
   pnpm test
   pnpm test:browser
@@ -123,5 +125,5 @@ Two new Playwright scenarios cover accessible quick-access tool flyouts (radio s
 ## Current verification rule
 
 - P0/P1 integration slice: **USER-VERIFIED** by the 119 Node / 14 browser results reported on 2026-12-01.
-- P2 flyout/contextual-taskbar scenarios: **EXECUTION PENDING**; they were committed after that green run.
+- P2 flyout/contextual-taskbar scope: **VERIFIED** by the latest-main run on 2026-12-01 (129 Node / 24 browser).
 - For the latest `main`, run `pnpm test` and `pnpm test:browser`. Update these status lines only from the actual reported output.
