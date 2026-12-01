@@ -29,7 +29,7 @@ const active = (group, gesture, preview, options = {}) =>
 
 export const TOOL_PROFILES = Object.freeze({
   // Selection and navigation.
-  select: active('selection', 'click-drag', { kind: 'transform', realtime: true, handles: 'bounds', guides: true }, { snapping: true, commit: 'pointerup', cursor: 'default' }),
+  select: active('selection', 'click-drag', { kind: 'transform', realtime: true, handles: 'bounds' }, { snapping: true, commit: 'pointerup', cursor: 'default' }),
   directSelect: profile('selection', 'click-drag', { kind: 'path-edit', realtime: true, anchors: 'all', handles: 'bezier', guides: true }, { snapping: true, commit: 'pointerup' }),
   groupSelect: profile('selection', 'click', { kind: 'highlight', realtime: false }, { commit: 'immediate' }),
   magicWand: active('selection', 'click', { kind: 'highlight' }, { commit: 'immediate' }),
@@ -38,7 +38,7 @@ export const TOOL_PROFILES = Object.freeze({
   zoom: active('navigation', 'click-wheel', { kind: 'none' }, { commit: 'immediate', cursor: 'zoom-in' }),
 
   // Path construction and editing.
-  pen: active('path', 'click-drag', { kind: 'path', realtime: true, anchors: 'created', handles: 'bezier' }, { snapping: true, commit: 'enter-or-doubleclick' }),
+  pen: active('path', 'click-drag', { kind: 'path', realtime: true, anchors: 'created' }, { snapping: true, commit: 'enter-or-doubleclick' }),
   curvature: profile('path', 'click-drag', { kind: 'path', realtime: true, anchors: 'created', handles: 'bezier' }, { snapping: true, commit: 'pointerup' }),
   pencil: active('path', 'drag', { kind: 'stroke', realtime: true, sample: 'frame' }, { snapping: true, commit: 'pointerup' }),
   brush: active('paint', 'drag', { kind: 'stroke', realtime: true, sample: 'frame', brushCursor: true }, { snapping: true, commit: 'pointerup' }),
@@ -51,12 +51,12 @@ export const TOOL_PROFILES = Object.freeze({
   convertAnchor: profile('path', 'click-drag', { kind: 'path-edit', realtime: true, anchors: 'selected', handles: 'bezier' }, { snapping: true, commit: 'pointerup' }),
 
   // Parametric shape creation.
-  rect: active('shape', 'drag', { kind: 'geometry', realtime: true, dimensions: true, guides: true }, { snapping: true, commit: 'pointerup' }),
-  roundRect: active('shape', 'drag', { kind: 'geometry', realtime: true, dimensions: true, guides: true, anchors: 'radius-handle' }, { snapping: true, commit: 'pointerup' }),
-  ellipse: active('shape', 'drag', { kind: 'geometry', realtime: true, dimensions: true, guides: true }, { snapping: true, commit: 'pointerup' }),
+  rect: active('shape', 'drag', { kind: 'geometry', realtime: true, dimensions: true }, { snapping: true, commit: 'pointerup' }),
+  roundRect: active('shape', 'drag', { kind: 'geometry', realtime: true, dimensions: true }, { snapping: true, commit: 'pointerup' }),
+  ellipse: active('shape', 'drag', { kind: 'geometry', realtime: true, dimensions: true }, { snapping: true, commit: 'pointerup' }),
   polygon: active('shape', 'drag', { kind: 'geometry', realtime: true, dimensions: true }, { snapping: true, commit: 'pointerup' }),
-  star: active('shape', 'drag', { kind: 'geometry', realtime: true, dimensions: true, anchors: 'radius-handles' }, { snapping: true, commit: 'pointerup' }),
-  line: active('shape', 'drag', { kind: 'line', realtime: true, dimensions: true, guides: true }, { snapping: true, commit: 'pointerup' }),
+  star: active('shape', 'drag', { kind: 'geometry', realtime: true, dimensions: true }, { snapping: true, commit: 'pointerup' }),
+  line: active('shape', 'drag', { kind: 'line', realtime: true, dimensions: true }, { snapping: true, commit: 'pointerup' }),
   arc: active('shape', 'drag', { kind: 'geometry', realtime: true, dimensions: true }, { snapping: true, commit: 'pointerup' }),
   spiral: active('shape', 'drag', { kind: 'geometry', realtime: true, dimensions: true }, { snapping: true, commit: 'pointerup' }),
   rectGrid: active('shape', 'drag', { kind: 'geometry', realtime: true, dimensions: true, guides: true }, { snapping: true, commit: 'pointerup' }),
