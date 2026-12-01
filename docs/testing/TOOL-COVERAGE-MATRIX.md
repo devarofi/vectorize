@@ -185,7 +185,7 @@ Latest browser verification reported by the user: **9 passed, 0 failed** on 2026
 
 | Active tool(s) | Preview / feedback policy | Commit boundary |
 |---|---|---|
-| Selection | Bounding box + corner/edge handles; transform preview during drag | One commit on pointer-up |
+| Selection | Bounding box + eight resize handles + rotation grip; realtime move/resize/rotate previews | One commit on pointer-up |
 | Rectangle, rounded rectangle, ellipse | Geometry ghost + live dimensions; grid snapping | One commit on pointer-up |
 | Line | Line-specific ghost + live dimensions | One commit on pointer-up |
 | Polygon, Star | Shape-specific closed path ghost + dimensions | One commit on pointer-up |
@@ -200,6 +200,8 @@ The shared registry additionally defines intended profiles for planned Direct Se
 
 New tests added:
 - Node unit tests for active/planned tool profiles and shared feedback behavior.
+- Selection rotation gesture tests for 15-degree snapping, non-mutating preview, one-step undo/redo and pointer cancellation.
+- Browser test for the visible rotation grip, direct rotation and undo.
 - An integration test for Escape cancelling an active transform without changing geometry/history.
 - A browser test for polygon/star/arc/grid path ghosts and realtime dimension labels.
 
