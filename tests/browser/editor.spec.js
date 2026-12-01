@@ -598,6 +598,10 @@ test('Direct Selection moves path anchors and Anchor Point Tool creates mirrored
   expect(restoredPath).toBe(movedPath);
   await page.keyboard.press('Control+z');
   await expect(page.locator('#editor-canvas [data-id="bezier-path"]')).toHaveAttribute('d', original);
+  await page.keyboard.press('Control+y');
+  await expect(page.locator('#editor-canvas [data-id="bezier-path"]')).toHaveAttribute('d', movedPath);
+  await page.keyboard.press('Control+y');
+  await expect(page.locator('#editor-canvas [data-id="bezier-path"]')).toHaveAttribute('d', curvedPath);
 
   await page.locator('[data-tool="addAnchor"]').click();
   const segmentPoint = await worldPoint(page, 160, 150);
@@ -624,7 +628,9 @@ test('SVG import and export preserve nested groups and cubic Bézier paths', asy
     mimeType: 'image/svg+xml',
     buffer: Buffer.from(source),
   });
-  await expect(page.locator('#editor-canvas g[data-id]')).toHaveCount(2);
+  const importedGroups = page.locator('#editor-canvas g[data-id]');
+  await expect(importedGroups).toHaveCount(2);
+  await expect(importedGroups.first().locator(':scope > g[data-id]')).toHaveCount(1);
   await expect(page.locator('#editor-canvas path[data-id]')).toHaveAttribute('d', / C /);
   await expect(page.locator('.layer-object-row')).toHaveCount(4);
 
@@ -646,7 +652,9 @@ test('SVG import and export preserve nested groups and cubic Bézier paths', asy
       mimeType: 'image/svg+xml',
       buffer: Buffer.from(exported),
     });
-    await expect(page.locator('#editor-canvas g[data-id]')).toHaveCount(2);
+    const roundTripGroups = page.locator('#editor-canvas g[data-id]');
+    await expect(roundTripGroups).toHaveCount(2);
+    await expect(roundTripGroups.first().locator(':scope > g[data-id]')).toHaveCount(1);
     await expect(page.locator('#editor-canvas path[data-id]')).toHaveAttribute('d', / C /);
   } finally {
     await rm(directory, { recursive: true, force: true });
