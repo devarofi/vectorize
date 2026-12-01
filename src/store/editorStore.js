@@ -656,17 +656,20 @@ export function duplicateSelected() {
   selection.value = copies;
 }
 
-/** Reorder selected objects within each layer, preserving their relative order. */
+/** Reorder selected objects within their current sibling containers. */
 export function arrangeSelected(where) {
   const ids = new Set(selection.peek());
   if (!ids.size) return;
   transact(where === 'front' ? 'Bring to front' : 'Send to back', (draft) => {
-    for (const layer of draft.layers) {
-      const chosen = layer.shapes.filter((shape) => ids.has(shape.id));
-      if (!chosen.length) continue;
-      const rest = layer.shapes.filter((shape) => !ids.has(shape.id));
-      layer.shapes = where === 'front' ? [...rest, ...chosen] : [...chosen, ...rest];
-    }
+    const reorder = (nodes) => {
+      const chosen = nodes.filter((node) => ids.has(node.id));
+      if (chosen.length) {
+        const rest = nodes.filter((node) => !ids.has(node.id));
+        nodes.splice(0, nodes.length, ...(where === 'front' ? [...rest, ...chosen] : [...chosen, ...rest]));
+      }
+      for (const node of nodes) if (node.kind === 'group') reorder(node.children);
+    };
+    for (const layer of draft.layers) reorder(layer.shapes);
   });
 }
 
