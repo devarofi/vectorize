@@ -323,6 +323,7 @@ function renderEditor() {
     { label: 'Navigation', group: 'Navigation tools', tools: ['hand', 'zoom'] },
   ];
   const flyoutMenus = [];
+  const lastUsedFlyoutTool = new Map();
   for (const definition of flyoutDefinitions) {
     const sourceGroup = [...document.querySelectorAll('.tool-group')].find((node) => node.getAttribute('aria-label') === definition.group);
     if (!sourceGroup) continue;
@@ -367,7 +368,11 @@ function renderEditor() {
       flyoutMenus.forEach((entry) => entry.close());
       menu.hidden = false;
       trigger.setAttribute('aria-expanded', 'true');
-      const selected = menu.querySelector(`[data-flyout-item="${store.activeTool.peek()}"]`) || menu.querySelector('[data-flyout-item]');
+      const rect = trigger.getBoundingClientRect();
+      menu.style.left = `${Math.min(rect.right + 8, window.innerWidth - 236)}px`;
+      menu.style.top = `${Math.max(8, Math.min(rect.top, window.innerHeight - 340))}px`;
+      const remembered = lastUsedFlyoutTool.get(definition.label);
+      const selected = menu.querySelector(`[data-flyout-item="${remembered || store.activeTool.peek()}"]`) || menu.querySelector('[data-flyout-item]');
       selected?.focus();
     };
     trigger.addEventListener('click', () => menu.hidden ? open() : close());
@@ -384,7 +389,10 @@ function renderEditor() {
       event.preventDefault();
       items[next]?.focus();
     });
-    menu.querySelectorAll('[data-flyout-item]').forEach((item) => item.addEventListener('click', () => close(true)));
+    menu.querySelectorAll('[data-flyout-item]').forEach((item) => item.addEventListener('click', () => {
+      lastUsedFlyoutTool.set(definition.label, item.dataset.flyoutItem);
+      close(true);
+    }));
     flyoutMenus.push({ container, trigger, menu, close });
   }
   document.addEventListener('pointerdown', (event) => {
