@@ -50,9 +50,9 @@ export class SvgRenderer {
     this.overlay = {
       outline: el('rect', { class: 'sel-outline', fill: 'none', stroke: '#7dd3fc', 'stroke-width': 1, visibility: 'hidden' }),
       handles: {},
-      rotationControls: el('g', { class: 'rotation-controls', 'pointer-events': 'none' }),
+      rotationControls: el('g', { class: 'rotation-controls', 'pointer-events': 'none', display: 'none' }),
       rotationStem: el('line', { class: 'rotation-stem' }),
-      rotationHandle: el('circle', { class: 'rotation-handle', r: 5 }),
+      rotationHandle: el('circle', { class: 'rotation-handle', r: 5, visibility: 'visible' }),
       ghost: el('rect', { class: 'ghost ghost-rect', visibility: 'hidden' }),
       ghostEllipse: el('ellipse', { class: 'ghost ghost-ellipse', visibility: 'hidden' }),
       ghostLine: el('line', { class: 'ghost ghost-line', visibility: 'hidden' }),
