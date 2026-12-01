@@ -521,7 +521,7 @@ test('group and ungroup update SVG hierarchy and the Layers object tree', async 
   const group = page.locator('#editor-canvas g[data-id]');
   await expect(group).toHaveCount(1);
   await expect(group.locator(':scope > rect, :scope > ellipse')).toHaveCount(2);
-  await expect(page.locator('.layer-object-tree .layer-object-row')).toHaveCount(1);
+  await expect(page.locator('.layer-object-tree .layer-object-row')).toHaveCount(3);
   await expect(page.locator('.layer-object-row .layer-object-select')).toContainText('Group');
 
   await page.locator('[data-menu="Object"]').click();
