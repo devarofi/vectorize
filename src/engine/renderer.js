@@ -60,6 +60,7 @@ export class SvgRenderer {
       anchors: el('g', { class: 'interaction-anchors', 'pointer-events': 'none' }),
       guides: el('g', { class: 'interaction-guides', 'pointer-events': 'none' }),
       brushCursor: el('circle', { class: 'brush-cursor', fill: 'rgba(59,130,246,.08)', stroke: '#3b82f6', 'stroke-width': 1, visibility: 'hidden', 'pointer-events': 'none' }),
+      dimensions: el('text', { class: 'interaction-dimensions', 'text-anchor': 'middle', visibility: 'hidden', 'pointer-events': 'none' }),
     };
     // Handles live in their own group so they can be hidden as a unit.
     this.handleGroup = el('g', { class: 'handles' });
@@ -73,7 +74,7 @@ export class SvgRenderer {
       this.overlay.handles[name] = h;
       this.handleGroup.append(h);
     }
-    this.overlayRoot.append(this.overlay.outline, this.handleGroup, this.overlay.ghost, this.overlay.ghostEllipse, this.overlay.ghostLine, this.overlay.marquee, this.overlay.penPath, this.overlay.penAnchors, this.overlay.penCursor, this.overlay.guides, this.overlay.anchors, this.overlay.brushCursor);
+    this.overlayRoot.append(this.overlay.outline, this.handleGroup, this.overlay.ghost, this.overlay.ghostEllipse, this.overlay.ghostLine, this.overlay.marquee, this.overlay.penPath, this.overlay.penAnchors, this.overlay.penCursor, this.overlay.guides, this.overlay.anchors, this.overlay.brushCursor, this.overlay.dimensions);
   }
 
   /* ---------------------------------------------------------------- */
@@ -472,6 +473,24 @@ export class SvgRenderer {
 
   hideBrushCursor() {
     this.overlay.brushCursor.setAttribute('visibility', 'hidden');
+  }
+
+  /** Display a compact live size/measurement label above a preview box. */
+  showDimensions(worldBox, label = null) {
+    const vp = this.store.viewport.peek();
+    const center = worldToScreen(vp, {
+      x: worldBox.x + worldBox.width / 2,
+      y: worldBox.y,
+    });
+    const text = label || `W ${fmt(Math.abs(worldBox.width), 2)} × H ${fmt(Math.abs(worldBox.height), 2)}`;
+    this.overlay.dimensions.textContent = text;
+    this.overlay.dimensions.setAttribute('x', fmt(center.x));
+    this.overlay.dimensions.setAttribute('y', fmt(center.y - 8));
+    this.overlay.dimensions.setAttribute('visibility', 'visible');
+  }
+
+  hideDimensions() {
+    this.overlay.dimensions.setAttribute('visibility', 'hidden');
   }
 
   /** Screen point -> world point convenience for tools. */
