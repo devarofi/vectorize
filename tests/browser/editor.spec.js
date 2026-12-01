@@ -505,6 +505,10 @@ test('group and ungroup update SVG hierarchy and the Layers object tree', async 
     await page.mouse.up();
   }
 
+  // Creating another object should replace the previous selection rather
+  // than silently leaving every newly-created object multi-selected.
+  await expect(page.locator('#selection-hint')).toContainText('1 object(s) selected.');
+
   await page.locator('[data-tool="select"]').click();
   let first = await worldPoint(page, 135, 130);
   let second = await worldPoint(page, 275, 130);
