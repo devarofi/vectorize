@@ -135,11 +135,6 @@ export function worldHandleAnchors(box) {
   };
 }
 
-/**
- * Find which handle (if any) is under a world point, using a screen-pixel
- * tolerance converted through the current zoom.
- * @returns {'nw'|'n'|...|'w'|null}
- */
 /** World-space anchor for the rotation handle, offset in screen pixels. */
 export function rotationHandleAnchor(box, scale = 1, offsetPx = 28) {
   return { x: box.x + box.width / 2, y: box.y - offsetPx / Math.max(scale, 1e-6) };
@@ -151,6 +146,7 @@ export function pickRotationHandle(box, point, scale, tolPx = 9) {
   return Math.hypot(point.x - anchor.x, point.y - anchor.y) <= tolPx / Math.max(scale, 1e-6);
 }
 
+/** Find which resize handle is under a world point using screen-pixel tolerance. */
 export function pickHandle(box, point, scale, tolPx = 8) {
   const anchors = worldHandleAnchors(box);
   const tol = tolPx / Math.max(scale, 1e-6);
