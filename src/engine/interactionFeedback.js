@@ -85,6 +85,11 @@ export class InteractionFeedback {
     this.active.delete('marquee');
   }
 
+  hideBrushCursor() {
+    this.renderer.hideBrushCursor?.();
+    this.active.delete('brush');
+  }
+
   clearTransient() {
     this.renderer.hideGhost();
     this.renderer.hideMarquee();
