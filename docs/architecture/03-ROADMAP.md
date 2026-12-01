@@ -192,10 +192,10 @@ This is the ordered implementation plan derived from the Illustrator reference s
 
 ### P2 — Toolbar and contextual workflow
 
-- [ ] Add tool flyouts for related toolbar tools, with clear active-tool indication.
-- [ ] Support click/press interaction, keyboard navigation, Escape dismissal and remembered last-used subtool where appropriate.
-- [ ] Add contextual taskbar that changes with selection type, selection count and active tool.
-- [ ] Expose only applicable actions (for example Group/Ungroup, Arrange, Align, Duplicate and path conversion).
+- [~] Add accessible quick-access flyouts for Selection, Path, Shape, Paint and Navigation groups; consolidate the visible toolbar into primary tools plus flyouts in a follow-up.
+- [~] Support click interaction, keyboard navigation, Escape dismissal, focus restoration and per-family last-used subtool for the current session; touch/long-press remains pending.
+- [~] Add selection-aware contextual taskbar with Group/Ungroup, Duplicate, Arrange, Align-left and Delete; expand context-specific actions by object type and active tool.
+- [~] Expose selection-gated Group/Ungroup, Arrange, Align-left, Duplicate and Delete; add path conversion and richer prerequisite gating.
 - [ ] Add accessible labels, focus handling and browser interaction tests for flyouts and contextual actions.
 
 **Acceptance:** tool alternatives are discoverable without permanently widening the toolbar; contextual actions never appear enabled when their prerequisites are not met.
@@ -321,3 +321,12 @@ Fixes committed:
 - Browser regression coverage now verifies two-step Bézier undo/redo and nested SVG group parent-child structure on import and round-trip.
 
 **Verification status:** source and regression tests are committed; the user-reported failures have not yet been rerun in a local environment. Run `pnpm test` and `pnpm test:browser` before marking this follow-up verified.
+
+
+## P2 implementation status — 2026-12-01
+
+- [x] Accessible flyout quick-access menus and keyboard navigation committed.
+- [x] Selection-aware contextual taskbar and Group/Ungroup action wiring committed.
+- [x] Browser regression tests added for flyout and contextual actions.
+- [~] Toolbar consolidation and full contextual action coverage remain incomplete.
+- Verification pending: run `pnpm test` and `pnpm test:browser` after this increment. Earlier user-reported results were 119 unit tests and 14 browser tests passing before the new P2 browser tests were added.
