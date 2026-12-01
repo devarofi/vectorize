@@ -603,19 +603,13 @@ export function setDocumentSize(width, height) {
  */
 export function moveShapeZ(shapeId, dir) {
   transact(dir > 0 ? 'Bring forward' : 'Send backward', (draft) => {
-    const flat = [];
-    draft.layers.forEach((layer, li) =>
-      layer.shapes.forEach((s, si) => flat.push({ s, li, si }))
-    );
-    const idx = flat.findIndex((e) => e.s.id === shapeId);
-    const swap = idx + dir;
-    if (idx < 0 || swap < 0 || swap >= flat.length) return;
-    const a = flat[idx];
-    const b = flat[swap];
-    // Swap positions in their respective layer arrays.
-    const tmp = draft.layers[a.li].shapes[a.si];
-    draft.layers[a.li].shapes[a.si] = draft.layers[b.li].shapes[b.si];
-    draft.layers[b.li].shapes[b.si] = tmp;
+    const found = findShape(draft, shapeId);
+    if (!found) return;
+    const targetIndex = found.shapeIndex + Math.sign(dir);
+    if (targetIndex < 0 || targetIndex >= found.siblings.length) return;
+    const sibling = found.siblings[targetIndex];
+    found.siblings[targetIndex] = found.shape;
+    found.siblings[found.shapeIndex] = sibling;
   });
 }
 
