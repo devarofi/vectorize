@@ -251,6 +251,35 @@ test('ellipse and line tools show geometry-specific SVG previews', async ({ page
   await expect(page.locator('#editor-canvas [data-id]').last()).toHaveJSProperty('tagName', 'line');
 });
 
+test('shape tools share profile-driven path ghosts and live dimension feedback', async ({ page }) => {
+  await page.locator('[data-tool="rect"]').click();
+  let start = await worldPoint(page, 80, 80);
+  let end = await worldPoint(page, 180, 150);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(end.x, end.y, { steps: 3 });
+  await expect(page.locator('#editor-canvas .interaction-dimensions')).toHaveAttribute('visibility', 'visible');
+  await page.mouse.up();
+  await expect(page.locator('#editor-canvas .interaction-dimensions')).toHaveAttribute('visibility', 'hidden');
+
+  for (const [tool, origin, target] of [
+    ['star', [220, 80], [320, 180]],
+    ['arc', [360, 80], [460, 180]],
+    ['rectGrid', [480, 220], [590, 340]],
+  ]) {
+    await page.locator(`[data-tool="${tool}"]`).click();
+    start = await worldPoint(page, ...origin);
+    end = await worldPoint(page, ...target);
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 3 });
+    await expect(page.locator('#editor-canvas .ghost-path')).toHaveAttribute('visibility', 'visible');
+    await expect(page.locator('#editor-canvas .ghost-path')).toHaveAttribute('d', /M/);
+    await page.mouse.up();
+  }
+  await expect(page.locator('#editor-canvas [data-id]')).toHaveCount(4);
+});
+
 test('pointer cancellation clears an in-progress shape preview without creating artwork', async ({ page }) => {
   await page.locator('[data-tool="rect"]').click();
   const start = await worldPoint(page, 150, 150);
