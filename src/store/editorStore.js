@@ -545,10 +545,22 @@ export function toggleLayerVisible(layerId) {
 }
 
 export function toggleShapeVisible(shapeId) {
+  const current = findShape(doc.peek(), shapeId)?.shape;
+  if (!current) return;
+  const hiding = current.visible;
   transact('Toggle visibility', (draft) => {
     const found = findShape(draft, shapeId);
     if (found) found.shape.visible = !found.shape.visible;
   });
+  if (hiding) {
+    const hiddenIds = new Set();
+    const collect = (node) => {
+      hiddenIds.add(node.id);
+      if (node.kind === 'group') node.children.forEach(collect);
+    };
+    collect(current);
+    selection.value = selection.peek().filter((id) => !hiddenIds.has(id));
+  }
 }
 
 export function addLayer(name) {
