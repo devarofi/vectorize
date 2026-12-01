@@ -66,8 +66,8 @@ function renderEditor() {
             ${toolButton('⌫', 'Path Eraser Tool')}
             ${toolButton('⊣', 'Join Tool')}
             ${toolButton('⌃', 'Anchor Point Tool', '', 'anchor')}
-            ${toolButton('+', 'Add Anchor Point Tool')}
-            ${toolButton('−', 'Delete Anchor Point Tool')}
+            ${toolButton('+', 'Add Anchor Point Tool', '', 'addAnchor')}
+            ${toolButton('−', 'Delete Anchor Point Tool', '', 'deleteAnchor')}
             ${toolButton('⌜', 'Convert Anchor Point Tool')}
           </div>
           <div class="tool-divider"></div>
