@@ -66,6 +66,7 @@ export class InteractionController {
   }
 
   dispose() {
+    this.feedback.clearTransient();
     this._disposers.forEach((d) => d());
     this._disposers.length = 0;
   }
@@ -138,7 +139,7 @@ export class InteractionController {
       return;
     }
     if (tool === 'lasso') {
-      this.gesture = { mode: 'lasso', points: [point], additive: e.shiftKey };
+      this.gesture = { mode: 'lasso', profile: this.activeProfile, points: [point], additive: e.shiftKey };
       return;
     }
     if (tool === 'zoom') {
@@ -174,11 +175,11 @@ export class InteractionController {
       return;
     }
     if (tool === 'pencil' || tool === 'brush') {
-      this.gesture = { mode: 'freehand', points: [this.#snap(point)], last: point, kind: tool };
+      this.gesture = { mode: 'freehand', profile: this.activeProfile, points: [this.#snap(point)], last: point, kind: tool };
       return;
     }
     if (['rect', 'roundRect', 'ellipse', 'line', 'polygon', 'star', 'arc', 'spiral', 'rectGrid', 'polarGrid'].includes(tool)) {
-      this.gesture = { mode: 'create', kind: tool, start: this.#snap(point), current: this.#snap(point) };
+      this.gesture = { mode: 'create', kind: tool, profile: this.activeProfile, start: this.#snap(point), current: this.#snap(point) };
       return;
     }
     if (tool === 'pen') {
@@ -260,7 +261,7 @@ export class InteractionController {
     if (!g) {
       this.#updateHoverCursor(e);
       if (store.activeTool.peek() === 'pen' && this.penPoints.length) {
-        this.renderer.showPenPreview(this.penPoints, this.#snap(this.#world(e)));
+        this.feedback.showPath(this.penPoints, this.#snap(this.#world(e)));
       }
       return;
     }
@@ -419,7 +420,7 @@ export class InteractionController {
         break;
       }
       case 'freehand': {
-        this.renderer.hidePenPreview();
+        this.feedback.hidePath();
         if (g.points.length >= 2) {
           const shape = createPath(g.points, { closed: false }, {
             strokeWidth: g.kind === 'brush' ? 5 : 2,
@@ -582,9 +583,9 @@ export class InteractionController {
     }
     if (e.key === 'Escape') {
       this.#finishPen();
+      if (this.gesture) this.#onPointerCancel();
+      else this.feedback.clearTransient();
       store.clearSelection();
-      this.gesture = null;
-      this.feedback.clearTransient();
       return;
     }
     if (e.key === 'Enter' && store.activeTool.peek() === 'pen') {
