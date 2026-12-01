@@ -766,6 +766,7 @@ export function replaceDocument(nextDocument) {
     activeLayerId.value = doc.peek().layers.find((layer) => layer.visible)?.id || null;
     selection.value = [];
     rotationPreview.value = null;
+    pathEditPreview.value = null;
     history.clear();
     historyRevision.value += 1;
     resetView();
@@ -890,6 +891,7 @@ export function newDocument() {
     activeLayerId.value = doc.peek().layers[0]?.id || null;
     selection.value = [];
     rotationPreview.value = null;
+    pathEditPreview.value = null;
     history.clear();
     historyRevision.value += 1;
     resetView();
