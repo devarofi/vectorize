@@ -318,7 +318,8 @@ export class InteractionController {
         const last = g.points[g.points.length - 1];
         if (Math.hypot(p.x - last.x, p.y - last.y) >= 1.5 / store.viewport.peek().scale) {
           g.points.push(p);
-          this.renderer.showPenPreview(g.points, p);
+          this.feedback.showPath(g.points, p, g.profile);
+          if (g.profile.preview.brushCursor) this.feedback.showBrushCursor(p, 2.5, g.profile);
         }
         break;
       }
