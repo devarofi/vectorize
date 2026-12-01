@@ -323,3 +323,21 @@ test('workflow: hiding a group excludes all descendants and clears hidden select
   assert.equal(editor.document.layers[0].shapes[0].visible, true);
   assertShapeCount(editor.document, 2, { visibleOnly: true });
 });
+
+
+test('workflow: single-step z-order changes remain inside the selected group', () => {
+  const editor = createEditorTestContext();
+  const a = rect({ id: 'z-order-a' });
+  const b = rect({ id: 'z-order-b', x: 40 });
+  const outside = rect({ id: 'z-order-outside', x: 100 });
+  editor.addShapes([a, b, outside]);
+  editor.store.select([a.id, b.id]);
+  editor.store.groupSelected();
+  const group = editor.document.layers[0].shapes[0];
+
+  editor.store.moveShapeZ(a.id, 1);
+  assert.deepEqual(group.children.map((node) => node.id), [b.id, a.id]);
+  assert.equal(editor.document.layers[0].shapes.at(-1).id, outside.id);
+  editor.undo();
+  assert.deepEqual(editor.document.layers[0].shapes[0].children.map((node) => node.id), [a.id, b.id]);
+});
