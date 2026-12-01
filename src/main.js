@@ -3,6 +3,7 @@ import { SvgRenderer } from './engine/renderer.js';
 import { InteractionController } from './engine/interactions.js';
 import { createRouter } from './app/router.js';
 import { createDocument, createRect, createEllipse, createLine, createPath } from './core/document.js';
+import { nextId } from './core/id.js';
 import './styles.css';
 
 const app = document.querySelector('#app');
@@ -812,10 +813,19 @@ function importSvgDocument(source, filename = 'Imported SVG') {
     return points.length >= 2 ? { points, closed } : null;
   };
 
-  const visit = (node) => {
+  const visit = (node, output = layer.shapes) => {
     for (const child of node.children) {
       if (child.localName === 'g' && !child.hasAttribute('transform')) {
-        visit(child);
+        const group = {
+          id: nextId('group'),
+          kind: 'group',
+          name: child.getAttribute('aria-label') || child.getAttribute('id') || 'Imported group',
+          visible: child.getAttribute('display') !== 'none' && child.getAttribute('visibility') !== 'hidden',
+          locked: false,
+          children: [],
+        };
+        output.push(group);
+        visit(child, group.children);
         continue;
       }
       if (child.hasAttribute('transform')) { skipped++; continue; }
@@ -847,12 +857,15 @@ function importSvgDocument(source, filename = 'Imported SVG') {
       } else if (!['title', 'desc', 'defs'].includes(tag)) {
         skipped++;
       }
-      if (shape) layer.shapes.push(shape);
-      else if (['rect', 'ellipse', 'line', 'polyline', 'polygon', 'path'].includes(tag)) skipped++;
+      if (shape) {
+        shape.visible = child.getAttribute('display') !== 'none' && child.getAttribute('visibility') !== 'hidden';
+        output.push(shape);
+      } else if (['rect', 'ellipse', 'line', 'polyline', 'polygon', 'path'].includes(tag)) skipped++;
     }
   };
   visit(root);
-  return { document: documentModel, imported: layer.shapes.length, skipped };
+  const countImported = (nodes) => nodes.reduce((count, node) => count + (node.kind === 'group' ? countImported(node.children) : 1), 0);
+  return { document: documentModel, imported: countImported(layer.shapes), skipped };
 }
 
 function exportPng(doc) {
@@ -900,7 +913,8 @@ function downloadBlob(filename, blob) {
 }
 
 function exportSvg(doc) {
-  const shapes = doc.layers.filter((layer) => layer.visible).flatMap((layer) => layer.shapes.filter((shape) => shape.visible));
+  const collect = (nodes) => nodes.flatMap((node) => node.kind === 'group' ? collect(node.children || []) : [node]);
+  const shapes = doc.layers.filter((layer) => layer.visible).flatMap((layer) => collect(layer.shapes).filter((shape) => shape.visible));
   const gradientId = (shape) => `vectorize-gradient-${String(shape.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
   const defs = shapes.filter((shape) => shape.style?.fillGradient).map((shape) => {
     const gradient = shape.style.fillGradient;
@@ -914,20 +928,35 @@ function exportSvg(doc) {
     const x2 = 50 + Math.cos(angle) * 50, y2 = 50 + Math.sin(angle) * 50;
     return `<linearGradient id="${id}" x1="${x1}%" y1="${y1}%" x2="${x2}%" y2="${y2}%">${stops}</linearGradient>`;
   }).join('');
-  const nodes = shapes.map((shape) => {
-    const s = shape.style || {};
-    const fill = s.fillGradient ? `url(#${gradientId(shape)})` : (s.fill || 'none');
+  const renderNode = (node) => {
+    if (!node.visible) return '';
+    if (node.kind === 'group') {
+      return `<g id="${escapeHtml(node.id)}" aria-label="${escapeHtml(node.name)}">${(node.children || []).map(renderNode).join('')}</g>`;
+    }
+    const s = node.style || {};
+    const fill = s.fillGradient ? `url(#${gradientId(node)})` : (s.fill || 'none');
     const paint = `fill="${escapeHtml(fill)}" stroke="${escapeHtml(s.stroke || 'none')}" stroke-width="${Number(s.strokeWidth) || 0}" stroke-linecap="${s.strokeLinecap || 'butt'}" stroke-linejoin="${s.strokeLinejoin || 'miter'}" stroke-dasharray="${s.strokeDasharray || 'none'}" opacity="${Number.isFinite(s.opacity) ? s.opacity : 1}" style="mix-blend-mode:${s.blendMode || 'normal'}"`;
-    const g = shape.geometry;
-    if (shape.kind === 'rect') return `<rect x="${g.x}" y="${g.y}" width="${g.width}" height="${g.height}" rx="${g.rx || 0}" ry="${g.ry || 0}" ${paint}/>`;
-    if (shape.kind === 'ellipse') return `<ellipse cx="${g.cx}" cy="${g.cy}" rx="${g.rx}" ry="${g.ry}" ${paint}/>`;
-    if (shape.kind === 'line') return `<line x1="${g.points[0].x}" y1="${g.points[0].y}" x2="${g.points[1].x}" y2="${g.points[1].y}" ${paint}/>`;
-    if (shape.kind === 'path') {
-      const d = g.points.map((point, index) => `${index ? 'L' : 'M'} ${point.x} ${point.y}`).join(' ') + (g.closed ? ' Z' : '');
+    const g = node.geometry;
+    if (node.kind === 'rect') return `<rect x="${g.x}" y="${g.y}" width="${g.width}" height="${g.height}" rx="${g.rx || 0}" ry="${g.ry || 0}" ${paint}/>`;
+    if (node.kind === 'ellipse') return `<ellipse cx="${g.cx}" cy="${g.cy}" rx="${g.rx}" ry="${g.ry}" ${paint}/>`;
+    if (node.kind === 'line') return `<line x1="${g.points[0].x}" y1="${g.points[0].y}" x2="${g.points[1].x}" y2="${g.points[1].y}" ${paint}/>`;
+    if (node.kind === 'path') {
+      let d = g.points.length ? `M ${g.points[0].x} ${g.points[0].y}` : '';
+      const append = (from, to) => {
+        const c1 = from.outHandle || from, c2 = to.inHandle || to;
+        d += from.outHandle || to.inHandle
+          ? ` C ${c1.x} ${c1.y} ${c2.x} ${c2.y} ${to.x} ${to.y}`
+          : ` L ${to.x} ${to.y}`;
+      };
+      for (let i = 1; i < g.points.length; i++) append(g.points[i - 1], g.points[i]);
+      if (g.closed && g.points.length > 1) { append(g.points.at(-1), g.points[0]); d += ' Z'; }
       return `<path d="${d}" ${paint}/>`;
     }
     return '';
-  }).join('');
+  };
+  const nodes = doc.layers.filter((layer) => layer.visible).map((layer) =>
+    `<g id="${escapeHtml(layer.id)}" aria-label="${escapeHtml(layer.name)}">${layer.shapes.map(renderNode).join('')}</g>`
+  ).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${doc.width}" height="${doc.height}" viewBox="0 0 ${doc.width} ${doc.height}"><defs>${defs}</defs>${nodes}</svg>`;
 }
 function starPoints(cx, cy, outer, inner, count) {
