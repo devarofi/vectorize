@@ -31,6 +31,14 @@ test('pen and direct path editing declare anchor-oriented feedback', () => {
   assert.equal(getToolProfile('directSelect').preview.handles, 'bezier');
 });
 
+test('anchor dots are reserved for anchor-based tools, not freehand selection paths', () => {
+  assert.equal(getToolProfile('pen').preview.anchors, 'created');
+  for (const id of ['lasso', 'pencil', 'brush', 'rect', 'ellipse', 'line']) {
+    assert.equal(getToolProfile(id).preview.anchors, false, `${id} should not display anchor dots`);
+  }
+  assert.equal(getToolProfile('select').preview.handles, 'bounds');
+});
+
 test('click-only utilities do not request realtime ghost feedback', () => {
   for (const id of ['magicWand', 'eyedropper', 'smooth', 'eraser']) {
     const item = getToolProfile(id);
