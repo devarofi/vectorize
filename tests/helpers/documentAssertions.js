@@ -31,7 +31,8 @@ export function assertUniqueDocumentIds(document) {
   const ids = [];
   for (const layer of document.layers) {
     ids.push(layer.id);
-    for (const shape of layer.shapes) ids.push(shape.id);
+    const collect = (nodes) => nodes.forEach((node) => { ids.push(node.id); if (node.kind === 'group') collect(node.children); });
+    collect(layer.shapes);
   }
   assert.equal(new Set(ids).size, ids.length, 'Document contains duplicate layer/shape IDs');
 }
