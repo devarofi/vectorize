@@ -132,7 +132,7 @@ User-reported local command: `pnpm exec playwright test` — **5 passed, 0 faile
 | Pointer cancellation | Preview cleared and no artwork committed |
 | SVG import/export | Two fixture shapes imported and downloaded SVG content validated |
 
-PNG export and screenshot pixel assertions are VERIFIED. An SVG-backed golden visual baseline is now ADDED / EXECUTION PENDING; cross-browser visual diffs remain NOT COVERED. This browser result does not change the status of unimplemented tools or Boolean/pathfinder operations.
+PNG export and screenshot pixel assertions are VERIFIED. An SVG-backed golden visual baseline (artboard-only comparison; workspace CSS backdrop excluded) is now ADDED / EXECUTION PENDING; cross-browser visual diffs remain NOT COVERED. This browser result does not change the status of unimplemented tools or Boolean/pathfinder operations.
 
 
 ## 10. PNG and pixel-level browser scenarios — added 2026-12-01
