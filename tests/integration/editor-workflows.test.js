@@ -333,10 +333,10 @@ test('workflow: single-step z-order changes remain inside the selected group', (
   editor.addShapes([a, b, outside]);
   editor.store.select([a.id, b.id]);
   editor.store.groupSelected();
-  const group = editor.document.layers[0].shapes[0];
+  const groupId = editor.document.layers[0].shapes[0].id;
 
   editor.store.moveShapeZ(a.id, 1);
-  assert.deepEqual(group.children.map((node) => node.id), [b.id, a.id]);
+  assert.deepEqual(editor.document.layers[0].shapes.find((node) => node.id === groupId).children.map((node) => node.id), [b.id, a.id]);
   assert.equal(editor.document.layers[0].shapes.at(-1).id, outside.id);
   editor.undo();
   assert.deepEqual(editor.document.layers[0].shapes[0].children.map((node) => node.id), [a.id, b.id]);
