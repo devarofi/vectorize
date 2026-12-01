@@ -275,3 +275,33 @@ test('workflow: Bézier path previews commit once and preserve handles through u
   assert.deepEqual(transformed.inHandle, { x: 160, y: 130 });
   assert.deepEqual(transformed.outHandle, { x: 280, y: 130 });
 });
+
+
+test('workflow: duplicate and arrange nested groups without reusing descendant IDs', () => {
+  const editor = createEditorTestContext();
+  const a = rect({ id: 'duplicate-group-a', x: 10, y: 10, width: 20, height: 20 });
+  const b = ellipse({ id: 'duplicate-group-b', x: 50, y: 10, width: 20, height: 20 });
+  editor.addShapes([a, b]);
+  editor.store.select([a.id, b.id]);
+  editor.store.groupSelected('Original');
+  const originalId = editor.selection[0];
+  const original = editor.document.layers[0].shapes[0];
+
+  editor.store.duplicateSelected();
+  const duplicateId = editor.selection[0];
+  const duplicate = editor.document.layers[0].shapes.find((node) => node.id === duplicateId);
+  assert.equal(duplicate.kind, 'group');
+  assert.notEqual(duplicate.id, originalId);
+  assert.notEqual(duplicate.children[0].id, original.children[0].id);
+  assert.notEqual(duplicate.children[1].id, original.children[1].id);
+  assert.equal(duplicate.children[0].geometry.x, original.children[0].geometry.x + 12);
+  assertUniqueDocumentIds(editor.document);
+
+  editor.store.arrangeSelected('back');
+  assert.equal(editor.document.layers[0].shapes[0].id, duplicateId);
+  editor.undo();
+  assert.equal(editor.document.layers[0].shapes.at(-1).id, duplicateId);
+  editor.redo();
+  assert.equal(editor.document.layers[0].shapes[0].id, duplicateId);
+  assertDocumentValid(editor.document);
+});
