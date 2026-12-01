@@ -1,6 +1,6 @@
 # Vectorize — Automated Tool Testing Plan
 
-> Status: **IN PROGRESS — Node suite: 84/84 passing; original Playwright suite: 5/5 passing (user-reported); expanded PNG/pixel suite: committed, awaiting local execution**
+> Status: **IN PROGRESS — Node suite: 84/84 passing; Playwright browser suite: 8/8 passing (user-reported 2026-12-01)**
 > Scope: a dedicated, repeatable test system for verifying individual tools, combinations of tools, geometry results, rendered output, and end-to-end editing workflows.
 > Guiding principle: tests must verify the resulting document and artwork, not merely that a command was invoked without throwing.
 
@@ -325,13 +325,13 @@ Pure logic, store tests, and controller-level interaction tests use Node's `node
 
 ### Phase 5 — Visual regression and browser workflows
 - [ ] Establish deterministic SVG snapshots.
-- [x] Add browser tests for pointer/keyboard interactions, SVG preview DOM, and browser file workflows (original suite 5/5 passing, user-reported 2026-11-30; expanded PNG/pixel cases added, pending run).
+- [x] Add browser tests for pointer/keyboard interactions, SVG preview DOM, and browser file workflows (8/8 passing, user-reported 2026-12-01).
 - [ ] Add screenshot baselines with controlled viewport/device scale.
 - [ ] Define pixel-diff tolerance and artifact retention.
 - [x] Add pixel assertions for browser-rendered canvas screenshots and exported PNG output.
-- [ ] Execute the expanded PNG/pixel browser suite locally and resolve any failures.
+- [x] Execute the expanded PNG/pixel browser suite locally; user reported 8/8 passing on 2026-12-01.
 
-**Exit criteria:** PARTIALLY MET. Original browser workflows are verified 5/5; expanded PNG/pixel scenarios await local execution, and golden screenshot baselines remain future work.
+**Exit criteria:** PARTIALLY MET. The current browser suite is verified 8/8, including PNG/pixel scenarios. Golden screenshot baselines, defined pixel-diff tolerance, and cross-browser visual diffs remain future work.
 
 ### Phase 6 — Continuous quality gate
 - [ ] Add a documented local command for unit/integration tests.
@@ -441,7 +441,7 @@ A feature must not be marked complete solely because:
 ## 12. Current verification snapshot — 2026-12-01
 
 - Node `pnpm test`: **84 passed, 0 failed, 0 skipped** (user-reported).
-- Playwright `pnpm exec playwright test`: original suite **5 passed, 0 failed** (user-reported); expanded PNG/pixel suite has not yet been run.
+- Playwright `pnpm exec playwright test`: expanded suite **8 passed, 0 failed** (user-reported 2026-12-01).
 - Verified browser scenarios: editor boot and toolbar availability; rectangle live preview, geometry, selection, move and undo/redo; ellipse/line previews; pointer-cancel cleanup; SVG import and downloaded export content.
 - PNG export and representative screenshot pixel assertions are now covered by committed browser tests; golden screenshot baselines and cross-browser visual diffs remain pending.
 - Boolean/pathfinder tests: BLOCKED until the corresponding geometry engine exists.
