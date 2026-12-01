@@ -126,7 +126,7 @@ export class InteractionController {
     if (tool === 'magicWand') {
       const hit = hitTest(allShapes(store.doc.peek()), point, 8, store.viewport.peek().scale);
       if (hit) {
-        const sample = store.doc.peek().layers.flatMap((layer) => layer.shapes).find((shape) => shape.id === hit.id);
+        const sample = allShapes(store.doc.peek()).find((shape) => shape.id === hit.id);
         const matches = allShapes(store.doc.peek()).filter((shape) =>
           shape.style.fill === sample.style.fill &&
           shape.style.stroke === sample.style.stroke &&
@@ -150,7 +150,7 @@ export class InteractionController {
     if (tool === 'eyedropper') {
       const hit = hitTest(allShapes(store.doc.peek()), point, 8, store.viewport.peek().scale);
       if (hit) {
-        const sampled = store.doc.peek().layers.flatMap((layer) => layer.shapes).find((shape) => shape.id === hit.id);
+        const sampled = allShapes(store.doc.peek()).find((shape) => shape.id === hit.id);
         if (sampled) {
           if (!store.selection.peek().length) store.select([sampled.id]);
           else store.patchSelectedStyle({ ...sampled.style });
