@@ -311,7 +311,7 @@ function renderEditor() {
   const menuItems = {
     File: [['New', 'new'], ['Open JSON…', 'open'], ['Import SVG…', 'open-svg'], ['Save JSON', 'save'], ['Export SVG', 'svg'], ['Export PNG (1×)', 'png']],
     Edit: [['Undo', 'undo'], ['Redo', 'redo'], ['Select all', 'select-all'], ['Deselect', 'deselect'], ['Duplicate', 'duplicate'], ['Delete', 'delete']],
-    Object: [['Bring to front', 'front'], ['Send to back', 'back'], ['Rotate 90°', 'rotate-90'], ['Flip horizontal', 'flip-horizontal'], ['Flip vertical', 'flip-vertical'], ['Align left', 'align-left'], ['Center horizontally', 'align-center-x'], ['Align right', 'align-right'], ['Align top', 'align-top'], ['Center vertically', 'align-center-y'], ['Align bottom', 'align-bottom'], ['Distribute horizontally', 'distribute-x'], ['Distribute vertically', 'distribute-y']],
+    Object: [['Group', 'group'], ['Ungroup', 'ungroup'], ['Bring to front', 'front'], ['Send to back', 'back'], ['Rotate 90°', 'rotate-90'], ['Flip horizontal', 'flip-horizontal'], ['Flip vertical', 'flip-vertical'], ['Align left', 'align-left'], ['Center horizontally', 'align-center-x'], ['Align right', 'align-right'], ['Align top', 'align-top'], ['Center vertically', 'align-center-y'], ['Align bottom', 'align-bottom'], ['Distribute horizontally', 'distribute-x'], ['Distribute vertically', 'distribute-y']],
     Type: [['Create text', 'unsupported-type']],
     Select: [['Select all', 'select-all'], ['Deselect', 'deselect']],
     Effect: [['Effects are not available for current geometry model', 'noop']],
@@ -334,6 +334,8 @@ function renderEditor() {
       case 'select-all': store.selectAll(); break;
       case 'deselect': store.clearSelection(); break;
       case 'duplicate': store.duplicateSelected(); break;
+      case 'group': store.groupSelected(); break;
+      case 'ungroup': store.ungroupSelected(); break;
       case 'default-colors': store.patchSelectedStyle({ fill: '#4f8ef7', stroke: '#1e3a8a' }); break;
       case 'swap-colors': store.swapSelectedFillStroke(); break;
       case 'none-fill': store.patchSelectedStyle({ fill: null }); break;
@@ -593,6 +595,14 @@ function updatePanels() {
   if (layerList) {
     const documentLayers = store.doc.peek().layers;
     const visibleLayerCount = documentLayers.filter((layer) => layer.visible).length;
+    const renderObjectNode = (node, depth = 0) => {
+      const isGroup = node.kind === 'group';
+      const children = isGroup ? (node.children || []).slice().reverse().map((child) => renderObjectNode(child, depth + 1)).join('') : '';
+      return `<div class="layer-object-row" style="--tree-depth:${depth}" data-object-id="${escapeHtml(node.id)}">
+        <button type="button" class="layer-object-visibility" data-object-visible="${escapeHtml(node.id)}" aria-label="Toggle ${escapeHtml(node.name)} visibility">${node.visible ? '◉' : '○'}</button>
+        <button type="button" class="layer-object-select" data-object-select="${escapeHtml(node.id)}" aria-label="Select ${escapeHtml(node.name)}"><span class="layer-object-kind">${isGroup ? '▱' : '◇'}</span>${escapeHtml(node.name)}</button>
+      </div>${children}`;
+    };
     layerList.innerHTML = documentLayers.slice().reverse().map((layer) => `
       <div class="layer-list-row ${store.activeLayerId.peek() === layer.id ? 'active' : ''}" data-layer-id="${escapeHtml(layer.id)}">
         <button type="button" class="layer-visibility" data-layer-visible="${escapeHtml(layer.id)}" title="Toggle visibility" ${layer.visible && visibleLayerCount <= 1 ? 'disabled' : ''}>${layer.visible ? '◉' : '○'}</button>
@@ -600,7 +610,14 @@ function updatePanels() {
         <span class="layer-list-count">${layer.shapes.length}</span>
         <button type="button" class="layer-rename" data-layer-rename="${escapeHtml(layer.id)}" title="Rename layer">✎</button>
         <button type="button" class="layer-delete" data-layer-delete="${escapeHtml(layer.id)}" title="Delete empty layer" ${layer.shapes.length || documentLayers.length <= 1 ? 'disabled' : ''}>×</button>
-      </div>`).join('');
+      </div>
+      <div class="layer-object-tree" data-layer-tree="${escapeHtml(layer.id)}">${layer.shapes.slice().reverse().map((node) => renderObjectNode(node)).join('')}</div>`).join('');
+    layerList.querySelectorAll('[data-object-select]').forEach((button) => button.addEventListener('click', () => {
+      store.select([button.dataset.objectSelect]); scheduleRender();
+    }));
+    layerList.querySelectorAll('[data-object-visible]').forEach((button) => button.addEventListener('click', () => {
+      store.toggleShapeVisible(button.dataset.objectVisible); scheduleRender();
+    }));
     layerList.querySelectorAll('[data-layer-visible]').forEach((button) => button.addEventListener('click', () => {
       store.toggleLayerVisible(button.dataset.layerVisible); scheduleRender();
     }));
