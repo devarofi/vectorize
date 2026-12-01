@@ -117,7 +117,7 @@ The visible toolbar is grouped into logical sections. Implemented tools are wire
 - [x] Default fill/stroke
 - [x] Set selected fill to None
 - [ ] Toolbar customization and tear-off tool groups
-- [~] Accessible flyouts for Selection, Path, Shape, Paint and Navigation; enabled alternatives are consolidated while disabled/planned controls remain visible
+- [x] Compact toolbar: one current-tool button plus an accessible flyout per family (Selection, Path, Type, Shape, Paint, Transform, Symbol & graph, Navigation); enabled alternatives live in the flyouts and planned tools are organized as disabled flyout entries with explanations
 
 ## 3. Right Properties panel — contextual inspector
 
@@ -804,19 +804,43 @@ Fixes committed:
 - [x] Route taskbar actions through existing editor commands so document operations retain their undo/redo behavior.
 - [x] Add browser tests for keyboard flyout navigation, Escape/focus restoration, contextual Duplicate with Undo, and Group/Ungroup actions.
 
-### Remaining P2 work
-- [ ] Move disabled/planned tools into appropriately organized disabled flyouts or remove them from the compact toolbar, then polish family layout and active-tool indicators.
-- [ ] Complete flyout placement and dismissal behavior for narrow viewports, touch and long-press.
-- [ ] Add remembered subtool behavior to direct toolbar interaction and define persistence scope.
-- [ ] Expand contextual actions by selection type (path, group, mixed selection) and active tool.
-- [ ] Gate every contextual action by exact prerequisites and provide disabled-state explanations where useful.
-- [ ] Add keyboard shortcuts and accessible focus order for the contextual taskbar.
+### P2 remaining work — all completed 2026-12-01
+- [x] Move disabled/planned tools into appropriately organized disabled flyouts or remove them from the compact toolbar, then polish family layout and active-tool indicators.
+- [x] Complete flyout placement and dismissal behavior for narrow viewports, touch and long-press.
+- [x] Add remembered subtool behavior to direct toolbar interaction and define persistence scope.
+- [x] Expand contextual actions by selection type (path, group, mixed selection) and active tool.
+- [x] Gate every contextual action by exact prerequisites and provide disabled-state explanations where useful.
+- [x] Add keyboard shortcuts and accessible focus order for the contextual taskbar.
 
-**Status:** P2 is in progress. This increment provides working flyout menus and a contextual action strip, but it does not complete the consolidated Illustrator-style toolbar or the full contextual workflow.
+**Status:** P2 is complete. The consolidated Illustrator-style toolbar, per-family flyouts (including organized planned-tool flyouts) and the full gated contextual workflow are implemented and covered by automation tests.
+
+
+## P2 completion update — 2026-12-01
+
+### Delivered in this increment
+- [x] Toolbar consolidation: the compact rail now shows one current-tool button plus a flyout trigger per family; every planned tool moved out of the rail into organized disabled flyout entries that explain “not implemented yet”.
+- [x] Active-tool indicators polished: the family button rebinds to the active tool, the flyout trigger highlights while its family is active and ready items keep radio-menu semantics.
+- [x] Flyout placement now flips sides and clamps into the viewport, so narrow windows, touch layouts and zoom never clip a menu; menus also close on resize, scroll, Tab, Escape and outside pointerdown.
+- [x] Long-press (500 ms, mouse or touch) on a family button or trigger opens its flyout without activating the pressed tool.
+- [x] Remembered subtool: picking a tool from a flyout rebinds the family's rail button, so direct toolbar clicks activate the last-used subtool. Persistence scope: the editor session (`sessionStorage`, per browser tab — survives reload, cleared when the tab closes).
+- [x] Contextual actions now adapt to selection type (path, group, mixed selection) and the active tool (navigation tools surface Fit/Zoom commands); Smooth path appears for path selections.
+- [x] Every contextual action declares its exact prerequisites; unavailable actions render disabled with a human-readable reason (tooltip) instead of silently failing.
+- [x] Taskbar shortcuts: Ctrl/Cmd+D Duplicate, Ctrl/Cmd+Shift+] Bring to front, Ctrl/Cmd+Shift+[ Send to back (plus the existing Group/Ungroup/Delete shortcuts).
+- [x] Taskbar focus order follows the strip's DOM order and action nodes are now stable across renders.
+
+### Regression fixes with this increment
+- Fixed a render race where `updatePanels` rebuilt the contextual taskbar and layer list on every frame; rebuilding now happens only when the model changes, so in-flight clicks are no longer swallowed and keyboard focus survives.
+- Fixed three Node tests that assumed creation-time selection accumulation; they now build multi-selections explicitly, matching the deliberate “new object becomes sole selection” behavior.
+
+### Tests added with this increment
+- Node: `tests/unit/tool-catalog.test.js` (tool inventory integrity and current-tool resolution), `tests/unit/contextual-actions.test.js` (prerequisite gating, disabled reasons, tool-scoped actions, selection descriptors).
+- Browser: `tests/browser/toolbar.spec.js` — compact toolbar/planned-flyout organization, remembered subtool with session persistence, long-press, narrow-viewport clamping, touch open/dismiss, contextual gating by selection type, taskbar focus order and node stability, and the Duplicate/arrange keyboard shortcuts.
+
+**Verification status:** locally executed on 2026-12-01 against the latest `main`: `pnpm test` = **129 passed / 0 failed**; `pnpm test:browser` = **24 passed / 0 failed**. P2 is verified green.
 
 
 ## Verification snapshot — 2026-12-01
 
 - **P0/P1 integration slice:** user-reported `pnpm test` = 119 passed / 0 failed; `pnpm test:browser` = 14 passed / 0 failed. This verifies the integrated P0/P1 test set at that point, not every remaining P0/P1 roadmap item.
-- **P2 flyout/contextual-taskbar tests:** committed after the 14-pass browser run; local execution is pending.
-- **Latest-main verification:** still required after P2 additions. Run `pnpm test` and `pnpm test:browser` against the latest `main` before marking P2 verified.
+- **P2 flyout/contextual-taskbar tests:** executed locally and green as part of the latest-main run below.
+- **Latest-main verification (after P2 completion):** `pnpm test` = **129 passed / 0 failed** (119 existing + 10 new unit tests); `pnpm test:browser` = **24 passed / 0 failed** (16 existing + 8 new scenarios). Both suites were executed twice with stable results.

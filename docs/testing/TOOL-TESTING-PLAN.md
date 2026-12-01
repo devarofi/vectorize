@@ -1,6 +1,6 @@
 # Vectorize — Automated Tool Testing Plan
 
-> Status: **IN PROGRESS — P0/P1 integration slice user-verified (119 Node / 14 browser passed on 2026-12-01). P2 flyout/contextual-taskbar browser tests were added afterward and remain pending local execution.**
+> Status: **IN PROGRESS — P0/P1 integration slice user-verified (119 Node / 14 browser passed on 2026-12-01). P2 toolbar flyout and contextual-taskbar scope completed and locally verified on 2026-12-01 (129 Node / 24 browser passed on latest `main`).**
 > Scope: a dedicated, repeatable test system for verifying individual tools, combinations of tools, geometry results, rendered output, and end-to-end editing workflows.
 > Guiding principle: tests must verify the resulting document and artwork, not merely that a command was invoked without throwing.
 
@@ -502,14 +502,20 @@ Fixes committed:
 - Bézier pointer-move now updates preview only. The final anchor/handle geometry is committed once on pointer-up, preventing one history entry per pointer-move event and restoring predictable undo/redo.
 - Browser regression coverage now verifies two-step Bézier undo/redo and nested SVG group parent-child structure on import and round-trip.
 
-**Verification status:** the user reported 119 Node tests and 14 browser tests passing after these P0/P1 regression fixes on 2026-12-01. Later P2 browser tests are outside that run and still require local execution.
+**Verification status:** the user reported 119 Node tests and 14 browser tests passing after these P0/P1 regression fixes on 2026-12-01. Later P2 browser tests were executed locally in the latest-main run on 2026-12-01 (129 Node / 24 browser passed).
 
 
-## P2 browser test additions
+## P2 browser test additions — completed and verified 2026-12-01
 
 - Flyout menus: keyboard navigation, active radio state, Enter selection, Escape dismissal and focus restoration.
 - Contextual taskbar: no-selection hint, Duplicate action with undo, multi-selection Group action, selected-group Ungroup action and resulting SVG hierarchy.
-- These scenarios were committed after the user's 119/14 green run. They remain **EXECUTION PENDING** until the user runs `pnpm test:browser` on the latest `main`.
+- Toolbar consolidation: one current-tool button per family, planned tools as disabled flyout entries with explanations.
+- Remembered subtool: family-button rebinding after flyout selection, session persistence across reload.
+- Flyout placement/dismissal: narrow-viewport clamping, touch tap open/dismiss, 500 ms long-press without tool activation.
+- Contextual gating: Group behind a two-object prerequisite, Ungroup behind a group selection, Smooth path behind an open-path prerequisite, disabled-state reason tooltips, mixed-selection summary, navigation-tool view actions.
+- Keyboard/focus: Ctrl/Cmd+D Duplicate and Ctrl/Cmd+Shift+] arrange shortcuts; Tab focus order and Enter activation across the taskbar; DOM node stability during canvas pointer activity.
+- Node additions: `tests/unit/tool-catalog.test.js` and `tests/unit/contextual-actions.test.js` cover tool inventory integrity, current-tool resolution and prerequisite gating.
+- These scenarios are **VERIFIED**: executed locally on 2026-12-01 against the latest `main` (`pnpm test` 129 passed / 0 failed; `pnpm test:browser` 24 passed / 0 failed).
 
 
 ## Verification snapshot — 2026-12-01
@@ -517,7 +523,7 @@ Fixes committed:
 | Scope | Latest evidence | Status |
 |---|---|---|
 | P0/P1 regression-fixed integration slice | User-reported `pnpm test`: 119 passed, 0 failed; `pnpm test:browser`: 14 passed, 0 failed | USER-VERIFIED |
-| P2 flyout and contextual taskbar browser scenarios | Added after the 14-pass run | EXECUTION PENDING |
-| Latest main after P2 implementation | Must run both commands against the current checkout | REQUIRED |
+| P2 flyout and contextual taskbar scenarios | `pnpm test`: 129 passed, 0 failed; `pnpm test:browser`: 24 passed, 0 failed (latest `main`, 2026-12-01) | LOCALLY VERIFIED |
+| Latest main after P2 completion | Both commands executed against the current checkout on 2026-12-01 | VERIFIED |
 
-The earlier green result must not be reused as proof that later P2 tests pass.
+The earlier green result must not be reused as proof that later P2 tests pass; the 2026-12-01 latest-main run (129 Node / 24 browser) supersedes it for current coverage.

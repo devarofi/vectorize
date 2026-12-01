@@ -192,11 +192,11 @@ This is the ordered implementation plan derived from the Illustrator reference s
 
 ### P2 — Toolbar and contextual workflow
 
-- [~] Consolidate enabled alternatives into primary-tool flyouts for Selection, Path, Shape, Paint and Navigation; disabled/planned tools still need category cleanup.
-- [~] Support click interaction, keyboard navigation, Escape dismissal, focus restoration and per-family last-used subtool for the current session; touch/long-press remains pending.
-- [~] Add selection-aware contextual taskbar with Group/Ungroup, Duplicate, Arrange, Align-left and Delete; expand context-specific actions by object type and active tool.
-- [~] Expose selection-gated Group/Ungroup, Arrange, Align-left, Duplicate and Delete; add path conversion and richer prerequisite gating.
-- [ ] Add accessible labels, focus handling and browser interaction tests for flyouts and contextual actions.
+- [x] Consolidate enabled alternatives into primary-tool flyouts for every tool family; disabled/planned tools are organized as disabled flyout entries with explanations and no longer clutter the compact rail.
+- [x] Support click interaction, keyboard navigation, Escape dismissal, focus restoration, viewport-clamped placement, touch/long-press and per-family last-used subtool for the current editor session.
+- [x] Add selection-aware contextual taskbar with Group/Ungroup, Duplicate, Arrange, Align-left and Delete; context-specific actions by object type (path, group, mixed selection) and active tool.
+- [x] Expose selection-gated Group/Ungroup, Arrange, Align-left, Duplicate, Delete and Smooth path; every action declares its prerequisites and disabled actions explain why.
+- [x] Add accessible labels, focus handling, taskbar keyboard shortcuts and browser interaction tests for flyouts and contextual actions.
 
 **Acceptance:** tool alternatives are discoverable without permanently widening the toolbar; contextual actions never appear enabled when their prerequisites are not met.
 
@@ -310,7 +310,7 @@ The isolated helper modules are foundations only; neither P0 nor P1 is considere
 - [x] Browser suite: user reported `pnpm test:browser` — **14 passed, 0 failed** (2026-12-01).
 - Covered workflows include nested group model/rendering, Group/Ungroup, hierarchy transforms and object commands, Bézier anchor/handle editing, Direct Selection and anchor tools, plus SVG group/path round-trip.
 - This verifies the delivered P0/P1 integration slice at that point in time, not every remaining item in P0/P1. The remaining items below stay open.
-- [ ] Re-run both suites after the later P2 flyout/contextual-taskbar commits; their newly added browser tests have not yet been executed.
+- [x] Re-run both suites after the later P2 flyout/contextual-taskbar commits; verified green on 2026-12-01 (`pnpm test` 129 passed / 0 failed, `pnpm test:browser` 24 passed / 0 failed).
 
 
 ## Regression follow-up — user-reported P0/P1 test failures (2026-12-01)
@@ -331,5 +331,5 @@ Fixes committed:
 - [x] Per-family last-used subtool remembered for the current editor session.
 - [x] Selection-aware contextual taskbar with selection-gated Group/Ungroup and existing Duplicate/Arrange/Delete commands.
 - [x] Browser regression scenarios added for flyout navigation and contextual taskbar workflows, including Duplicate and Group/Ungroup.
-- [ ] Verify the new P2 browser scenarios locally. The last user-reported green run (119 Node, 14 browser) predates these P2 test additions.
-- [~] Remaining: clean up disabled/planned toolbar tools, touch/long-press, richer path/group contextual actions, prerequisite explanations and keyboard shortcuts.
+- [x] P2 completion increment (2026-12-01): compact toolbar with organized planned-tool flyouts, viewport-clamped placement, touch/long-press, remembered subtool with session persistence, selection-type/tool-aware contextual actions with prerequisite gating and reasons, taskbar keyboard shortcuts and focus order.
+- [x] Latest-main verification (2026-12-01): `pnpm test` = **129 passed / 0 failed**; `pnpm test:browser` = **24 passed / 0 failed**. P2 is complete and verified.

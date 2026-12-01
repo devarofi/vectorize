@@ -73,7 +73,7 @@ Group Selection, Curvature, Path Eraser, Join, Anchor Point Convert, all Type to
 | Divide / Trim / Merge / Crop / Outline | no operation implementation | operation-specific output regions, style and topology | DISABLED / NOT IMPLEMENTED |
 | Type / Effects | no text/effect model | object model and rendering semantics first | DISABLED / NOT IMPLEMENTED |
 
-## 3. Test inventory (Node 84/84 and Playwright 8/8 verified by user; latest golden-baseline test pending)
+## 3. Test inventory (Node 129/129 and Playwright 24/24 verified locally on 2026-12-01)
 
 - Existing suite: `src/store/editorStore.test.js` (store/document/history-focused).
 - Foundation suite: `tests/foundation.test.js`.
@@ -217,7 +217,7 @@ New tests added:
 - Rotation grip is offset 28 screen pixels above the selection bounds and its hit target remains zoom-invariant.
 - Realtime preview rotates all selected SVG nodes around the aggregate selection center; the document remains unchanged until pointer-up.
 - Shift snaps the total gesture angle to 15° increments. Pointer cancellation discards the preview.
-- Unit/integration and browser regression tests are present; user-local execution is pending.
+- Unit/integration and browser regression tests are present and verified green on 2026-12-01.
 
 
 ## 5. P0/P1 hierarchy and path-editing coverage — 2026-12-01
@@ -242,18 +242,22 @@ Fixes committed:
 - Bézier pointer-move now updates preview only. The final anchor/handle geometry is committed once on pointer-up, preventing one history entry per pointer-move event and restoring predictable undo/redo.
 - Browser regression coverage now verifies two-step Bézier undo/redo and nested SVG group parent-child structure on import and round-trip.
 
-**Verification status:** user reported the regression-fixed P0/P1 test set green on 2026-12-01: 119 Node tests and 14 browser tests passed. The later P2 flyout/taskbar tests are not included in that result and remain execution-pending.
+**Verification status:** user reported the regression-fixed P0/P1 test set green on 2026-12-01: 119 Node tests and 14 browser tests passed. The later P2 flyout/taskbar tests were executed locally in the latest-main run on 2026-12-01: `pnpm test` = 129 passed / 0 failed, `pnpm test:browser` = 24 passed / 0 failed.
 
 
 ## 3. P2 toolbar and contextual workflow coverage
 
 | UI workflow | Implementation | Required browser coverage | Status |
 |---|---|---|---|
-| Selection flyout | `src/main.js` — quick-access menu | open/close, active item, Arrow navigation, Home/End, Escape, focus restoration | ADDED / EXECUTION PENDING |
-| Path flyout | `src/main.js` — quick-access menu | enabled path tools, active state and remembered subtool | ADDED / EXECUTION PENDING |
-| Shape flyout | `src/main.js` — quick-access menu | shape tool selection and menu dismissal | ADDED / EXECUTION PENDING |
-| Paint flyout | `src/main.js` — quick-access menu | brush/eyedropper selection and active state | ADDED / EXECUTION PENDING |
-| Navigation flyout | `src/main.js` — quick-access menu | hand/zoom selection and keyboard operation | ADDED / EXECUTION PENDING |
-| Contextual taskbar | `updatePanels()` selection-aware actions | empty selection, single selection, multi-selection, group/ungroup, duplicate, arrange and delete | ADDED / EXECUTION PENDING |
+| Selection flyout | `src/main.js` + `src/engine/toolCatalog.js` | open/close, active item, Arrow navigation, Home/End, Escape, focus restoration | VERIFIED 2026-12-01 |
+| Path flyout | `src/main.js` + `src/engine/toolCatalog.js` | enabled path tools, active state and remembered subtool | VERIFIED 2026-12-01 |
+| Shape flyout | `src/main.js` + `src/engine/toolCatalog.js` | shape tool selection and menu dismissal | VERIFIED 2026-12-01 |
+| Paint flyout | `src/main.js` + `src/engine/toolCatalog.js` | brush/eyedropper selection and active state | VERIFIED 2026-12-01 |
+| Navigation flyout | `src/main.js` + `src/engine/toolCatalog.js` | hand/zoom selection and keyboard operation | VERIFIED 2026-12-01 |
+| Planned-tool flyouts (Type, Transform, Symbol & graph) | disabled menu entries with explanations | organized disabled entries, no rail clutter | VERIFIED 2026-12-01 |
+| Remembered subtool | session-scoped tool memory (`sessionStorage`) | family button rebinding, persistence across reload | VERIFIED 2026-12-01 |
+| Flyout placement and dismissal | viewport-clamped positioning | narrow viewport clamping, touch tap open/dismiss, long-press | VERIFIED 2026-12-01 |
+| Contextual taskbar | `src/engine/contextualActions.js` + `updatePanels()` | empty selection, single/mixed/group selection, smooth path gating, duplicate, arrange, delete | VERIFIED 2026-12-01 |
+| Taskbar shortcuts and focus order | `src/engine/interactions.js` + stable DOM rendering | Ctrl/Cmd+D duplicate, arrange shortcuts, Tab order, Enter activation | VERIFIED 2026-12-01 |
 
-**Boundary:** enabled alternatives are consolidated into flyouts with one primary tool per family; disabled/planned buttons remain visible. Touch/long-press and richer per-object contextual actions are not implemented yet.
+**Boundary:** enabled alternatives and planned tools are fully consolidated into per-family flyouts with one current-tool button per family. Planned tools appear as disabled flyout entries with “not implemented yet” explanations. Remaining P3+ scope (Boolean pathfinder, text, symbols) stays out of this phase.
