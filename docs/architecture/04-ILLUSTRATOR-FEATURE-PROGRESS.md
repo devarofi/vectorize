@@ -731,3 +731,15 @@ The interaction UX contract is now centralized instead of being reimplemented in
 
 - [x] When a shape changes its SVG element type (for example, `rect` to editable `path` during rotation), remove the old SVG node before registering the replacement.
 - [x] Browser regression asserts exactly one canvas node remains for the object after rotation and after undo, preventing stale duplicate `data-id` nodes.
+
+
+## 15. P0/P1 implementation foundations — 2026-12-01
+
+The first isolated foundations for the document hierarchy and direct path editing have been added:
+
+- `src/core/hierarchy.js`: pure nested-node traversal, lookup, flattening, grouping and ungrouping helpers. Grouping preserves sibling order and supports nested group nodes.
+- `tests/unit/hierarchy.test.js`: ordering, nesting, ungroup restoration, visibility filtering and invalid-selection cases.
+- `src/core/pathEditing.js`: pure path-point helpers for anchor movement, optional relative Bézier handles, mirrored handle movement, anchor insertion/removal and cubic Bézier evaluation.
+- `tests/unit/path-editing.test.js`: anchor/handle math and cubic curve tests.
+
+**Integration status: NOT COMPLETE.** These modules are isolated foundations; the existing document schema, store, SVG renderer, hit testing, interaction controller, Layers panel, SVG import/export and browser workflows have not yet been migrated to consume nested groups or Bézier handles. P0 and P1 must remain open until those integrations and regression tests are complete. Existing documents remain unchanged by these additions.
