@@ -48,10 +48,11 @@ export function moveAnchorHandle(points, index, handle, position, { mirrored = f
   return next;
 }
 
-export function insertAnchor(points, segmentIndex, t = 0.5) {
+export function insertAnchor(points, segmentIndex, t = 0.5, { closed = false } = {}) {
   const next = normalizePathPoints(points);
-  if (segmentIndex < 0 || segmentIndex >= next.length - 1) return next;
-  const a = next[segmentIndex], b = next[segmentIndex + 1];
+  const segmentCount = closed ? next.length : next.length - 1;
+  if (segmentIndex < 0 || segmentIndex >= segmentCount || next.length < 2) return next;
+  const a = next[segmentIndex], b = next[(segmentIndex + 1) % next.length];
   const ratio = Math.max(0, Math.min(1, Number(t) || 0));
   const lerp = (p, q) => ({ x: p.x + (q.x - p.x) * ratio, y: p.y + (q.y - p.y) * ratio });
   if (!a.outHandle && !b.inHandle) {
@@ -65,7 +66,7 @@ export function insertAnchor(points, segmentIndex, t = 0.5) {
   const anchor = lerp(r0, r1);
   a.outHandle = q0;
   b.inHandle = q2;
-  next.splice(segmentIndex + 1, 0, { ...anchor, inHandle: r0, outHandle: r1 });
+  next.splice(segmentIndex === next.length - 1 && closed ? next.length : segmentIndex + 1, 0, { ...anchor, inHandle: r0, outHandle: r1 });
   return next;
 }
 
