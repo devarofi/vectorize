@@ -167,7 +167,12 @@ export function patchSelectedStyle(patch) {
   transact('Update style', (draft) => {
     for (const id of ids) {
       const found = findShape(draft, id);
-      if (found) Object.assign(found.shape.style, patch);
+      if (!found) continue;
+      const apply = (node) => {
+        if (node.kind === 'group') node.children.forEach(apply);
+        else Object.assign(node.style, patch);
+      };
+      apply(found.shape);
     }
   });
 }
@@ -203,7 +208,6 @@ export function distributeSelected(axis = 'x') {
 
 
 function shapePointsForTransform(shape) {
-  if (shape.kind === 'group') { (shape.children || []).forEach((child) => transformShapePoints(child, transformPoint)); return; }
   const g = shape.geometry;
   if (shape.kind === 'rect') {
     const rx = Math.min(g.rx || 0, g.width / 2), ry = Math.min(g.ry || 0, g.height / 2);
@@ -233,6 +237,7 @@ function shapePointsForTransform(shape) {
   return g.points.map((point) => ({ ...point }));
 }
 function transformShapePoints(shape, transformPoint) {
+  if (shape.kind === 'group') { (shape.children || []).forEach((child) => transformShapePoints(child, transformPoint)); return; }
   const closed = shape.kind === 'rect' || shape.kind === 'ellipse' || !!shape.geometry.closed;
   shape.geometry = { points: shapePointsForTransform(shape).map(transformPoint), closed };
   shape.kind = 'path';
@@ -380,6 +385,7 @@ export function applyBoxToShape(shape, box) {
   const g = shape.geometry;
   switch (shape.kind) {
     case 'rect': {
+      const sx = g.width === 0 ? 1 : box.width / g.width;
       const sy = g.height === 0 ? 1 : box.height / g.height;
       g.x = box.x; g.y = box.y; g.width = box.width; g.height = box.height;
       if (Number.isFinite(g.rx)) g.rx *= Math.abs(sx);
@@ -468,7 +474,9 @@ export function toggleLayerVisible(layerId) {
   });
   const updatedLayer = doc.peek().layers.find((layer) => layer.id === layerId);
   if (updatedLayer && !updatedLayer.visible) {
-    const hiddenIds = new Set(updatedLayer.shapes.map((shape) => shape.id));
+    const hiddenIds = new Set();
+    const collect = (nodes) => nodes.forEach((node) => { hiddenIds.add(node.id); if (node.kind === 'group') collect(node.children); });
+    collect(updatedLayer.shapes);
     selection.value = selection.peek().filter((id) => !hiddenIds.has(id));
   }
   const active = doc.peek().layers.find((layer) => layer.id === activeLayerId.peek());
