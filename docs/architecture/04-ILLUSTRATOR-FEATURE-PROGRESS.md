@@ -743,3 +743,38 @@ The first isolated foundations for the document hierarchy and direct path editin
 - `tests/unit/path-editing.test.js`: anchor/handle math and cubic curve tests.
 
 **Integration status: NOT COMPLETE.** These modules are isolated foundations; the existing document schema, store, SVG renderer, hit testing, interaction controller, Layers panel, SVG import/export and browser workflows have not yet been migrated to consume nested groups or Bézier handles. P0 and P1 must remain open until those integrations and regression tests are complete. Existing documents remain unchanged by these additions.
+
+
+## 16. P0/P1 editor integration — 2026-12-01
+
+### P0 — nested groups and object hierarchy
+- [x] Extended the document model to accept nested `kind: 'group'` nodes while preserving the existing flat shape schema.
+- [x] Recursive `findShape`, visible primitive flattening, group bounds and recursive document validation.
+- [x] Group/Ungroup store commands preserve sibling stacking order; groups can be nested.
+- [x] Group-aware selection bounds, move/resize preview and commit, rotate, reflect, appearance changes, delete, duplicate and arrange.
+- [x] SVG renderer reconciles nested group nodes and honors ancestor visibility.
+- [x] Layers panel shows nested object rows with visibility and selection controls.
+- [x] Object menu and keyboard shortcuts expose Group/Ungroup.
+- [x] SVG import/export preserves untransformed nested groups.
+- [~] Remaining P0: group lock/isolation, grouping across different parent containers, drag reorder in object tree, and transformed SVG groups.
+
+### P1 — Bézier direct editing
+- [x] Path points preserve absolute `inHandle` and `outHandle` coordinates.
+- [x] SVG rendering/export emits cubic `C` segments; import accepts `M/L/C/Z` path commands.
+- [x] Curve hit-testing follows sampled cubic segments.
+- [x] Direct Selection Tool moves anchors and keeps handle offsets.
+- [x] Anchor Point Tool creates mirrored handles and can move existing handles.
+- [x] Add/Delete Anchor Point tools update paths as single undoable edits.
+- [x] Cubic anchor insertion uses De Casteljau subdivision to preserve the original curve.
+- [x] Anchor and handle overlays are rendered in screen space; path-edit previews do not enter history until pointer-up.
+- [x] Resize, rotate and reflect preserve handle coordinates.
+- [~] Remaining P1: independent handle conversion UX, segment selection, Curvature Tool, keyboard anchor nudging and richer constraints.
+
+### Tests added with this increment
+- `tests/unit/hierarchy.test.js`: nested document validation, recursive lookup and ancestor visibility.
+- `tests/unit/path-editing.test.js`: mirrored handles and curve-preserving anchor insertion.
+- `tests/unit/hit-testing.test.js`: cubic path hit-testing.
+- `tests/integration/editor-workflows.test.js`: group/ungroup, nested transforms, history, duplicate/arrange and Bézier edit history.
+- `tests/browser/editor.spec.js`: group/ungroup UI, anchor/handle editing, Add/Delete Anchor tools, nested group and cubic SVG round-trip.
+
+**Verification:** tests are authored and committed. The user must run `pnpm test` and `pnpm exec playwright test` locally; no pass result is claimed by this remote repository-editing session.
