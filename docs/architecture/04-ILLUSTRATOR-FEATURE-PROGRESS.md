@@ -633,7 +633,7 @@ Added and committed the next Node `node:test` suites:
 
 **Verification status:** the user ran `pnpm test` locally on 2026-11-30 and reported 44/44 passing (0 failures). This verifies the current Node suite, not browser gesture, renderer/export, or full feature coverage.
 
-Still pending: dedicated browser gesture tests for every active toolbar tool, renderer and SVG/PNG export tests, and Boolean geometry tests after a real Boolean engine is implemented.
+Still pending: dedicated browser gesture tests for every active toolbar tool, broader renderer and SVG/PNG edge-case coverage, and Boolean geometry tests after a real Boolean engine is implemented.
 
 
 ### 2026-11-30 — Node test suite verified green
@@ -648,7 +648,7 @@ Still pending: dedicated browser gesture tests for every active toolbar tool, re
 - Added `tests/integration/toolbar-interactions.test.js` against the real InteractionController and editor store with a deterministic synthetic event target; no package dependency was added.
 - Coverage includes every active tool route plus selection move/resize/marquee, additive selection, create previews, pointer cancellation, pan/zoom, keyboard shortcuts, and representative undo behavior.
 - The suite is included in the user's subsequent **84/84 passing** Node run.
-- Native browser event behavior, real SVG renderer output, import/export, and visual regression remain future browser-test work.
+- The original browser suite verifies native mouse/keyboard flows, SVG preview nodes, pointer cancellation, and SVG import/export. Expanded PNG raster/pixel scenarios were added 2026-12-01 and await local execution. Golden screenshot baselines and cross-browser visual diffs remain future work.
 \n\n### 2026-11-30 — Browser test layer added\n\n- Added Playwright + Chromium browser automation with `pnpm test:browser`; the Node `pnpm test` command remains separate.\n- Added real-browser scenarios for editor boot, toolbar availability, mouse-driven rectangle creation and ghost preview, selection handles, move, keyboard undo/redo, ellipse/line-specific previews, pointer-cancel cleanup, and SVG import/export download.\n- Added Playwright Vite webServer configuration and ignored generated test reports/results.\n- User-reported Node test result is now **84/84 passing**.\n- Browser tests are committed but have **not yet been executed locally**; install Chromium and run `pnpm test:browser` before marking this milestone verified. PNG canvas export and screenshot baseline comparisons remain future coverage.\n
 
 ### 2026-11-30 — Playwright browser suite verified
@@ -657,3 +657,13 @@ Still pending: dedicated browser gesture tests for every active toolbar tool, re
 - Verified browser boot and toolbar availability; rectangle live preview, creation, selection, movement and undo/redo; ellipse/line previews; pointer cancellation; and SVG import/export download content.
 - The browser test milestone is verified for these five scenarios. PNG canvas export and screenshot-baseline visual regression remain pending.
 - Boolean/pathfinder operations remain NOT IMPLEMENTED/BLOCKED and are not covered by this result.
+
+
+### 2026-12-01 — PNG export and pixel-level browser tests added
+
+- Hardened PNG export error handling for unavailable 2D contexts, failed image decoding, canvas exceptions, and `toBlob(null)`; temporary SVG object URLs are released on success and failure.
+- Added a browser test that downloads PNG, checks the PNG signature and dimensions, decodes the raster, and verifies artwork/transparent pixels.
+- Added a simulated PNG encoding failure test to verify the failure dialog.
+- Added a screenshot pixel test for the rendered SVG canvas, checking known artwork colors and the white artboard.
+- The expanded Playwright suite is committed but awaits a fresh local run. The previous user-reported 5/5 result applies to the original suite only.
+- Golden screenshot baselines and cross-browser pixel comparisons remain pending.
