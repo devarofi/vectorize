@@ -11,6 +11,8 @@ test('Properties transform edits preserve multi-selection layout and undo/redo',
   const second = createRect(150, 40, 50, 20);
   store.addShape(first);
   store.addShape(second);
+  // Creation replaces the selection; build the multi-selection explicitly.
+  store.select([first.id, second.id]);
 
   assert.deepEqual(store.selectionBounds(), {
     x: 10, y: 20, width: 190, height: 50,
@@ -69,6 +71,8 @@ test('Object commands duplicate, arrange and align without losing selection', ()
   const right = createRect(80, 40, 20, 20);
   store.addShape(left);
   store.addShape(right);
+  // Creation replaces the selection; build the multi-selection explicitly.
+  store.select([left.id, right.id]);
 
   store.alignSelected('top');
   let shapes = store.getSelectedShapes();

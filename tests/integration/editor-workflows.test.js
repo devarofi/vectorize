@@ -109,6 +109,9 @@ test('workflow: hide a layer, select all visible artwork, and restore the layer'
   const foregroundLayer = editor.store.activeLayerId.peek();
   const foreground = ellipse({ id: 'foreground-shape', x: 40, y: 40, width: 60, height: 60 });
   editor.addShape(foreground, foregroundLayer);
+  // Creation replaces the selection; select all artwork first so hiding the
+  // layer demonstrates partial selection removal.
+  editor.store.selectAll();
   editor.store.toggleLayerVisible(foregroundLayer);
   // Hiding a layer removes only objects belonging to that layer from selection.
   assert.deepEqual(editor.selection, ['background-shape']);
