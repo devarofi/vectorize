@@ -305,3 +305,6 @@ kbd { padding: 2px 5px; border: 1px solid #3b475b; border-radius: 4px; color: #c
   font-variant-numeric: tabular-nums;
   vector-effect: non-scaling-stroke;
 }
+
+.ghost-path { fill: rgba(79, 142, 247, .12); }
+.ghost-path-open { fill: none; }
