@@ -1,6 +1,6 @@
 # Vectorize — Automated Tool Testing Plan
 
-> Status: **IN PROGRESS — Node suite: 84/84 passing; Playwright browser suite: 8/8 passing (user-reported 2026-12-01)**
+> Status: **IN PROGRESS — baseline Node and browser suites were user-verified before P0/P1 integration; the newly added P0/P1 tests are awaiting local execution.**
 > Scope: a dedicated, repeatable test system for verifying individual tools, combinations of tools, geometry results, rendered output, and end-to-end editing workflows.
 > Guiding principle: tests must verify the resulting document and artwork, not merely that a command was invoked without throwing.
 
@@ -474,3 +474,21 @@ That 8/8 result covers the PNG/pixel expansion but predates the new golden visua
 - Allowed mismatch ratio: 0.2%. On failure, Playwright attaches both actual and expected PNG images.
 - Chromium is pinned to a 1440 × 1000 viewport and device scale factor 1 for repeatability.
 - New baseline comparison is committed but has not yet been run locally; user verification is pending.
+
+
+## 10. Phase-gated P0/P1 test requirement — 2026-12-01
+
+P0/P1 implementation added dedicated tests for:
+- Recursive group document validation, lookup and ancestor visibility.
+- Group/Ungroup sibling order, nested grouping, transforms, duplicate, arrange and undo/redo.
+- Bézier anchor/handle movement, mirrored handles, De Casteljau insertion and cubic hit-testing.
+- Direct Selection, Anchor Point, Add Anchor and Delete Anchor browser gestures.
+- Nested SVG group and cubic Bézier import/export round-trip.
+
+For every subsequent phase, implementation is not considered complete until:
+1. `pnpm test` passes.
+2. `pnpm exec playwright test` passes for the relevant browser workflows.
+3. Existing regression coverage remains green.
+4. The feature progress and coverage matrix are updated with the actual verification result.
+
+Do not use a prior phase's green result as evidence that newly added tests pass. If the current environment cannot execute the suites, record **TEST PENDING** and request the user's local result rather than claiming success.
