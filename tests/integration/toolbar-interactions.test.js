@@ -225,6 +225,9 @@ test('toolbar: pen commits on Enter and Escape cancels without creating artwork'
     h.useTool('pen');
     h.down({ x: 100, y: 100 });
     h.down({ x: 160, y: 140 });
+    const preview = h.calls.find((call) => call.name === 'showPenPreview');
+    assert.equal(preview.args[2].showAnchors, true);
+    assert.equal(preview.args[2].showCursor, true);
     h.key('keydown', { key: 'Enter' });
     assert.equal(h.shapes().length, 1);
     assert.deepEqual(h.shapes()[0].geometry.points, [{ x: 100, y: 100 }, { x: 160, y: 140 }]);
@@ -259,6 +262,9 @@ test('toolbar: lasso selects objects whose centers fall inside the freeform poly
   h.useTool('lasso');
   h.down({ x: 90, y: 90 });
   h.move({ x: 190, y: 90 });
+  const preview = h.calls.find((call) => call.name === 'showPenPreview');
+  assert.equal(preview.args[2].showAnchors, false);
+  assert.equal(preview.args[2].showCursor, false);
   h.move({ x: 190, y: 190 });
   h.move({ x: 90, y: 190 });
   h.up({ x: 90, y: 90 });
