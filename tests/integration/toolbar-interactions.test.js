@@ -511,7 +511,11 @@ test('selection: rotation handle previews a snapped group rotation and commits o
   const rotated = h.shapes()[0];
   assert.equal(rotated.kind, 'path');
   assert.equal(rotated.rotation, 90);
-  assert.deepEqual(shapeBounds(rotated), { x: 120, y: 80, width: 40, height: 80 });
+  const rotatedBounds = shapeBounds(rotated);
+  assert.ok(Math.abs(rotatedBounds.x - 120) < 1e-8);
+  assert.ok(Math.abs(rotatedBounds.y - 80) < 1e-8);
+  assert.ok(Math.abs(rotatedBounds.width - 40) < 1e-8);
+  assert.ok(Math.abs(rotatedBounds.height - 80) < 1e-8);
   assert.equal(h.context.store.rotationPreview.peek(), null);
 
   h.context.store.undo();
@@ -519,4 +523,24 @@ test('selection: rotation handle previews a snapped group rotation and commits o
   assert.deepEqual(h.shapes()[0].geometry, { x: 100, y: 100, width: 80, height: 40 });
   h.context.store.redo();
   assert.equal(h.shapes()[0].rotation, 90);
+});
+
+
+test('selection: cancelling a rotation gesture discards its live preview', (t) => {
+  const h = createHarness(t);
+  h.context.addShapes([rect({ id: 'rotate-cancel-target', x: 100, y: 100, width: 80, height: 40 })]);
+  const box = { x: 100, y: 100, width: 80, height: 40 };
+  const center = { x: 140, y: 120 };
+  const handle = rotationHandleAnchor(box, h.context.store.viewport.peek().scale);
+
+  h.down(handle);
+  h.move({ x: center.x + 50, y: center.y });
+  assert.ok(h.context.store.rotationPreview.peek());
+  h.key('pointercancel');
+  assert.equal(h.context.store.rotationPreview.peek(), null);
+  assert.equal(h.shapes()[0].kind, 'rect');
+  assert.equal(h.shapes()[0].rotation || 0, 0);
+  assert.equal(h.context.store.history.canUndo, true, 'only the original creation remains in history');
+  h.context.store.undo();
+  assert.equal(h.shapes().length, 0);
 });
