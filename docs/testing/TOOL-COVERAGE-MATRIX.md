@@ -69,7 +69,7 @@ Direct Selection, Group Selection, Curvature, Path Eraser, Join, Anchor Point/Ad
 | Divide / Trim / Merge / Crop / Outline | no operation implementation | operation-specific output regions, style and topology | DISABLED / NOT IMPLEMENTED |
 | Type / Effects | no text/effect model | object model and rendering semantics first | DISABLED / NOT IMPLEMENTED |
 
-## 3. Test inventory (Node 84/84 and Playwright 5/5 verified by user)
+## 3. Test inventory (Node 84/84 and original Playwright 5/5 verified by user; expanded suite pending)
 
 - Existing suite: `src/store/editorStore.test.js` (store/document/history-focused).
 - Foundation suite: `tests/foundation.test.js`.
@@ -92,7 +92,7 @@ The following behaviors still require a real DOM/browser test layer because they
 - Browser SVG import/export and PNG canvas output.
 - Screenshot/pixel regression.
 
-Pure geometry, document validation, store mutations, selection, history, and viewport math should remain Node-testable without a browser. The user's later 84/84 Node run includes the controller suite. Playwright now verifies the listed browser interactions and SVG import/export; PNG canvas output and screenshot/pixel regression remain unverified.
+Pure geometry, document validation, store mutations, selection, history, and viewport math should remain Node-testable without a browser. The user's later 84/84 Node run includes the controller suite. Playwright's original five browser scenarios were user-verified. The suite now additionally contains PNG raster validation and screenshot pixel assertions; these new scenarios await a fresh local run.
 
 ## 5. Audit findings
 
@@ -109,7 +109,7 @@ Pure geometry, document validation, store mutations, selection, history, and vie
 ## 6. Latest execution result — 2026-11-30 (updated)
 
 - `pnpm test`: **84 passed / 84 total**, 0 failed, 0 cancelled, 0 skipped, 0 todo (user-reported local run).
-- Coverage remains partial by design: Node controller behavior is verified. Playwright browser tests for DOM rendering, mouse/keyboard interactions, pointer-cancel cleanup, and SVG import/export passed **5/5** in the user's local run. PNG canvas output and visual regression remain untested.
+- Coverage remains partial by design: Node controller behavior is verified. The original Playwright browser tests for DOM rendering, mouse/keyboard interactions, pointer-cancel cleanup, and SVG import/export passed **5/5** in the user's local run. PNG raster and pixel assertions have since been added and await local execution.
 - Do not interpret the green Node suite as full Illustrator-tool coverage; use the per-tool statuses above as the source of truth.
 
 
@@ -129,7 +129,7 @@ Pure geometry, document validation, store mutations, selection, history, and vie
 - **Status: execution pending.** These tests are Node-level controller tests with synthetic events; they are not a substitute for browser DOM, renderer, or visual regression tests.
 \n\n## 8. Playwright browser coverage — added 2026-11-30\n\n| Browser scenario | Assertions | Status |\n|---|---|---|\n| App boot | Editor shell, canvas, enabled toolbar controls, initial object count | ADDED / EXECUTION PENDING |\n| Rectangle | Native mouse drag, visible ghost rectangle, committed geometry and count | ADDED / EXECUTION PENDING |\n| Selection and transform | Selection outline/handles, move geometry, Ctrl+Z/Ctrl+Y | ADDED / EXECUTION PENDING |\n| Ellipse and Line | Ellipse-specific and line-specific SVG ghost nodes; created shape kinds | ADDED / EXECUTION PENDING |\n| Pointer cancellation | Dispatch pointercancel during drawing; preview hidden and no object committed | ADDED / EXECUTION PENDING |\n| SVG import/export | Upload fixture SVG, inspect imported shapes, download export and inspect markup | ADDED / EXECUTION PENDING |\n| PNG export | Raster dimensions, browser canvas rendering and download | NOT COVERED |\n| Visual regression | Approved screenshots/pixel diffs across supported browsers | NOT COVERED |\n\nRunner: `pnpm test:browser` using `@playwright/test` and Chromium. Install browser once with `pnpm exec playwright install chromium`. The tests are committed but no local Playwright execution result has been reported yet.\n\n\nLatest Node result: user-reported `pnpm test` passed **84/84** on 2026-11-30, including the active toolbar controller tests.
 
-## 9. Browser execution verified — 2026-11-30
+## 9. Original browser execution verified — 2026-11-30
 
 User-reported local command: `pnpm exec playwright test` — **5 passed, 0 failed**.
 
@@ -141,4 +141,17 @@ User-reported local command: `pnpm exec playwright test` — **5 passed, 0 faile
 | Pointer cancellation | Preview cleared and no artwork committed |
 | SVG import/export | Two fixture shapes imported and downloaded SVG content validated |
 
-PNG export and screenshot/pixel visual regression are still NOT COVERED. This browser result does not change the status of unimplemented tools or Boolean/pathfinder operations.
+PNG export and screenshot pixel assertions are now ADDED; expanded execution is pending. Golden screenshot baselines and cross-browser visual diffs remain NOT COVERED. This browser result does not change the status of unimplemented tools or Boolean/pathfinder operations.
+
+
+## 10. PNG and pixel-level browser scenarios — added 2026-12-01
+
+| Scenario | Assertions | Status |
+|---|---|---|
+| PNG export | PNG signature, IHDR dimensions, decoded red/green artwork pixels, transparent background | ADDED / EXECUTION PENDING |
+| PNG encoding failure | Simulated `canvas.toBlob(null)` produces a user-visible failure dialog | ADDED / EXECUTION PENDING |
+| Canvas screenshot pixels | Browser screenshot contains expected artwork colors and white artboard pixels | ADDED / EXECUTION PENDING |
+| Golden screenshot baseline | Approved stored screenshot and pixel-diff threshold | NOT COVERED |
+| Cross-browser visual regression | Compare Chromium, Firefox, and WebKit output | NOT COVERED |
+
+The earlier 5/5 Playwright result verifies only the original five tests. Run `pnpm exec playwright test` after pulling the expanded suite before marking these scenarios verified.
