@@ -117,7 +117,7 @@ The visible toolbar is grouped into logical sections. Implemented tools are wire
 - [x] Default fill/stroke
 - [x] Set selected fill to None
 - [ ] Toolbar customization and tear-off tool groups
-- [ ] Tool flyouts and alternate-tool selection
+- [~] Accessible quick-access flyouts for Selection, Path, Shape, Paint and Navigation tool families; full-toolbar consolidation remains pending
 
 ## 3. Right Properties panel — contextual inspector
 
@@ -789,3 +789,27 @@ Fixes committed:
 - Browser regression coverage now verifies two-step Bézier undo/redo and nested SVG group parent-child structure on import and round-trip.
 
 **Verification status:** source and regression tests are committed; the user-reported failures have not yet been rerun in a local environment. Run `pnpm test` and `pnpm test:browser` before marking this follow-up verified.
+
+
+## P2 implementation update — 2026-12-01
+
+### Delivered in this increment
+- [~] Add flyout quick-access menus for Selection, Path, Shape, Paint and Navigation tool families.
+- [x] Flyout items reflect the active tool and use radio-menu semantics for assistive technology.
+- [x] Support Arrow Up/Down, Home/End, Escape, outside-click dismissal and focus restoration.
+- [x] Remember the last tool selected from each flyout for the current editor session.
+- [~] Keep the full toolbar visible while flyouts are introduced, preserving existing tool discoverability and browser-test selectors. Consolidating the toolbar into primary tools plus flyouts is still required.
+- [x] Add a selection-aware contextual taskbar above the canvas.
+- [x] Expose Group for multi-selection, Ungroup for a selected group, and Duplicate/Arrange/Delete actions for a non-empty selection.
+- [x] Route taskbar actions through existing editor commands so document operations retain their undo/redo behavior.
+- [x] Add browser tests for keyboard flyout navigation, Escape/focus restoration, and contextual Group/Ungroup actions.
+
+### Remaining P2 work
+- [ ] Consolidate related tools into primary toolbar buttons with flyouts instead of showing duplicate quick-access entries.
+- [ ] Complete flyout placement and dismissal behavior for narrow viewports, touch and long-press.
+- [ ] Add remembered subtool behavior to direct toolbar interaction and define persistence scope.
+- [ ] Expand contextual actions by selection type (path, group, mixed selection) and active tool.
+- [ ] Gate every contextual action by exact prerequisites and provide disabled-state explanations where useful.
+- [ ] Add keyboard shortcuts and accessible focus order for the contextual taskbar.
+
+**Status:** P2 is in progress. This increment provides working flyout menus and a contextual action strip, but it does not complete the consolidated Illustrator-style toolbar or the full contextual workflow.
