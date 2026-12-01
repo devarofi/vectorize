@@ -232,3 +232,14 @@ New tests added:
 | Add/Delete Anchor tools | insertion/removal helper tests | store commands/history | browser tool gestures | Added; local run pending |
 
 The P0/P1 tests were added in the implementation commits. They are not verified until the user runs both `pnpm test` and `pnpm test:browser`.
+
+
+## Regression follow-up — user-reported P0/P1 test failures (2026-12-01)
+
+Fixes committed:
+- Direct Selection (`directSelect`) is now declared `active` in the interaction profile catalog; the existing profile test enforces this.
+- SVG renderer now passes the selected-ID set through recursive group rendering. Nested group descendants no longer reference an undefined selection variable; this restores nested `<g data-id>` rendering.
+- Bézier pointer-move now updates preview only. The final anchor/handle geometry is committed once on pointer-up, preventing one history entry per pointer-move event and restoring predictable undo/redo.
+- Browser regression coverage now verifies two-step Bézier undo/redo and nested SVG group parent-child structure on import and round-trip.
+
+**Verification status:** source and regression tests are committed; the user-reported failures have not yet been rerun in a local environment. Run `pnpm test` and `pnpm test:browser` before marking this follow-up verified.
