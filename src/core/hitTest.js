@@ -10,6 +10,28 @@ import { pointInBox, distanceToSegment } from '../utils/geometry.js';
 
 const DEFAULT_TOLERANCE_PX = 6; // screen pixels, converted to world by caller
 
+function cubicPoint(a, b, c, d, t) {
+  const u = 1 - t;
+  return {
+    x: u ** 3 * a.x + 3 * u ** 2 * t * b.x + 3 * u * t ** 2 * c.x + t ** 3 * d.x,
+    y: u ** 3 * a.y + 3 * u ** 2 * t * b.y + 3 * u * t ** 2 * c.y + t ** 3 * d.y,
+  };
+}
+
+function distanceToPathSegment(point, from, to) {
+  if (!from.outHandle && !to.inHandle) return distanceToSegment(point, from, to);
+  const c1 = from.outHandle || from;
+  const c2 = to.inHandle || to;
+  let previous = from;
+  let distance = Infinity;
+  for (let step = 1; step <= 20; step += 1) {
+    const current = cubicPoint(from, c1, c2, to, step / 20);
+    distance = Math.min(distance, distanceToSegment(point, previous, current));
+    previous = current;
+  }
+  return distance;
+}
+
 /**
  * Is `point` (world) inside/touching `shape`?
  * @param {Shape} shape
@@ -47,9 +69,9 @@ export function hitShape(shape, point, tol) {
       // Filled closed path: bbox approximation + even-odd raycast is overkill
       // for the MVP; use segment proximity, plus bbox interior when filled.
       for (let i = 0; i < pts.length - 1; i++) {
-        if (distanceToSegment(point, pts[i], pts[i + 1]) <= strokeTol) return true;
+        if (distanceToPathSegment(point, pts[i], pts[i + 1]) <= strokeTol) return true;
       }
-      if (g.closed && distanceToSegment(point, pts[pts.length - 1], pts[0]) <= strokeTol) return true;
+      if (g.closed && distanceToPathSegment(point, pts[pts.length - 1], pts[0]) <= strokeTol) return true;
       if (shape.style.fill && g.closed) {
         return pointInBox(point, shapeBounds(shape), tol) && pointInPolygon(point, pts);
       }
