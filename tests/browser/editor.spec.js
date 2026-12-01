@@ -482,7 +482,10 @@ test('selection rotation handle rotates the selected object and supports undo', 
   await page.mouse.up();
 
   await expect(object).toHaveJSProperty('tagName', 'path');
+  const objectId = await object.getAttribute('data-id');
+  await expect(page.locator(`#editor-canvas [data-id="${objectId}"]`)).toHaveCount(1);
   await expect(object).toHaveAttribute('d', /M/);
   await page.keyboard.press('Control+z');
   await expect(object).toHaveJSProperty('tagName', 'rect');
+  await expect(page.locator(`#editor-canvas [data-id="${objectId}"]`)).toHaveCount(1);
 });
