@@ -32,14 +32,19 @@ export function findNode(nodes, id) {
 
 export function flattenNodes(nodes, { includeGroups = false, visibleOnly = true } = {}) {
   const result = [];
-  walkNodes(nodes, (node) => {
-    if (visibleOnly && node.visible === false) return;
-    if (isGroup(node)) {
-      if (includeGroups) result.push(node);
-      return;
+  const visit = (items, ancestorsVisible = true) => {
+    for (const node of items || []) {
+      const visible = ancestorsVisible && node.visible !== false;
+      if (visibleOnly && !visible) continue;
+      if (isGroup(node)) {
+        if (includeGroups) result.push(node);
+        visit(node.children, visible);
+      } else {
+        result.push(node);
+      }
     }
-    result.push(node);
-  });
+  };
+  visit(nodes);
   return result;
 }
 
