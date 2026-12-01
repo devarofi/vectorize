@@ -596,11 +596,7 @@ export function setDocumentSize(width, height) {
   resetView();
 }
 
-/**
- * Reorder a shape within the flat z-order. `dir` = +1 brings forward,
- * -1 sends backward. Implemented across layers by swapping with the
- * neighbouring visible shape in document order.
- */
+/** Reorder a shape within its current layer or group sibling stack. */
 export function moveShapeZ(shapeId, dir) {
   transact(dir > 0 ? 'Bring forward' : 'Send backward', (draft) => {
     const found = findShape(draft, shapeId);
