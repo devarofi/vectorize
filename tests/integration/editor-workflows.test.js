@@ -181,3 +181,67 @@ test('workflow: deleting selection is undoable and restores original identities'
   editor.redo();
   assertShapeCount(editor.document, 0);
 });
+
+
+test('workflow: group and ungroup preserve nested order, selection, transforms and history', () => {
+  const editor = createEditorTestContext();
+  const first = rect({ id: 'group-first', x: 10, y: 20, width: 30, height: 20 });
+  const second = ellipse({ id: 'group-second', x: 60, y: 30, width: 20, height: 20 });
+  const third = rect({ id: 'group-third', x: 110, y: 40, width: 25, height: 25 });
+  editor.addShapes([first, second, third]);
+
+  editor.store.select([first.id, second.id]);
+  assert.equal(editor.store.groupSelected('Pair'), true);
+  const groupId = editor.selection[0];
+  let group = editor.document.layers[0].shapes.find((node) => node.id === groupId);
+  assert.equal(group.kind, 'group');
+  assert.deepEqual(group.children.map((node) => node.id), [first.id, second.id]);
+  assert.equal(editor.document.layers[0].shapes.at(-1).id, third.id);
+
+  editor.store.select([groupId, third.id]);
+  assert.equal(editor.store.groupSelected('Nested'), true);
+  const outerId = editor.selection[0];
+  const outer = editor.document.layers[0].shapes[0];
+  assert.equal(outer.id, outerId);
+  assert.equal(outer.children[0].kind, 'group');
+
+  editor.store.setSelectionBounds({ x: 20, y: 30, width: 190, height: 90 });
+  const moved = editor.document.layers[0].shapes[0];
+  assert.deepEqual(
+    { x: moved.children[0].children[0].geometry.x, y: moved.children[0].children[0].geometry.y },
+    { x: 20, y: 30 },
+  );
+  editor.undo();
+  assert.equal(editor.document.layers[0].shapes[0].id, outerId);
+  editor.redo();
+  assert.equal(editor.document.layers[0].shapes[0].children[0].children[0].geometry.x, 20);
+
+  assert.equal(editor.store.ungroupSelected(), true);
+  assert.deepEqual(editor.document.layers[0].shapes.map((node) => node.id), [groupId, third.id]);
+  assert.deepEqual(editor.selection, [groupId, third.id]);
+  editor.undo();
+  assert.equal(editor.document.layers[0].shapes[0].id, outerId);
+  editor.redo();
+  assert.deepEqual(editor.document.layers[0].shapes.map((node) => node.id), [groupId, third.id]);
+  assertDocumentValid(editor.document);
+  assertUniqueDocumentIds(editor.document);
+});
+
+test('workflow: grouping rejects selections from different parent containers without mutation', () => {
+  const editor = createEditorTestContext();
+  const a = rect({ id: 'cross-parent-a' });
+  const b = rect({ id: 'cross-parent-b', x: 80 });
+  const c = rect({ id: 'cross-parent-c', x: 160 });
+  editor.addShapes([a, b, c]);
+  editor.store.select([a.id, b.id]);
+  editor.store.groupSelected();
+  const groupId = editor.selection[0];
+  editor.store.select([groupId, c.id]);
+  // Both are siblings at this level and can be nested safely.
+  assert.equal(editor.store.groupSelected(), true);
+  const outer = editor.document.layers[0].shapes[0];
+  editor.store.select([outer.children[0].id, a.id]);
+  const before = editor.snapshot();
+  assert.equal(editor.store.groupSelected(), false);
+  assert.deepEqual(editor.document, before);
+});
