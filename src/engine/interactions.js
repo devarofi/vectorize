@@ -228,8 +228,9 @@ export class InteractionController {
         const points = pathShape.geometry.points;
         let segment = null;
         let nearest = tolerance;
-        for (let index = 0; index < points.length - 1; index += 1) {
-          const from = points[index], to = points[index + 1];
+        const segmentCount = pathShape.geometry.closed ? points.length : points.length - 1;
+        for (let index = 0; index < segmentCount; index += 1) {
+          const from = points[index], to = points[(index + 1) % points.length];
           const c1 = from.outHandle || from, c2 = to.inHandle || to;
           for (let step = 1; step <= 40; step += 1) {
             const t = step / 40;
