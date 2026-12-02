@@ -30,7 +30,7 @@ import { createViewport, fitViewport, panBy, zoomAt } from '../core/viewport.js'
 import { nextId } from '../core/id.js';
 import { allShapes } from '../core/document.js';
 import { normalizePathPoints, moveAnchor, moveAnchorHandle, insertAnchor, removeAnchor } from '../core/pathEditing.js';
-import { shapeToRings, combineRings } from '../core/booleans.js';
+import { shapeToRings, combineRings, booleanOp, divideOperands, trimOperands, cropOperands, outlineSegments, interiorProbePoint, pointInRings } from '../core/booleans.js';
 
 /* ------------------------------------------------------------------ */
 /* Reactive states                                                     */
@@ -78,6 +78,9 @@ export const transformAnchor = stateOf('center'); // top-left|top|top-right|left
 
 /** Alignment target: aggregate selection bounds, key object or artboard. */
 export const alignTarget = stateOf('selection'); // selection|keyObject|artboard
+
+/** Explicit key object for alignment (shape id within the selection). */
+export const keyObjectId = stateOf(null);
 
 /** Isolation mode target (group id). UI state — not serialised. */
 export const isolationId = stateOf(null);
@@ -783,8 +786,9 @@ export function alignSelected(mode) {
   const target = alignTarget.peek();
   if (!shapes.length) return;
   if (shapes.length < 2 && target !== 'artboard') return;
-  const keyShape = target === 'keyObject' && shapes.length >= 2 ? shapes[shapes.length - 1] : null;
-  const movable = keyShape ? shapes.slice(0, -1) : shapes;
+  const keyed = keyObjectId.peek() && shapes.find((shape) => shape.id === keyObjectId.peek());
+  const keyShape = target === 'keyObject' && shapes.length >= 2 ? (keyed || shapes[shapes.length - 1]) : null;
+  const movable = keyShape ? shapes.filter((shape) => shape !== keyShape) : shapes;
   const bounds = target === 'artboard'
     ? { x: 0, y: 0, width: doc.peek().width, height: doc.peek().height }
     : keyShape ? shapeBounds(keyShape) : boundsOf(shapes);
@@ -805,6 +809,37 @@ export function alignSelected(mode) {
       applyBoxToShape(found.shape, next);
     }
   });
+}
+
+export function renameShape(shapeId, name) {
+  const clean = String(name || '').trim().slice(0, 120);
+  if (!clean) return false;
+  const found = findShape(doc.peek(), shapeId);
+  if (!found) return false;
+  transact('Rename object', (draft) => {
+    const node = findShape(draft, shapeId)?.shape;
+    if (node) node.name = clean;
+  });
+  statusText.value = `Renamed to ${clean}`;
+  return true;
+}
+
+/** Declare one selected object as the key object for align-to-key-object. */
+export function setKeyObject(shapeId) {
+  if (!shapeId) {
+    keyObjectId.value = null;
+    statusText.value = 'Key object cleared';
+    return true;
+  }
+  if (!selection.peek().includes(shapeId)) {
+    statusText.value = 'Key object must be part of the selection';
+    return false;
+  }
+  keyObjectId.value = shapeId;
+  setAlignTarget('keyObject');
+  const name = findShape(doc.peek(), shapeId)?.shape.name || 'object';
+  statusText.value = `${name} is the key object — alignment uses its bounds`;
+  return true;
 }
 
 /** Replace the active document after validating a JSON import payload. */
@@ -1251,12 +1286,17 @@ const PATHFINDER_OPS = {
   'minus-front': { op: 'minus', label: 'Minus Front' },
   intersect: { op: 'intersect', label: 'Intersect' },
   exclude: { op: 'exclude', label: 'Exclude' },
+  divide: { op: 'divide', label: 'Divide' },
+  trim: { op: 'trim', label: 'Trim' },
+  merge: { op: 'merge', label: 'Merge' },
+  crop: { op: 'crop', label: 'Crop' },
+  outline: { op: 'outline', label: 'Outline' },
 };
 
 /** Shared preconditions + replacement for Pathfinder and compound commands. */
-function collectBooleanOperands() {
+function collectBooleanOperands(minOperands = 2) {
   const ids = selection.peek();
-  if (ids.length < 2) return { error: 'Select two or more objects first' };
+  if (ids.length < minOperands) return { error: `Select ${minOperands === 2 ? 'two or more' : 'an'} object${minOperands === 2 ? 's' : ''} first` };
   const located = ids.map((id) => findShape(doc.peek(), id));
   if (located.some((item) => !item)) return { error: 'Selection contains missing objects' };
   if (located.some((item) => item.shape.kind === 'group')) return { error: 'Flatten groups before combining shapes' };
@@ -1265,12 +1305,15 @@ function collectBooleanOperands() {
   const operands = located.map((item) => shapeToRings(item.shape));
   const rejected = operands.find((result) => !result.ok);
   if (rejected) return { error: rejected.reason };
-  return { ids, located, operandRings: operands.map((result) => result.rings) };
+  const stacked = located
+    .map((item, index) => ({ item, rings: operands[index].rings }))
+    .sort((a, b) => a.item.shapeIndex - b.item.shapeIndex);
+  return { ids, located, operandRings: operands.map((result) => result.rings), stacked };
 }
 
-/** Replace all operands with one result node at the topmost operand position. */
-function replaceOperandsWith(ids, result, label) {
-  const resultId = result.id;
+/** Replace all operands with the given result nodes at the topmost position. */
+function replaceOperandsWithMany(ids, results, label) {
+  const resultIds = results.map((result) => result.id);
   transact(label, (draft) => {
     const items = ids.map((id) => findShape(draft, id)).filter(Boolean);
     if (!items.length) return;
@@ -1281,9 +1324,14 @@ function replaceOperandsWith(ids, result, label) {
       const at = list.indexOf(item.shape);
       if (at >= 0) list.splice(at, 1);
     }
-    list.splice(Math.min(Math.max(0, topIndex - removedBelow), list.length), 0, result);
+    list.splice(Math.min(Math.max(0, topIndex - removedBelow), list.length), 0, ...results);
   });
-  selection.value = [resultId];
+  selection.value = resultIds;
+}
+
+/** Replace all operands with one result node at the topmost operand position. */
+function replaceOperandsWith(ids, result, label) {
+  replaceOperandsWithMany(ids, [result], label);
 }
 
 /**
@@ -1294,18 +1342,140 @@ function replaceOperandsWith(ids, result, label) {
 export function pathfinderOp(kind) {
   const spec = PATHFINDER_OPS[kind];
   if (!spec) return false;
-  const ready = collectBooleanOperands();
+  const ready = collectBooleanOperands(kind === 'outline' ? 1 : 2);
   if (ready.error) { statusText.value = `Pathfinder: ${ready.error}`; return false; }
-  const resultRings = combineRings(spec.op, ready.operandRings);
+  const stacked = ready.stacked; // bottom-to-top operands with their shapes
+  if (spec.op === 'outline') return runOutline(ready, spec.label);
+  if (spec.op === 'divide') return runDivide(ready, spec.label);
+  if (spec.op === 'trim') return runTrim(ready, spec.label);
+  if (spec.op === 'merge') return runMerge(ready, spec.label);
+  if (spec.op === 'crop') return runCrop(ready, spec.label);
+  const resultRings = combineRings(spec.op, stacked.map((entry) => entry.rings));
   if (!resultRings.length) {
     statusText.value = `${spec.label} produced empty geometry — nothing changed`;
     return false;
   }
-  const topmost = ready.located.reduce((best, item) => (item.shapeIndex > best.shapeIndex ? item : best), ready.located[0]);
-  const result = createCompound(resultRings.map((points) => ({ points, closed: true })), { ...topmost.shape.style });
+  const topmost = stacked[stacked.length - 1];
+  const result = createCompound(resultRings.map((points) => ({ points, closed: true })), { ...topmost.item.shape.style });
   result.name = spec.label;
   replaceOperandsWith(ready.ids, result, `Pathfinder ${spec.label}`);
   statusText.value = `${spec.label} applied`;
+  return true;
+}
+
+/** Shape from one result ring set: a path for one ring, a compound for more. */
+function ringsToShape(rings, style, name) {
+  if (rings.length === 1) return createPath(rings[0], { closed: true }, { ...style });
+  const shape = createCompound(rings.map((points) => ({ points, closed: true })), { ...style });
+  shape.name = name;
+  return shape;
+}
+
+/** Topmost operand style covering a probe point (Divide style attribution). */
+function styleAtPoint(stacked, point) {
+  if (!point) return { ...stacked[stacked.length - 1].item.shape.style };
+  for (let i = stacked.length - 1; i >= 0; i -= 1) {
+    if (pointInRings(point, stacked[i].rings)) return { ...stacked[i].item.shape.style };
+  }
+  return { ...stacked[stacked.length - 1].item.shape.style };
+}
+
+function runDivide(ready, label) {
+  const parts = divideOperands(ready.stacked.map((entry) => entry.rings));
+  if (!parts.length) {
+    statusText.value = `${label} produced empty geometry — nothing changed`;
+    return false;
+  }
+  const results = parts.map((rings) => {
+    const shape = ringsToShape(rings, styleAtPoint(ready.stacked, interiorProbePoint(rings)), label);
+    shape.name = label;
+    return shape;
+  });
+  replaceOperandsWithMany(ready.ids, results, `Pathfinder ${label}`);
+  statusText.value = `${label} produced ${results.length} ${results.length === 1 ? 'region' : 'regions'}`;
+  return true;
+}
+
+function runTrim(ready, label) {
+  const stacked = ready.stacked;
+  const surviving = trimOperands(stacked.map((entry) => entry.rings));
+  if (!surviving.length) {
+    statusText.value = `${label} hid every operand — nothing changed`;
+    return false;
+  }
+  const results = surviving.map((rings, index) => {
+    const shape = ringsToShape(rings, stacked[index].item.shape.style, label);
+    shape.name = label;
+    return shape;
+  });
+  replaceOperandsWithMany(ready.ids, results, `Pathfinder ${label}`);
+  statusText.value = `${label} applied`;
+  return true;
+}
+
+function runMerge(ready, label) {
+  const stacked = ready.stacked;
+  const surviving = trimOperands(stacked.map((entry) => entry.rings));
+  const groups = [];
+  const styleKey = (style) => JSON.stringify([style.fill, style.stroke, style.strokeWidth, style.opacity]);
+  surviving.forEach((rings, index) => {
+    const style = stacked[index].item.shape.style;
+    const existing = groups.find((group) => group.key === styleKey(style));
+    if (existing) existing.rings = booleanOp('unite', existing.rings, rings);
+    else groups.push({ key: styleKey(style), style, rings });
+  });
+  const results = groups.filter((group) => group.rings.length).map((group) => {
+    const shape = ringsToShape(group.rings, group.style, label);
+    shape.name = label;
+    return shape;
+  });
+  if (!results.length) {
+    statusText.value = `${label} hid every operand — nothing changed`;
+    return false;
+  }
+  replaceOperandsWithMany(ready.ids, results, `Pathfinder ${label}`);
+  statusText.value = `${label} applied`;
+  return true;
+}
+
+function runCrop(ready, label) {
+  const stacked = ready.stacked;
+  const sets = cropOperands(stacked.map((entry) => entry.rings));
+  if (!sets.length) {
+    statusText.value = `${label} produced empty geometry — nothing changed`;
+    return false;
+  }
+  const baseStyle = stacked[0].item.shape.style; // bottom artwork keeps its appearance
+  const results = sets.map((rings) => {
+    const shape = ringsToShape(rings, baseStyle, label);
+    shape.name = label;
+    return shape;
+  });
+  replaceOperandsWithMany(ready.ids, results, `Pathfinder ${label}`);
+  statusText.value = `${label} applied`;
+  return true;
+}
+
+function runOutline(ready, label) {
+  const topmost = ready.stacked[ready.stacked.length - 1].item.shape.style;
+  const segments = outlineSegments(ready.stacked.map((entry) => entry.rings));
+  if (!segments.length) {
+    statusText.value = `${label} produced empty geometry — nothing changed`;
+    return false;
+  }
+  const stroke = topmost.stroke || topmost.fill || '#000000';
+  const results = segments.map(([a, b]) => {
+    const shape = createPath([a, b], { closed: false }, {
+      ...topmost,
+      fill: null,
+      stroke,
+      strokeWidth: Math.max(topmost.strokeWidth || 1, 1),
+    });
+    shape.name = label;
+    return shape;
+  });
+  replaceOperandsWithMany(ready.ids, results, `Pathfinder ${label}`);
+  statusText.value = `${label} produced ${results.length} ${results.length === 1 ? 'edge' : 'edges'}`;
   return true;
 }
 

@@ -336,6 +336,12 @@ export class InteractionController {
     // 2. Shape hit?
     const hit = hitTest(shapes, point, 6, vp.scale);
     if (hit) {
+      // Ctrl/Cmd+click on a selected object declares it the key object.
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && selIds.includes(hit.id)) {
+        store.setKeyObject(hit.id);
+        this.renderer.render();
+        return;
+      }
       const additive = e.shiftKey;
       let ids = selIds.slice();
       const hitPath = findShape(doc, hit.id)?.path || [];

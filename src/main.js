@@ -149,6 +149,11 @@ const COMMAND_LIST = [
   ['pf-minus', 'Pathfinder: Minus front'],
   ['pf-intersect', 'Pathfinder: Intersect'],
   ['pf-exclude', 'Pathfinder: Exclude'],
+  ['pf-divide', 'Pathfinder: Divide into regions'],
+  ['pf-trim', 'Pathfinder: Trim hidden parts'],
+  ['pf-merge', 'Pathfinder: Merge same-style areas'],
+  ['pf-crop', 'Pathfinder: Crop with the top object'],
+  ['pf-outline', 'Pathfinder: Outline into edges'],
   ['make-compound', 'Make compound path'],
   ['release-compound', 'Release compound path'],
   ['make-clipping', 'Make clipping mask'],
@@ -281,7 +286,7 @@ function renderEditor() {
                 <button type="button" data-align="left" title="Align left">⇤</button><button type="button" data-align="center-x" title="Horizontal center">↔</button><button type="button" data-align="right" title="Align right">⇥</button>
                 <button type="button" data-align="top" title="Align top">⇡</button><button type="button" data-align="center-y" title="Vertical center">↕</button><button type="button" data-align="bottom" title="Align bottom">⇣</button>
               </div>
-              <div class="property-row"><label for="align-target">Align to</label><select id="align-target" class="compact-select"><option value="selection">Selection bounds</option><option value="artboard">Artboard</option></select></div>
+              <div class="property-row"><label for="align-target">Align to</label><select id="align-target" class="compact-select"><option value="selection">Selection bounds</option><option value="keyObject">Key object</option><option value="artboard">Artboard</option></select></div>
               <div class="icon-action-grid distribute-grid">
                 <button type="button" data-distribute="x" title="Distribute horizontal spacing">⇹</button><button type="button" data-distribute="y" title="Distribute vertical spacing">⇳</button><button type="button" data-distribute="x" title="Distribute horizontal spacing">☷</button>
               </div>
@@ -290,7 +295,7 @@ function renderEditor() {
             <section class="panel-section selection-properties" id="pathfinder-properties">
               <div class="section-heading"><h3>Pathfinder</h3><button class="panel-more" type="button" title="More pathfinder options" disabled>···</button></div>
               <div class="icon-action-grid pathfinder-grid">
-                <button type="button" data-action="pf-unite" title="Unite shapes">◧</button><button type="button" data-action="pf-minus" title="Minus front">◩</button><button type="button" data-action="pf-intersect" title="Intersect">◪</button><button type="button" data-action="pf-exclude" title="Exclude">▧</button><button type="button" data-action="make-compound" title="Make compound path (Ctrl+8)">❐</button><button type="button" data-action="release-compound" title="Release compound path">⎌</button><button type="button" data-action="make-clipping" title="Make clipping mask (Ctrl+Alt+7)">◫</button><button type="button" data-action="release-clipping" title="Release clipping mask">⎅</button>
+                <button type="button" data-action="pf-unite" title="Unite shapes">◧</button><button type="button" data-action="pf-minus" title="Minus front">◩</button><button type="button" data-action="pf-intersect" title="Intersect">◪</button><button type="button" data-action="pf-exclude" title="Exclude">▧</button><button type="button" data-action="pf-divide" title="Divide into regions">⬒</button><button type="button" data-action="pf-trim" title="Trim hidden parts">✂</button><button type="button" data-action="pf-merge" title="Merge same-style areas">⧉</button><button type="button" data-action="pf-crop" title="Crop with the top object">⬓</button><button type="button" data-action="pf-outline" title="Outline into edges">⌗</button><button type="button" data-action="make-compound" title="Make compound path (Ctrl+8)">❐</button><button type="button" data-action="release-compound" title="Release compound path">⎌</button><button type="button" data-action="make-clipping" title="Make clipping mask (Ctrl+Alt+7)">◫</button><button type="button" data-action="release-clipping" title="Release clipping mask">⎅</button>
               </div>
             </section>
 
@@ -555,6 +560,11 @@ function renderEditor() {
       case 'pf-minus': store.pathfinderOp('minus'); break;
       case 'pf-intersect': store.pathfinderOp('intersect'); break;
       case 'pf-exclude': store.pathfinderOp('exclude'); break;
+      case 'pf-divide': store.pathfinderOp('divide'); break;
+      case 'pf-trim': store.pathfinderOp('trim'); break;
+      case 'pf-merge': store.pathfinderOp('merge'); break;
+      case 'pf-crop': store.pathfinderOp('crop'); break;
+      case 'pf-outline': store.pathfinderOp('outline'); break;
       case 'make-compound': store.makeCompoundPath(); break;
       case 'release-compound': store.releaseCompoundPath(); break;
       case 'make-clipping': store.makeClippingMask(); break;
@@ -901,6 +911,7 @@ function updatePanels() {
         <button type="button" class="layer-object-visibility" data-object-visible="${escapeHtml(node.id)}" aria-label="Toggle ${escapeHtml(node.name)} visibility">${node.visible ? '◉' : '○'}</button>
         <button type="button" class="layer-object-select" data-object-select="${escapeHtml(node.id)}" aria-label="Select ${escapeHtml(node.name)}"><span class="layer-object-kind">${isGroup ? '▱' : '◇'}</span>${escapeHtml(node.name)}</button>
         <button type="button" class="layer-object-lock" data-object-lock="${escapeHtml(node.id)}" title="Lock or unlock" aria-label="Lock or unlock ${escapeHtml(node.name)}">${node.locked ? '🔒' : '🔓'}</button>
+        <button type="button" class="layer-object-rename" data-object-rename="${escapeHtml(node.id)}" title="Rename object" aria-label="Rename ${escapeHtml(node.name)}">✎</button>
       </div>${children}`;
     };
     const layerHtml = documentLayers.slice().reverse().map((layer) => `
@@ -925,6 +936,12 @@ function updatePanels() {
     }));
     layerList.querySelectorAll('[data-object-lock]').forEach((button) => button.addEventListener('click', () => {
       store.toggleShapeLock(button.dataset.objectLock); scheduleRender();
+    }));
+    layerList.querySelectorAll('[data-object-rename]').forEach((button) => button.addEventListener('click', () => {
+      const found = findShape(store.doc.peek(), button.dataset.objectRename);
+      const name = prompt('Object name', found?.shape.name || '');
+      if (name && name.trim()) store.renameShape(button.dataset.objectRename, name);
+      scheduleRender();
     }));
     // Drag-reorder object rows: dropping on a group inserts into it at the
     // end; dropping on a sibling inserts before that sibling in its parent.
@@ -1096,6 +1113,11 @@ function updatePanels() {
   gate('[data-action="pf-minus"]', booleanReady);
   gate('[data-action="pf-intersect"]', booleanReady);
   gate('[data-action="pf-exclude"]', booleanReady);
+  gate('[data-action="pf-divide"]', booleanReady);
+  gate('[data-action="pf-trim"]', booleanReady);
+  gate('[data-action="pf-merge"]', booleanReady);
+  gate('[data-action="pf-crop"]', booleanReady);
+  gate('[data-action="pf-outline"]', shapes.filter((shape) => shape.kind !== 'group' && shape.kind !== 'line').length >= 1);
   gate('[data-action="make-compound"]', pathReady);
   gate('[data-action="release-compound"]', compoundReady);
   gate('[data-action="make-clipping"]', clipReady);
