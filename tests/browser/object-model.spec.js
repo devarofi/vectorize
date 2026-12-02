@@ -123,3 +123,47 @@ test('object rows support renaming through the Layers panel', async ({ page }) =
   await expect(page.locator('.layer-object-select').first()).toContainText('Battle Star');
   await expect(page.locator('#status-text')).toContainText('Renamed to Battle Star');
 });
+
+test('Shape Builder merges clicked regions into one shape on Enter', async ({ page }) => {
+  await page.goto('/');
+  await drawRect(page, 180, 160, 140, 120);
+  await drawRect(page, 260, 220, 140, 120);
+  await page.keyboard.press('Control+a');
+  await page.keyboard.press('Shift+M');
+
+  const box = await page.locator('#editor-canvas').boundingBox();
+  // Overlapping area of the two drawn rectangles.
+  await page.mouse.click(box.x + 290, box.y + 250);
+  await expect(page.locator('#status-text')).toContainText('1 region(s) queued');
+  // Queue the first rectangle's exclusive region too.
+  await page.mouse.click(box.x + 210, box.y + 190);
+  await expect(page.locator('#status-text')).toContainText('2 region(s) queued');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#status-text')).toContainText('merged 2 region(s)');
+  await expect(page.locator('#layer-list .layer-object-row')).toHaveCount(1);
+  await page.keyboard.press('Control+z');
+  await expect(page.locator('#layer-list .layer-object-row')).toHaveCount(2);
+});
+
+test('Shape Builder Alt-click removes a region and Escape cancels the queue', async ({ page }) => {
+  await page.goto('/');
+  await drawRect(page, 180, 160, 140, 120);
+  await drawRect(page, 260, 220, 140, 120);
+  await page.keyboard.press('Control+a');
+  await page.keyboard.press('Shift+M');
+  const box = await page.locator('#editor-canvas').boundingBox();
+
+  // Queue one region, then cancel with Escape — the document is untouched.
+  await page.mouse.click(box.x + 290, box.y + 250);
+  await expect(page.locator('#status-text')).toContainText('queued');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#status-text')).toContainText('discarded');
+  await expect(page.locator('#layer-list .layer-object-row')).toHaveCount(2);
+
+  // Alt-click erases the overlapping region from the artwork immediately.
+  await page.keyboard.down('Alt');
+  await page.mouse.click(box.x + 290, box.y + 250);
+  await page.keyboard.up('Alt');
+  await expect(page.locator('#status-text')).toContainText('region removed');
+  await expect(page.locator('#layer-list .layer-object-row')).toHaveCount(1);
+});
