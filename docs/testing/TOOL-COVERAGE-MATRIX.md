@@ -73,7 +73,7 @@ Group Selection, Curvature, Path Eraser, Join, Anchor Point Convert, all Type to
 | Divide / Trim / Merge / Crop / Outline | no operation implementation | operation-specific output regions, style and topology | DISABLED / NOT IMPLEMENTED |
 | Type / Effects | no text/effect model | object model and rendering semantics first | DISABLED / NOT IMPLEMENTED |
 
-## 3. Test inventory (Node 129/129 and Playwright 24/24 verified locally on 2026-12-01)
+## 3. Test inventory (Node 152/152 and Playwright 32/32 verified locally on 2026-12-01)
 
 - Existing suite: `src/store/editorStore.test.js` (store/document/history-focused).
 - Foundation suite: `tests/foundation.test.js`.
@@ -82,6 +82,9 @@ Group Selection, Curvature, Path Eraser, Join, Anchor Point Convert, all Type to
 - Viewport suite: `tests/unit/viewport.test.js` (coordinate conversion, pan, anchored zoom, clamping, wheel factor).
 - Editor workflow suite: `tests/integration/editor-workflows.test.js` (primitive creation, appearance, duplicate/align/distribute/arrange, layers, smooth, transform, delete, history).
 - Toolbar interaction suite: `tests/integration/toolbar-interactions.test.js` (controller-level synthetic pointer/keyboard events for all currently active tool routes, selection gestures, preview calls, cancellation, pan/zoom, and history).
+- Boolean geometry suite: `tests/unit/booleans.test.js` (cubic flattening, Unite/Minus/Intersect/Exclude, even-odd holes, combineRings).
+- SVG transform suite: `tests/unit/svg-transform.test.js` (transform-list parsing, matrix composition, axis-aligned vs rotated shape application).
+- Advanced commands suite: `tests/integration/advanced-commands.test.js` (nine-point anchors, shear, Transform Each/Again, align targets, locks, isolation, moveShapeTo, Pathfinder, compound paths, clipping masks).
 - Shared helpers: `tests/helpers/editorTestContext.js`, `shapeFactory.js`, `geometryAssertions.js`, `documentAssertions.js`, `svgAssertions.js`.
 - Fixture: `tests/fixtures/basic-shapes.js`.
 - Runner: Node built-in `node:test`, invoked by `npm test` / `pnpm test`.
@@ -243,6 +246,8 @@ Fixes committed:
 - Browser regression coverage now verifies two-step Bézier undo/redo and nested SVG group parent-child structure on import and round-trip.
 
 **Verification status:** user reported the regression-fixed P0/P1 test set green on 2026-12-01: 119 Node tests and 14 browser tests passed. The later P2 flyout/taskbar tests were executed locally in the latest-main run on 2026-12-01: `pnpm test` = 129 passed / 0 failed, `pnpm test:browser` = 24 passed / 0 failed.
+
+The advanced object-model and productivity slice (Boolean Pathfinder, compound paths, clipping masks, locks, isolation, Transform Each/Again/shear/nine-point anchors, SVG group transforms, command palette, gradient stops, swatches, layer drag reorder) was executed locally on 2026-12-01 against the latest `main`: `pnpm test` = **152 passed / 0 failed**, `pnpm test:browser` = **32 passed / 0 failed** (editor 16, toolbar 8, productivity 4, object-model 4). This supersedes the earlier counts for current coverage.
 
 
 ## 3. P2 toolbar and contextual workflow coverage

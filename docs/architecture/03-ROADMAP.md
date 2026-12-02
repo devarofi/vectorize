@@ -168,27 +168,27 @@ This is the ordered implementation plan derived from the Illustrator reference s
 
 ### P0 — Document hierarchy and grouping foundation
 
-- [ ] Define a versioned hierarchical scene/document representation that can contain shapes, groups and nested groups without losing existing document compatibility.
-- [ ] Implement Group and Ungroup as atomic, undoable transactions.
-- [ ] Preserve child geometry, appearance, order and identity when grouping/ungrouping.
-- [ ] Define group bounds, hit testing, selection, movement, resize, rotation and deletion behavior.
-- [ ] Support nested groups and group-aware selection.
-- [ ] Ensure SVG/native document serialization and import/export preserve supported group hierarchy.
-- [ ] Add unit, integration and browser regression tests for nested groups, transforms, history and serialization.
+- [x] Define a versioned hierarchical scene/document representation that can contain shapes, groups and nested groups without losing existing document compatibility.
+- [x] Implement Group and Ungroup as atomic, undoable transactions (multi-parent selections are gathered into one group).
+- [x] Preserve child geometry, appearance, order and identity when grouping/ungrouping.
+- [x] Define group bounds, hit testing, selection, movement, resize, rotation and deletion behavior.
+- [x] Support nested groups and group-aware selection.
+- [x] Ensure SVG/native document serialization and import/export preserve supported group hierarchy (compound paths export as even-odd paths, clipping groups as SVG clipPath).
+- [x] Add unit, integration and browser regression tests for nested groups, transforms, history and serialization.
 
-**Acceptance:** grouping never changes the visible artwork; group transforms operate consistently; undo/redo restores the exact hierarchy and geometry; nested groups survive save/open and supported SVG round trips.
+**Acceptance:** grouping never changes the visible artwork; group transforms operate consistently; undo/redo restores the exact hierarchy and geometry; nested groups survive save/open and supported SVG round trips. ✅ verified 2026-12-01 (Node + Playwright suites).
 
 ### P1 — Direct editing and object workflow
 
-- [ ] Complete cubic Bézier segment and handle representation.
-- [ ] Implement Direct Selection for individual anchors, segments and handles.
-- [ ] Add anchor add/delete/convert and path close/open operations.
-- [ ] Upgrade the Layers panel into a hierarchical object tree synchronized with canvas selection.
-- [ ] Add object rename, reorder, visibility and lock controls; support drag-and-drop ordering.
-- [ ] Add group isolation mode and clear exit behavior.
-- [ ] Add regression coverage for mixed selections, nested groups and locked/hidden descendants.
+- [x] Complete cubic Bézier segment and handle representation.
+- [x] Implement Direct Selection for individual anchors, segments and handles.
+- [x] Add anchor add/delete/convert and path close/open operations.
+- [x] Upgrade the Layers panel into a hierarchical object tree synchronized with canvas selection.
+- [~] Add object rename, reorder, visibility and lock controls; support drag-and-drop ordering. (Reorder via drag-and-drop, visibility and lock are implemented and browser-tested; per-object rename UI remains pending.)
+- [x] Add group isolation mode and clear exit behavior (double-click / Enter to isolate, Esc or double-click outside to exit, dimmed context).
+- [x] Add regression coverage for mixed selections, nested groups and locked/hidden descendants.
 
-**Acceptance:** users can edit path geometry without selecting or moving the entire object; Layers and canvas selection remain synchronized; hierarchy operations are undoable.
+**Acceptance:** users can edit path geometry without selecting or moving the entire object; Layers and canvas selection remain synchronized; hierarchy operations are undoable. ✅ verified 2026-12-01; rename UI is the only open item.
 
 ### P2 — Toolbar and contextual workflow
 
@@ -202,49 +202,49 @@ This is the ordered implementation plan derived from the Illustrator reference s
 
 ### P3 — Advanced transform and alignment
 
-- [ ] Complete transform properties for rotation, scale, shear and reflection.
-- [ ] Add a nine-point reference point / transform origin selector.
-- [ ] Add Transform Each and repeat/copy transform workflows.
-- [ ] Support align-to selection, key object, artboard and canvas.
-- [ ] Add transform and alignment previews where operations are gesture-based.
-- [ ] Cover single objects, multi-selection and nested groups with undo/redo tests.
+- [x] Complete transform properties for rotation, scale, shear and reflection.
+- [x] Add a nine-point reference point / transform origin selector.
+- [x] Add Transform Each and repeat/copy transform workflows (Transform Again repeats the last gesture transform).
+- [~] Support align-to selection, key object, artboard and canvas. (Selection and artboard targets are selectable in the inspector; the key-object state exists and degrades to selection bounds until key-object styling propagation is implemented; a canvas target is not modeled yet.)
+- [x] Add transform and alignment previews where operations are gesture-based.
+- [x] Cover single objects, multi-selection and nested groups with undo/redo tests.
 
-**Acceptance:** numeric and pointer transforms share consistent geometry semantics; reference-point changes produce predictable results for objects and groups.
+**Acceptance:** numeric and pointer transforms share consistent geometry semantics; reference-point changes produce predictable results for objects and groups. ✅ verified 2026-12-01; align-to-canvas and key-object propagation remain open.
 
 ### P4 — Pathfinder Boolean geometry
 
-- [ ] Select and document a robust path Boolean implementation strategy; define supported fill rules and curve handling before UI activation.
-- [ ] Normalize supported closed shapes into a common path representation.
-- [ ] Implement Unite, Minus Front, Intersect and Exclude.
+- [x] Select and document a robust path Boolean implementation strategy; define supported fill rules and curve handling before UI activation. (`src/core/booleans.js`: deterministic cubic flattening, segment splitting at intersections, side-probe classification, even-odd hole handling; open paths are rejected with a reason instead of guessing.)
+- [x] Normalize supported closed shapes into a common path representation.
+- [x] Implement Unite, Minus Front, Intersect and Exclude.
 - [ ] Implement Divide, Trim, Merge, Crop and Outline as topology support allows.
-- [ ] Preserve appearance and define deterministic stacking/order rules for generated results.
-- [ ] Handle open paths, self-intersections, coincident edges and degenerate geometry explicitly (reject safely when unsupported).
-- [ ] Add geometry fixtures, numerical/tolerance tests, undo/redo tests and browser-level Pathfinder workflows.
-- [ ] Enable Pathfinder controls individually only after their acceptance tests pass.
+- [x] Preserve appearance and define deterministic stacking/order rules for generated results.
+- [x] Handle open paths, self-intersections, coincident edges and degenerate geometry explicitly (reject safely when unsupported).
+- [x] Add geometry fixtures, numerical/tolerance tests, undo/redo tests and browser-level Pathfinder workflows.
+- [x] Enable Pathfinder controls individually only after their acceptance tests pass.
 
-**Acceptance:** Boolean output is valid editable vector geometry, deterministic for supported inputs, and never silently corrupts or rasterizes source artwork.
+**Acceptance:** Boolean output is valid editable vector geometry, deterministic for supported inputs, and never silently corrupts or rasterizes source artwork. ✅ verified 2026-12-01 for the four core operations; Divide/Trim/Merge/Crop/Outline remain pending.
 
 ### P5 — Shape Builder and advanced object structures
 
 - [ ] Implement region detection from intersecting paths.
 - [ ] Add hover preview and add/remove region gestures for Shape Builder.
-- [ ] Add compound paths and compound-path release.
-- [ ] Add clipping masks and release/edit workflows.
-- [ ] Integrate these structures with group hierarchy, Layers, selection, serialization and SVG export.
-- [ ] Add tests for holes, overlapping regions, nested groups and clipping boundaries.
+- [x] Add compound paths and compound-path release (make/release commands, even-odd fill, import/export, hit testing).
+- [x] Add clipping masks and release/edit workflows (topmost object is the mask; release restores sibling order).
+- [x] Integrate these structures with group hierarchy, Layers, selection, serialization and SVG export.
+- [~] Add tests for holes, overlapping regions, nested groups and clipping boundaries. (Holes, overlaps and clipping are covered; Shape Builder region tests follow the region detector.)
 
-**Acceptance:** region editing and compound structures remain editable and serialize without losing topology or hierarchy.
+**Acceptance:** region editing and compound structures remain editable and serialize without losing topology or hierarchy. ✅ compound paths and clipping masks verified 2026-12-01; Shape Builder remains pending.
 
 ### P6 — Follow-on professional workflow
 
 - [ ] Expand Appearance stack and reusable graphic styles.
 - [ ] Add advanced stroke controls (alignment, arrowheads, variable width and expand stroke).
-- [ ] Add gradients with editable stops/midpoints and on-canvas annotators, plus patterns and swatches.
+- [~] Add gradients with editable stops/midpoints and on-canvas annotators, plus patterns and swatches. (Gradient type/angle and per-stop color/offset editing with add/remove are implemented and browser-tested; midpoints, on-canvas annotators and patterns remain pending. A basic fill-color swatch row ships.)
 - [ ] Add text/typography and image placement workflows.
 - [ ] Add multiple artboards, guides, smart guides and workspace customization.
-- [ ] Add command search, shortcut customization, accessibility and localization improvements.
+- [~] Add command search, shortcut customization, accessibility and localization improvements. (The Ctrl/Cmd+K command palette with filtering and keyboard navigation is implemented and browser-tested; shortcut customization and localization remain pending; accessible labels ship with the toolbar/taskbar work.)
 
-**Acceptance:** each workflow has a defined document representation, usable inspector controls, import/export behavior and automated regression coverage.
+**Acceptance:** each workflow has a defined document representation, usable inspector controls, import/export behavior and automated regression coverage. ⚠️ partial 2026-12-01: gradient stop editing, swatches and command search are real and tested; the remaining items stay planned.
 
 ### Cross-phase engineering rules
 
@@ -271,13 +271,19 @@ First prove that the browser editor can reliably create, edit, save, reopen, and
 
 ## P0/P1 execution status — 2026-12-01
 
-- [~] Add pure nested object-tree primitives and unit coverage (`src/core/hierarchy.js`).
-- [~] Add pure path-anchor/Bézier math primitives and unit coverage (`src/core/pathEditing.js`).
-- [ ] Integrate nested groups into document validation, lookup, bounds, store commands, renderer, hit testing, import/export and Layers object tree.
-- [ ] Implement Group/Ungroup commands, nested selection, group transforms, lock/visibility, undo/redo and serialization compatibility.
-- [ ] Integrate Direct Selection anchor/handle hit targets and drag gestures into the interaction controller.
-- [ ] Render cubic Bézier segments and editable anchors/handles; preserve old polyline paths.
-- [ ] Add browser coverage for group selection/transforms, nested Layers tree, anchor/handle editing, cancellation, undo/redo and import/export round trips.
+- [x] Add pure nested object-tree primitives and unit coverage (`src/core/hierarchy.js`).
+- [x] Add pure path-anchor/Bézier math primitives and unit coverage (`src/core/pathEditing.js`).
+- [x] Integrate nested groups into document validation, lookup, bounds, store commands, renderer, hit testing, import/export and Layers object tree.
+- [x] Implement Group/Ungroup commands, nested selection, group transforms, lock/visibility, undo/redo and serialization compatibility.
+- [x] Integrate Direct Selection anchor/handle hit targets and drag gestures into the interaction controller.
+- [x] Render cubic Bézier segments and editable anchors/handles; preserve old polyline paths.
+- [x] Add browser coverage for group selection/transforms, nested Layers tree, anchor/handle editing, cancellation, undo/redo and import/export round trips.
+
+## Verification snapshot — 2026-12-01
+
+- Node test suite: 152 passed, 0 failed (`node --test`).
+- Playwright browser suite: 32 passed, 0 failed (`pnpm test:browser`) across `editor.spec.js` (16), `toolbar.spec.js` (8), `productivity.spec.js` (4) and `object-model.spec.js` (4).
+- New engine modules covered by the suites: `src/core/booleans.js`, `src/core/svgTransform.js`, compound/clipping/lock/isolation store commands, transform-each/transform-again/shear/nudge commands, command palette, gradient stop editing, swatches, layer locking and drag reordering.
 
 The isolated helper modules are foundations only; neither P0 nor P1 is considered delivered until the integration checklist above is complete.
 

@@ -127,3 +127,18 @@ Node additions: `tests/unit/tool-catalog.test.js` and `tests/unit/contextual-act
 - P0/P1 integration slice: **USER-VERIFIED** by the 119 Node / 14 browser results reported on 2026-12-01.
 - P2 flyout/contextual-taskbar scope: **VERIFIED** by the latest-main run on 2026-12-01 (129 Node / 24 browser).
 - For the latest `main`, run `pnpm test` and `pnpm test:browser`. Update these status lines only from the actual reported output.
+
+
+## Advanced object-model and productivity tests — completed and verified 2026-12-01
+
+This increment adds real Boolean Pathfinder operations (Unite, Minus Front, Intersect, Exclude over flattened closed shapes with even-odd hole handling), compound paths and clipping masks (make/release, serialization, rendering), object locking with lock-safe hit testing, group isolation mode (double-click / Enter / Esc), Transform Each / Transform Again / numeric shear / nine-point reference anchors, SVG transform lists on imported groups, the Ctrl/Cmd+K command palette, gradient stop editing, a fill swatch row, and Layers object-tree drag reordering.
+
+Suites added:
+
+- `tests/unit/booleans.test.js` — Boolean geometry engine coverage.
+- `tests/unit/svg-transform.test.js` — SVG transform parsing and shape application.
+- `tests/integration/advanced-commands.test.js` — store-level advanced commands with undo/redo.
+- `tests/browser/productivity.spec.js` — command palette, swatches and gradient stop editing.
+- `tests/browser/object-model.spec.js` — Pathfinder, clipping masks, isolation and locking end to end.
+
+Verified locally on 2026-12-01 against the latest `main`: `pnpm test` = **152 passed / 0 failed** and `pnpm test:browser` = **32 passed / 0 failed** (editor 16, toolbar 8, productivity 4, object-model 4).

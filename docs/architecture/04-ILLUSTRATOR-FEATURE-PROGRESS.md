@@ -216,13 +216,13 @@ The right panel combines functional selection-aware Transform and Appearance con
 - [x] More-transform-options affordance
 - [x] Read selected geometry and update values on selection
 - [x] Edit X/Y/W/H numerically and commit through history
-- [ ] Rotation angle
+- [x] Rotation angle
 - [ ] Horizontal/vertical scale
-- [ ] Horizontal/vertical shear
-- [ ] Flip horizontal and vertical
-- [ ] Reference-point / transform-origin selector
-- [ ] Transform each selected object independently
-- [ ] Copy and repeat last transform
+- [x] Horizontal/vertical shear
+- [x] Flip horizontal and vertical
+- [x] Reference-point / transform-origin selector
+- [x] Transform each selected object independently
+- [x] Copy and repeat last transform
 - [ ] Units, precision and unit conversion
 - [ ] Reset bounding box and transform values
 - [ ] Pixel alignment and align-to-pixel options
@@ -243,7 +243,7 @@ The right panel combines functional selection-aware Transform and Appearance con
 - [ ] Per-appearance opacity and blend mode
 - [ ] Graphic styles: apply, create, update and manage
 - [ ] Revert appearance and clear appearance
-- [ ] Swatches, global colors and spot colors
+- [~] Swatches, global colors and spot colors (basic fill swatch row applies colors to the selection; global and spot colors pending)
 
 ### Stroke properties
 - [x] Editable stroke weight
@@ -265,8 +265,8 @@ The right panel combines functional selection-aware Transform and Appearance con
 - [x] Align-to selector visual
 - [x] Equal-gap horizontal and vertical distribution
 - [x] Align to selection bounds
-- [ ] Align to key object
-- [ ] Align to artboard
+- [~] Align to key object (state exists and degrades to selection bounds until key-object styling propagation is implemented)
+- [x] Align to artboard
 - [ ] Align to canvas
 - [x] Distribute object spacing with equal gaps
 - [ ] Distribute object centers with selectable reference
@@ -274,11 +274,11 @@ The right panel combines functional selection-aware Transform and Appearance con
 - [ ] Align to pixel grid
 
 ### Pathfinder and geometry operations
-- [x] Pathfinder actions are visibly disabled pending a Boolean engine
-- [ ] Unite (requires robust closed-path Boolean engine)
-- [ ] Minus Front / subtract (requires robust closed-path Boolean engine)
-- [ ] Intersect (requires robust closed-path Boolean engine)
-- [ ] Exclude (requires robust closed-path Boolean engine)
+- [x] Pathfinder actions are prerequisite-gated (enabled only when the Boolean engine accepts the selection)
+- [x] Unite (closed-path Boolean engine in `src/core/booleans.js`)
+- [x] Minus Front / subtract (topmost operand subtracts)
+- [x] Intersect
+- [x] Exclude
 - [ ] Divide
 - [ ] Trim
 - [ ] Merge
@@ -307,8 +307,8 @@ The right panel combines functional selection-aware Transform and Appearance con
 - [x] Angle field visual
 - [~] Linear and radial gradient type and angle editing
 - [ ] Freeform gradient points and lines
-- [~] Default two-stop gradient; interactive stop/midpoint/opacity editing pending
-- [~] First-stop color follows Fill color; independent stop positioning pending
+- [x] Two-stop default gradient with interactive stop editing: per-stop color and offset with add and remove stops (midpoints and per-stop opacity pending)
+- [x] Stop colors and offsets are independently editable
 - [x] Gradient angle editing
 - [ ] Gradient aspect ratio and origin
 - [ ] Reverse gradient and reset gradient
@@ -357,9 +357,9 @@ The right panel combines functional selection-aware Transform and Appearance con
 - [ ] Grid: rows, columns, cell sizes and dividers
 - [ ] Path: anchor count, closure, segment type and handle mode
 - [ ] Image: dimensions, crop, fit, embed/link and resolution
-- [ ] Group: dimensions, isolation and child count
-- [ ] Compound path: release and reverse path direction
-- [ ] Clipping mask: edit contents, release and opacity
+- [~] Group: isolation mode implemented (double-click / Enter / Esc with dimmed context); dimensions and child count pending
+- [~] Compound path: make and release implemented; reverse path direction pending
+- [~] Clipping mask: create and release implemented; edit contents and opacity pending
 - [ ] Symbol instance: source, overrides and break link
 - [ ] Graph: data, type, axes, labels, legend and styling
 
@@ -380,13 +380,13 @@ The right panel combines functional selection-aware Transform and Appearance con
 ### Quick Actions and object management
 - [x] Duplicate, Arrange and Delete quick actions
 - [x] Layers list with visibility, active-layer, rename and empty-layer delete controls
-- [ ] Group and ungroup
+- [x] Group and ungroup (contextual taskbar, Object menu and Ctrl/Cmd+G shortcuts)
 - [x] Duplicate selected objects
 - [x] Bring to front / send to back
-- [ ] Lock/unlock and show/hide
+- [x] Lock/unlock and show/hide (per-object lock toggles in the Layers object tree, Lock Selection and Unlock All commands; locked objects are excluded from hit testing, selection and marquee)
 - [ ] Rename selected object
-- [ ] Create clipping mask and release clipping mask
-- [ ] Create compound path and release compound path
+- [x] Create clipping mask and release clipping mask
+- [x] Create compound path and release compound path
 - [ ] Expand, outline and rasterize
 - [ ] Delete and clean up unused objects
 - [ ] Add to assets/library and create reusable style
@@ -513,15 +513,15 @@ This is the per-button inventory for the current left toolbar. A visible button 
 ## 4. Layers, assets and object management
 
 - [x] Single-layer visual preview
-- [ ] Layer tree with nesting and drag reorder
+- [x] Layer tree with nesting and drag reorder
 - [x] Create and rename layers
 - [x] Show/hide layers and select active drawing layer
 - [~] Delete empty layers only (non-empty layer deletion is guarded)
 - [ ] Duplicate and reorder layers
 - [ ] Lock/unlock layers
-- [ ] Object tree with thumbnails and selection sync
-- [ ] Object rename, reorder, group and ungroup
-- [ ] Isolation mode
+- [~] Object tree with selection sync (thumbnails pending)
+- [~] Object rename, reorder, group and ungroup (drag-and-drop reorder, group and ungroup implemented; rename pending)
+- [x] Isolation mode (double-click / Enter to isolate a group, Esc or double-click outside to exit)
 - [ ] Assets library and reusable symbols
 - [ ] Swatches, gradients, patterns and graphic styles
 - [ ] Libraries and linked assets
@@ -535,10 +535,10 @@ This is the per-button inventory for the current left toolbar. A visible button 
 - [x] Multi-selection align, arrange and duplicate
 - [x] Undo/redo with snapshot-based history
 - [x] Editable artboard dimensions
-- [ ] Cubic Bézier path segments and handles
-- [ ] Direct anchor/handle editing
-- [ ] Boolean path operations
-- [ ] Groups, compound paths and clipping paths
+- [x] Cubic Bézier path segments and handles
+- [x] Direct anchor/handle editing
+- [x] Boolean path operations (Unite, Minus Front, Intersect, Exclude)
+- [x] Groups, compound paths and clipping paths
 - [ ] Stroke model (caps, joins, dash, width profiles)
 - [~] Linear/radial gradients
 - [ ] Patterns, meshes and swatches
@@ -551,7 +551,7 @@ This is the per-button inventory for the current left toolbar. A visible button 
 
 - [x] Versioned Vectorize JSON document save/open (manual download/upload)
 - [ ] Autosave/recovery and document tabs
-- [~] SVG import for safe basic primitives (rect, rounded rect, ellipse, line, polygon/polyline and M/L/Z paths); transformed groups and curve commands are skipped
+- [x] SVG import for safe basic primitives (rect, rounded rect, ellipse, line, polygon/polyline), straight and cubic `M/L/C/Z` paths, compound subpaths and transformed groups (translate/scale/rotate/skew/matrix); unsupported elements are skipped safely
 - [x] SVG export (current supported primitive geometry)
 - [x] PNG export at 1× with canvas size safeguards
 - [ ] PNG export at configurable scale/background
@@ -579,10 +579,10 @@ This is the per-button inventory for the current left toolbar. A visible button 
 ## 8. Suggested implementation sequence
 
 1. [x] Establish Illustrator-inspired toolbar and Properties panel visual hierarchy.
-2. [~] Finish the remaining feasible toolbar and Properties controls (transform tools, contextual shape values, gradient stops, color inputs).
+2. [~] Finish the remaining feasible toolbar and Properties controls (transform tools, gradient stop editing and swatches done; contextual shape values and extended color models remain).
 3. [ ] Complete additional file workflows, SVG import, export options and autosave.
-4. [ ] Implement Bézier paths, Direct Selection and anchor editing.
-5. [ ] Add groups, Boolean path operations and richer layer management.
+4. [x] Implement Bézier paths, Direct Selection and anchor editing.
+5. [x] Add groups, Boolean path operations and richer layer management.
 6. [ ] Add typography, patterns, symbols, graph objects and multiple artboards.
 7. [ ] Add snapping, guides, accessibility and workspace customization.
 8. [ ] Stabilize with automated tests, browser interaction tests and performance benchmarks.
@@ -595,7 +595,9 @@ This is the per-button inventory for the current left toolbar. A visible button 
 - The drawing tool set includes rounded rectangle, polygon, star, arc, spiral, rectangular/polar grid, pencil/freehand, constant-width paintbrush, smooth, magic wand, lasso, eyedropper, click-to-delete eraser, hand and zoom.
 - Native save/open uses a versioned JSON envelope with import validation; SVG import accepts safe primitive elements and straight-segment paths, while SVG/PNG export preserve supported geometry and basic gradients.
 - The Properties panel supports editable X/Y/W/H, rotation, reflection, rounded corners, fill/stroke, opacity, stroke weight/cap/join/dash, blend mode, solid/linear/radial fills and gradient angle; document width/height are editable when no object is selected.
-- Some advanced items remain intentionally deferred because the current document model does not yet represent them (text objects, symbol instances, graph data, live-paint regions, variable-width strokes, mesh patches, and path Boolean topology).
+- Some advanced items remain intentionally deferred because the current document model does not yet represent them (text objects, symbol instances, graph data, live-paint regions, variable-width strokes and mesh patches).
+- The command palette (Ctrl/Cmd+K) lists every runnable command with type-ahead filtering and keyboard navigation.
+- Locked objects are excluded from hit testing, selection, select-all and marquee; unlock restores them. Group isolation dims artwork outside the isolated group and scopes selection to its contents.
 - Resize previews apply a live SVG transform to selected objects and update selection handles during pointer movement; pointer-up commits one history entry.
 - Fill, stroke color, opacity, stroke weight and selection bounds are now data-driven inspector controls; each edit is committed as a single undoable operation.
 - Controls are grouped by user intent, not by a promise of exact Adobe Illustrator behavior.
@@ -742,7 +744,7 @@ The first isolated foundations for the document hierarchy and direct path editin
 - `src/core/pathEditing.js`: pure path-point helpers for anchor movement, optional relative Bézier handles, mirrored handle movement, anchor insertion/removal and cubic Bézier evaluation.
 - `tests/unit/path-editing.test.js`: anchor/handle math and cubic curve tests.
 
-**Integration status: NOT COMPLETE.** These modules are isolated foundations; the existing document schema, store, SVG renderer, hit testing, interaction controller, Layers panel, SVG import/export and browser workflows have not yet been migrated to consume nested groups or Bézier handles. P0 and P1 must remain open until those integrations and regression tests are complete. Existing documents remain unchanged by these additions.
+**Integration status: COMPLETE for P0/P1 foundations (2026-12-01).** These modules are consumed by the document schema, store, SVG renderer, hit testing, interaction controller, Layers object tree and SVG import/export; see section 16 and the verification snapshot below. Remaining open items are tracked per phase in [03-ROADMAP.md](./03-ROADMAP.md).
 
 
 ## 16. P0/P1 editor integration — 2026-12-01
@@ -754,9 +756,9 @@ The first isolated foundations for the document hierarchy and direct path editin
 - [x] Group-aware selection bounds, move/resize preview and commit, rotate, reflect, appearance changes, delete, duplicate and arrange.
 - [x] SVG renderer reconciles nested group nodes and honors ancestor visibility.
 - [x] Layers panel shows nested object rows with visibility and selection controls.
+- [x] SVG import/export preserves nested groups including transformed groups, compound paths and clipping groups.
 - [x] Object menu and keyboard shortcuts expose Group/Ungroup.
-- [x] SVG import/export preserves untransformed nested groups.
-- [~] Remaining P0: group lock/isolation, grouping across different parent containers, drag reorder in object tree, and transformed SVG groups.
+- [x] Group locks and isolation, grouping across different parent containers, drag reorder in the object tree and transformed SVG groups are implemented and covered by tests.
 
 ### P1 — Bézier direct editing
 - [x] Path points preserve absolute `inHandle` and `outHandle` coordinates.
@@ -773,6 +775,27 @@ The first isolated foundations for the document hierarchy and direct path editin
 ### Tests added with this increment
 - `tests/unit/hierarchy.test.js`: nested document validation, recursive lookup and ancestor visibility.
 - `tests/unit/path-editing.test.js`: mirrored handles and curve-preserving anchor insertion.
+
+
+## 17. Advanced object-model and productivity increment — 2026-12-01
+
+Implemented and verified in this increment:
+
+- Boolean Pathfinder engine (`src/core/booleans.js`) with Unite, Minus Front, Intersect and Exclude; open or unsupported geometry is rejected with a reason instead of guessing.
+- Compound paths (make/release, even-odd fill, import/export as single even-odd paths) and clipping masks (topmost object is the mask; release restores sibling order; SVG clipPath export).
+- Transform Each, Transform Again, numeric shear, nine-point reference anchors, arrow-key nudging and align-to selection/artboard targets.
+- Object locking (per-object toggles, Lock Selection, Unlock All) with lock-safe hit testing and selection.
+- Group isolation mode (double-click / Enter / Esc, dimmed context, isolation-scoped selection).
+- SVG transform lists on imported groups (`src/core/svgTransform.js`: translate/scale/rotate/skew/matrix composition applied to shape geometry).
+- Command palette (Ctrl/Cmd+K) with type-ahead filtering and keyboard navigation.
+- Gradient stop editing (per-stop color and offset, add/remove stops) and a basic fill swatch row.
+- Layers object-tree drag reordering with group-aware drop targets.
+
+### Verification snapshot — 2026-12-01
+
+- Node suite: 152 passed, 0 failed (`node --test`).
+- Playwright suite: 32 passed, 0 failed (`pnpm test:browser`): `editor.spec.js` 16, `toolbar.spec.js` 8, `productivity.spec.js` 4, `object-model.spec.js` 4.
+- Status lines in this document reflect only features covered by those suites or directly exercised in the editor.
 - `tests/unit/hit-testing.test.js`: cubic path hit-testing.
 - `tests/integration/editor-workflows.test.js`: group/ungroup, nested transforms, history, duplicate/arrange and Bézier edit history.
 - `tests/browser/editor.spec.js`: group/ungroup UI, anchor/handle editing, Add/Delete Anchor tools, nested group and cubic SVG round-trip.
