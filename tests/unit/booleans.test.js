@@ -1,0 +1,108 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { shapeToRings, booleanOp, combineRings, pointInRings, flattenPathPoints } from '../../src/core/booleans.js';
+import { createRect, createEllipse, createPath, createCompound } from '../../src/core/document.js';
+
+const square = (x, y, size) => [[
+  { x, y }, { x: x + size, y }, { x: x + size, y: y + size }, { x, y: y + size },
+]];
+const rectRings = (x, y, w, h) => [[
+  { x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h },
+]];
+
+test('shapeToRings flattens primitives and rejects unsupported geometry', () => {
+  const rect = shapeToRings(createRect(0, 0, 10, 10));
+  assert.equal(rect.ok, true);
+  assert.equal(rect.rings.length, 1);
+  assert.equal(rect.rings[0].length, 4);
+
+  const ellipse = shapeToRings(createEllipse({ x: 0, y: 0, width: 20, height: 10 }));
+  assert.equal(ellipse.ok, true);
+  assert.ok(ellipse.rings[0].length >= 32, 'ellipse is sampled into a dense ring');
+
+  const open = createPath([{ x: 0, y: 0 }, { x: 10, y: 10 }], { closed: false });
+  const rejected = shapeToRings(open);
+  assert.equal(rejected.ok, false);
+  assert.match(rejected.reason, /open paths/i);
+
+  const closedPath = createPath([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }], { closed: true });
+  assert.equal(shapeToRings(closedPath).ok, true);
+
+  const compound = createCompound([{ points: [{ x: 0, y: 0 }, { x: 4, y: 0 }, { x: 4, y: 4 }, { x: 0, y: 4 }] }]);
+  const compoundRings = shapeToRings(compound);
+  assert.equal(compoundRings.ok, true);
+  assert.equal(compoundRings.rings.length, 1);
+});
+
+test('flattenPathPoints samples cubic handles deterministically', () => {
+  const points = [
+    { x: 0, y: 0, outHandle: { x: 10, y: 20 } },
+    { x: 40, y: 0, inHandle: { x: 30, y: 20 } },
+  ];
+  const flat = flattenPathPoints(points, 8);
+  assert.equal(flat.length, 9);
+  assert.deepEqual(flat[0], { x: 0, y: 0 });
+  assert.deepEqual(flat.at(-1), { x: 40, y: 0 });
+  // The curve must bulge above the straight line.
+  assert.ok(flat.some((p) => p.y > 5));
+});
+
+test('unite merges two overlapping squares into one octagonal ring', () => {
+  const rings = booleanOp('unite', square(0, 0, 2), square(1, 1, 2));
+  assert.equal(rings.length, 1);
+  assert.equal(rings[0].length, 8);
+  assert.equal(pointInRings({ x: 0.5, y: 0.5 }, rings), true);
+  assert.equal(pointInRings({ x: 2.5, y: 2.5 }, rings), true);
+  assert.equal(pointInRings({ x: 0.5, y: 2.5 }, rings), false);
+});
+
+test('minus subtracts the front operand and keeps holes as a second ring', () => {
+  const rings = booleanOp('minus', square(0, 0, 4), square(1, 1, 2));
+  assert.equal(rings.length, 2, 'outer boundary plus hole');
+  assert.equal(pointInRings({ x: 0.5, y: 0.5 }, rings), true);
+  assert.equal(pointInRings({ x: 2, y: 2 }, rings), false, 'hole is excluded');
+  assert.equal(pointInRings({ x: 5, y: 5 }, rings), false);
+});
+
+test('intersect keeps only the overlapping lens', () => {
+  const rings = booleanOp('intersect', rectRings(0, 0, 4, 4), rectRings(2, 1, 4, 2));
+  assert.equal(rings.length, 1);
+  assert.equal(pointInRings({ x: 3, y: 2 }, rings), true);
+  assert.equal(pointInRings({ x: 1, y: 2 }, rings), false);
+  assert.equal(pointInRings({ x: 5, y: 2 }, rings), false);
+
+  assert.deepEqual(booleanOp('intersect', square(0, 0, 1), square(5, 5, 1)), [], 'disjoint operands intersect to nothing');
+});
+
+test('exclude keeps the symmetric difference on both sides', () => {
+  const rings = booleanOp('exclude', rectRings(0, 0, 4, 4), rectRings(2, 1, 4, 2));
+  assert.equal(rings.length, 2);
+  assert.equal(pointInRings({ x: 1, y: 2 }, rings), true, 'back-only region kept');
+  assert.equal(pointInRings({ x: 5, y: 2 }, rings), true, 'front-only region kept');
+  assert.equal(pointInRings({ x: 3, y: 2 }, rings), false, 'overlap removed');
+});
+
+test('combineRings folds operations across three operands', () => {
+  const united = combineRings('unite', [square(0, 0, 2), square(4, 0, 2), square(8, 0, 2)]);
+  assert.equal(united.length, 3, 'three disjoint squares stay three rings');
+
+  // Two vertical cuts slice the back rectangle into three strips.
+  const chained = combineRings('minus', [rectRings(0, 0, 6, 4), rectRings(1, -1, 1, 6), rectRings(3, -1, 1, 6)]);
+  assert.equal(chained.length, 3);
+  assert.equal(pointInRings({ x: 0.5, y: 2 }, chained), true);
+  assert.equal(pointInRings({ x: 1.5, y: 2 }, chained), false);
+  assert.equal(pointInRings({ x: 2.5, y: 2 }, chained), true);
+  assert.equal(pointInRings({ x: 3.5, y: 2 }, chained), false);
+  assert.equal(pointInRings({ x: 5, y: 2 }, chained), true);
+});
+
+test('Boolean results survive shape factory round-trips', () => {
+  // A rounded-looking shape from curves: ellipse minus rectangle keeps validity.
+  const ellipseRings = shapeToRings(createEllipse({ x: 0, y: 0, width: 40, height: 40 })).rings;
+  const rings = booleanOp('minus', ellipseRings, rectRings(-20, -20, 60, 30));
+  assert.ok(rings.length >= 1);
+  assert.ok(rings.every((ring) => ring.length >= 3));
+  assert.equal(pointInRings({ x: 20, y: 30 }, rings), true, 'bottom half of the disc remains');
+  assert.equal(pointInRings({ x: 20, y: 5 }, rings), false, 'top half is cut off');
+});

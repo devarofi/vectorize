@@ -11,7 +11,7 @@ import { round } from '../utils/format.js';
 import { boxFromCorners, unionAll } from '../utils/geometry.js';
 
 /** Supported primitive kinds. */
-export const SHAPE_KINDS = ['rect', 'ellipse', 'line', 'path'];
+export const SHAPE_KINDS = ['rect', 'ellipse', 'line', 'path', 'compound'];
 
 /** Default paint applied to newly created shapes. */
 export const DEFAULT_STYLE = Object.freeze({
@@ -46,6 +46,8 @@ export const DEFAULT_STYLE = Object.freeze({
  * ellipse geometry: { cx, cy, rx, ry }
  * line    geometry: { points: [{x,y}, {x,y}] }
  * path    geometry: { points: [{x,y,inHandle?,outHandle?}, ...], closed: boolean }
+ * compound geometry: { subpaths: [{ points: [{x,y}, ...], closed: boolean }, ...] }
+ *          one fillable object with multiple rings (holes via even-odd fill)
  * group   children: DocumentNode[] (nested group or primitive shape)
  *
  * @typedef {Object} GroupNode
@@ -150,6 +152,27 @@ export function createLayer(name = 'Layer') {
   return { id: nextId('layer'), name, visible: true, shapes: [] };
 }
 
+/**
+ * Create a compound path: one fillable object made of several closed rings.
+ * Rings render with the even-odd fill rule so inner rings become holes.
+ * @param {{points:{x:number,y:number}[],closed?:boolean}[]} subpaths
+ */
+export function createCompound(subpaths, style) {
+  return {
+    id: nextId('compound'),
+    kind: 'compound',
+    name: 'Compound Path',
+    visible: true,
+    style: makeStyle({ fill: '#4f8ef7', stroke: '#1e3a8a', ...style }),
+    geometry: {
+      subpaths: (subpaths || []).map((ring) => ({
+        points: (ring.points || []).map((p) => ({ x: round(p.x), y: round(p.y) })),
+        closed: ring.closed !== false,
+      })),
+    },
+  };
+}
+
 /** Create an empty document with one layer. */
 export function createDocument({ name = 'Untitled', width = 1280, height = 800 } = {}) {
   return {
@@ -212,6 +235,8 @@ export function shapeBounds(shape) {
     case 'line':
     case 'path':
       return unionAll(g.points.flatMap((p) => [p, p.inHandle, p.outHandle].filter(Boolean).map((point) => ({ x: point.x, y: point.y, width: 0, height: 0 })))) || { x: 0, y: 0, width: 0, height: 0 };
+    case 'compound':
+      return unionAll((g.subpaths || []).flatMap((ring) => ring.points.map((point) => ({ x: point.x, y: point.y, width: 0, height: 0 })))) || { x: 0, y: 0, width: 0, height: 0 };
     default:
       return { x: 0, y: 0, width: 0, height: 0 };
   }
@@ -247,6 +272,14 @@ export function translateShape(shape, dx, dy) {
         for (const handle of ['inHandle', 'outHandle']) if (p[handle]) {
           p[handle].x = round(p[handle].x + dx);
           p[handle].y = round(p[handle].y + dy);
+        }
+      }
+      break;
+    case 'compound':
+      for (const ring of g.subpaths || []) {
+        for (const p of ring.points) {
+          p.x = round(p.x + dx);
+          p.y = round(p.y + dy);
         }
       }
       break;
@@ -306,6 +339,11 @@ export function resizeShapeToBox(shape, target) {
       }));
       break;
     }
+    case 'compound': {
+      const mapPoint = (p) => ({ x: round(target.x + (p.x - src.x) * sx), y: round(target.y + (p.y - src.y) * sy) });
+      g.subpaths = (g.subpaths || []).map((ring) => ({ ...ring, points: ring.points.map(mapPoint) }));
+      break;
+    }
   }
   return shape;
 }
@@ -334,10 +372,12 @@ export function validateDocument(value) {
     ids.add(node.id);
     if (node.kind === 'group') {
       if (!Array.isArray(node.children) || typeof node.locked !== 'boolean') throw new TypeError('Invalid group data');
+      if (node.clip != null && typeof node.clip !== 'boolean') throw new TypeError('Invalid group clip state');
       node.children.forEach(validateNode);
       return;
     }
-    if (!['rect', 'ellipse', 'line', 'path'].includes(node.kind) || !node.style || !node.geometry) throw new TypeError('Invalid shape data');
+    if (!['rect', 'ellipse', 'line', 'path', 'compound'].includes(node.kind) || !node.style || !node.geometry) throw new TypeError('Invalid shape data');
+    if (node.locked != null && typeof node.locked !== 'boolean') throw new TypeError('Invalid shape lock state');
     if (node.rotation != null && !finite(node.rotation)) throw new TypeError('Invalid shape rotation');
     const style = node.style;
     if (!validColor(style.fill) || !validColor(style.stroke) || !finite(style.strokeWidth) || style.strokeWidth < 0 ||
@@ -360,6 +400,13 @@ export function validateDocument(value) {
     if (node.kind === 'path' && (!Array.isArray(g.points) || g.points.length < 2 || typeof g.closed !== 'boolean')) throw new TypeError('Invalid path points');
     if (node.kind === 'line' || node.kind === 'path') {
       if (g.points.some((point) => !point || !finite(point.x) || !finite(point.y))) throw new TypeError('Invalid path coordinates');
+    }
+    if (node.kind === 'compound') {
+      if (!Array.isArray(g.subpaths) || !g.subpaths.length) throw new TypeError('Invalid compound subpaths');
+      for (const ring of g.subpaths) {
+        if (!ring || !Array.isArray(ring.points) || ring.points.length < 2 || typeof ring.closed !== 'boolean' ||
+            ring.points.some((point) => !point || !finite(point.x) || !finite(point.y))) throw new TypeError('Invalid compound ring');
+      }
     }
   };
   for (const layer of value.layers) {

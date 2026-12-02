@@ -77,6 +77,27 @@ export function hitShape(shape, point, tol) {
       }
       return false;
     }
+    case 'compound': {
+      const rings = g.subpaths || [];
+      if (!rings.length) return false;
+      for (const ring of rings) {
+        const pts = ring.points;
+        for (let i = 0; i < pts.length - 1; i++) {
+          if (distanceToSegment(point, pts[i], pts[i + 1]) <= strokeTol) return true;
+        }
+        if (ring.closed && pts.length > 1 && distanceToSegment(point, pts[pts.length - 1], pts[0]) <= strokeTol) return true;
+      }
+      if (shape.style.fill) {
+        if (!pointInBox(point, shapeBounds(shape), tol)) return false;
+        // Even-odd across every ring so holes are not hit as fill.
+        let crossings = 0;
+        for (const ring of rings) {
+          if (pointInPolygon(point, ring.points)) crossings += 1;
+        }
+        return crossings % 2 === 1;
+      }
+      return false;
+    }
     default:
       return false;
   }
