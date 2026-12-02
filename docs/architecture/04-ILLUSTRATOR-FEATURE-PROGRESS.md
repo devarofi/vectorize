@@ -92,7 +92,7 @@ The visible toolbar is grouped into logical sections. Implemented tools are wire
 - [ ] Scissors tool
 - [ ] Knife tool
 - [ ] Width tool
-- [ ] Shape Builder tool
+- [x] Shape Builder tool
 - [ ] Free Transform tool
 - [ ] Rotate tool
 - [ ] Reflect tool
@@ -178,7 +178,7 @@ The visible toolbar is grouped into logical sections. Implemented tools are wire
 - [x] Pathfinder action visuals
 - [ ] Unite, Minus Front, Intersect, Exclude
 - [ ] Divide, Trim, Merge, Crop, Outline
-- [ ] Shape Builder interactive regions
+- [x] Shape Builder interactive regions
 
 ### Contextual object sections
 - [~] Rectangle / rounded rectangle geometry (X/Y/W/H and uniform radius)
@@ -292,7 +292,7 @@ The right panel combines functional selection-aware Transform and Appearance con
 - [ ] Expand and expand appearance
 - [ ] Offset Path
 - [ ] Simplify Path
-- [ ] Shape Builder integration and live region preview
+- [x] Shape Builder integration and live region preview (hover highlight plus queued-region tint; results merge into one shape as a single undoable entry)
 
 ### Color properties
 - [x] Color spectrum visual
@@ -462,7 +462,7 @@ This is the per-button inventory for the current left toolbar. A visible button 
 - [ ] Scissors (C) — cut paths at selected points
 - [ ] Knife — split shapes and paths
 - [ ] Width (Shift+W) — edit variable stroke width
-- [ ] Shape Builder (Shift+M) — merge/remove regions interactively
+- [x] Shape Builder tool (Shift+M) — face regions detected from the selected paths; click queues regions for the merge with live hover/queue highlighting, Alt+click removes a region, Enter commits the merged shape, Esc cancels the queue and switching tools commits
 - [ ] Free Transform (E) — scale, rotate, distort and perspective transform
 - [ ] Rotate — rotate around a chosen reference point
 - [ ] Reflect — mirror around an axis
@@ -798,9 +798,22 @@ Implemented and verified in this increment:
 
 ### Verification snapshot — 2026-12-01
 
-- Node suite: 166 passed, 0 failed (`node --test`).
-- Playwright suite: 36 passed, 0 failed (`pnpm test:browser`): `editor.spec.js` 16, `toolbar.spec.js` 8, `productivity.spec.js` 4, `object-model.spec.js` 8.
+- Node suite: 179 passed, 0 failed (`node --test`).
+- Playwright suite: 38 passed, 0 failed (`pnpm test:browser`): `editor.spec.js` 16, `toolbar.spec.js` 8, `productivity.spec.js` 4, `object-model.spec.js` 10.
 - Status lines in this document reflect only features covered by those suites or directly exercised in the editor.
+
+
+## 19. Shape Builder increment — 2026-12-01
+
+Implemented and verified in this increment:
+
+- `src/core/regions.js`: deterministic planar face detection. Operand boundaries are split at crossings and T-vertices, coincident shared edges are merged into one representative, and a half-edge rotation walk enumerates every bounded face (outer ring plus hole rings). Feeds the Shape Builder tool.
+- Shape Builder tool (Shift+M) with live region hover and queue highlighting: click queues a face for the merge, Alt+click removes it (dequeues when queued, otherwise erases the region from the artwork in one undoable step), Enter commits the queued faces as one merged shape, Esc cancels, and switching tools commits.
+- The Shape Builder tool moved from `planned` to active in the tool catalog.
+
+### Verification note
+
+- Verified locally 2026-12-01: `pnpm test` = 179 passed / 0 failed and `pnpm test:browser` = 38 passed / 0 failed (two consecutive clean browser runs).
 
 
 ## 18. Advanced Pathfinder and key-object increment — 2026-12-01

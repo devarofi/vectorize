@@ -157,3 +157,16 @@ Suites added or extended:
 Note: the eight-tool drag matrix test in `tests/browser/editor.spec.js` now declares a 90 s timeout; it repeatedly hit the 30 s default when several browser workers shared CPU.
 
 Verified locally on 2026-12-01 against the latest `main`: `pnpm test` = **166 passed / 0 failed** and `pnpm test:browser` = **36 passed / 0 failed** (editor 16, toolbar 8, productivity 4, object-model 8), with six consecutive clean browser runs.
+
+
+## Shape Builder tests — completed and verified 2026-12-01
+
+`src/core/regions.js` detects the bounded faces of a planar arrangement: operand boundaries are split at crossings and T-vertices, coincident shared edges are merged to a single representative so faces close correctly, and a half-edge rotation walk enumerates faces (outer ring plus hole rings). The Shape Builder tool (Shift+M) uses it for live region hover and queue highlighting; click queues a face, Alt+click removes it (dequeues when queued, otherwise erases the region in one undoable step), Enter commits the queued faces as one merged shape, Esc cancels, and switching tools commits.
+
+Suites added:
+
+- `tests/unit/regions.test.js` — face detection over overlaps, holes, T-vertices, coincident edges and region keys.
+- `tests/integration/shape-builder.test.js` — queue/commit/erase/cancel workflows and tool-switch commit with undo.
+- `tests/browser/object-model.spec.js` — Shape Builder merge and Alt-erase flows end to end.
+
+Verified locally on 2026-12-01 against the latest `main`: `pnpm test` = **179 passed / 0 failed** and `pnpm test:browser` = **38 passed / 0 failed** (editor 16, toolbar 8, productivity 4, object-model 10), two consecutive clean browser runs.

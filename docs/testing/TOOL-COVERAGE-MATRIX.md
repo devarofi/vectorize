@@ -73,7 +73,7 @@ Group Selection, Curvature, Path Eraser, Join, Anchor Point Convert, all Type to
 | Divide / Trim / Merge / Crop / Outline | no operation implementation | operation-specific output regions, style and topology | DISABLED / NOT IMPLEMENTED |
 | Type / Effects | no text/effect model | object model and rendering semantics first | DISABLED / NOT IMPLEMENTED |
 
-## 3. Test inventory (Node 166/166 and Playwright 36/36 verified locally on 2026-12-01)
+## 3. Test inventory (Node 179/179 and Playwright 38/38 verified locally on 2026-12-01)
 
 - Existing suite: `src/store/editorStore.test.js` (store/document/history-focused).
 - Foundation suite: `tests/foundation.test.js`.
@@ -86,6 +86,8 @@ Group Selection, Curvature, Path Eraser, Join, Anchor Point Convert, all Type to
 - SVG transform suite: `tests/unit/svg-transform.test.js` (transform-list parsing, matrix composition, axis-aligned vs rotated shape application).
 - Advanced commands suite: `tests/integration/advanced-commands.test.js` (nine-point anchors, shear, Transform Each/Again, align targets, locks, isolation, moveShapeTo, Pathfinder, compound paths, clipping masks).
 - Pathfinder operations suite: `tests/integration/pathfinder-ops.test.js` (Divide/Trim/Merge/Crop/Outline results, key-object alignment, object renaming with undo).
+- Region detection suite: `tests/unit/regions.test.js` (planar faces, holes, T-vertices, coincident shared edges, region keys).
+- Shape Builder suite: `tests/integration/shape-builder.test.js` (region detection, queue/commit/erase/cancel, tool-switch commit with undo).
 - Shared helpers: `tests/helpers/editorTestContext.js`, `shapeFactory.js`, `geometryAssertions.js`, `documentAssertions.js`, `svgAssertions.js`.
 - Fixture: `tests/fixtures/basic-shapes.js`.
 - Runner: Node built-in `node:test`, invoked by `npm test` / `pnpm test`.
@@ -250,7 +252,9 @@ Fixes committed:
 
 The advanced object-model and productivity slice (Boolean Pathfinder, compound paths, clipping masks, locks, isolation, Transform Each/Again/shear/nine-point anchors, SVG group transforms, command palette, gradient stops, swatches, layer drag reorder) was executed locally on 2026-12-01 against the latest `main`: `pnpm test` = **152 passed / 0 failed**, `pnpm test:browser` = **32 passed / 0 failed** (editor 16, toolbar 8, productivity 4, object-model 4). This supersedes the earlier counts for current coverage.
 
-The advanced Pathfinder and key-object slice (Divide/Trim/Merge/Crop/Outline, key-object alignment, object renaming) was executed locally on 2026-12-01 against the latest `main`: `pnpm test` = **166 passed / 0 failed**, `pnpm test:browser` = **36 passed / 0 failed** (editor 16, toolbar 8, productivity 4, object-model 8). Six consecutive full-suite browser runs passed 36/36 after the eight-tool drag matrix test received a 90 s timeout (it repeatedly hit the 30 s default under parallel workers). These numbers supersede all earlier counts.
+The advanced Pathfinder and key-object slice (Divide/Trim/Merge/Crop/Outline, key-object alignment, object renaming) was executed locally on 2026-12-01 against the latest `main`: `pnpm test` = **166 passed / 0 failed**, `pnpm test:browser` = **36 passed / 0 failed** (editor 16, toolbar 8, productivity 4, object-model 8). Six consecutive full-suite browser runs passed 36/36 after the eight-tool drag matrix test received a 90 s timeout (it repeatedly hit the 30 s default under parallel workers).
+
+The Shape Builder slice (planar region detection, region hover/queue highlighting, merge/erase gestures) was executed locally on 2026-12-01 against the latest `main`: `pnpm test` = **179 passed / 0 failed**, `pnpm test:browser` = **38 passed / 0 failed** (editor 16, toolbar 8, productivity 4, object-model 10), two consecutive clean browser runs. These numbers supersede all earlier counts.
 
 
 ## 3. P2 toolbar and contextual workflow coverage

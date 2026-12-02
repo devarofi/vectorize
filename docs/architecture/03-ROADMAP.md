@@ -226,14 +226,14 @@ This is the ordered implementation plan derived from the Illustrator reference s
 
 ### P5 — Shape Builder and advanced object structures
 
-- [ ] Implement region detection from intersecting paths.
-- [ ] Add hover preview and add/remove region gestures for Shape Builder.
+- [x] Implement region detection from intersecting paths. (`src/core/regions.js`: half-edge face walk over boundaries split at crossings and T-vertices; coincident shared edges are merged so faces close correctly.)
+- [x] Add hover preview and add/remove region gestures for Shape Builder. (Hover highlights the face under the pointer; click queues a region for the merge, Alt-click removes it — dequeuing when queued, otherwise erasing it from the artwork in one undoable step; Enter commits, Esc cancels, switching tools commits.)
 - [x] Add compound paths and compound-path release (make/release commands, even-odd fill, import/export, hit testing).
 - [x] Add clipping masks and release/edit workflows (topmost object is the mask; release restores sibling order).
 - [x] Integrate these structures with group hierarchy, Layers, selection, serialization and SVG export.
-- [~] Add tests for holes, overlapping regions, nested groups and clipping boundaries. (Holes, overlaps and clipping are covered; Shape Builder region tests follow the region detector.)
+- [x] Add tests for holes, overlapping regions, nested groups and clipping boundaries.
 
-**Acceptance:** region editing and compound structures remain editable and serialize without losing topology or hierarchy. ✅ compound paths and clipping masks verified 2026-12-01; Shape Builder remains pending.
+**Acceptance:** region editing and compound structures remain editable and serialize without losing topology or hierarchy. ✅ verified 2026-12-01 including Shape Builder region merging and region erase.
 
 ### P6 — Follow-on professional workflow
 
@@ -281,9 +281,9 @@ First prove that the browser editor can reliably create, edit, save, reopen, and
 
 ## Verification snapshot — 2026-12-01
 
-- Node test suite: 166 passed, 0 failed (`node --test`).
-- Playwright browser suite: 36 passed, 0 failed (`pnpm test:browser`) across `editor.spec.js` (16), `toolbar.spec.js` (8), `productivity.spec.js` (4) and `object-model.spec.js` (8).
-- New engine modules covered by the suites: `src/core/booleans.js`, `src/core/svgTransform.js`, compound/clipping/lock/isolation store commands, transform-each/transform-again/shear/nudge commands, all nine Pathfinder operations, key-object alignment, object renaming, command palette, gradient stop editing, swatches, layer locking and drag reordering.
+- Node test suite: 179 passed, 0 failed (`node --test`).
+- Playwright browser suite: 38 passed, 0 failed (`pnpm test:browser`) across `editor.spec.js` (16), `toolbar.spec.js` (8), `productivity.spec.js` (4) and `object-model.spec.js` (10).
+- New engine modules covered by the suites: `src/core/booleans.js`, `src/core/regions.js`, `src/core/svgTransform.js`, compound/clipping/lock/isolation store commands, transform-each/transform-again/shear/nudge commands, all nine Pathfinder operations, Shape Builder merge/erase/queue, key-object alignment, object renaming, command palette, gradient stop editing, swatches, layer locking and drag reordering.
 
 The isolated helper modules are foundations only; neither P0 nor P1 is considered delivered until the integration checklist above is complete.
 
