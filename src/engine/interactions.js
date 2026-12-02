@@ -11,7 +11,7 @@
  * zoom. The store never sees PointerEvent objects.
  */
 
-import { allShapes, findShape } from '../core/document.js';
+import { findShape } from '../core/document.js';
 import { cubicPoint, moveAnchor, moveAnchorHandle } from '../core/pathEditing.js';
 import { createRect, createEllipse, createLine, createPath, rectFromDrag } from '../core/document.js';
 import { boxFromCorners, resizeBox, snapToGrid } from '../utils/geometry.js';
@@ -61,7 +61,10 @@ export class InteractionController {
     on(window, 'pointerup', (e) => this.#onPointerUp(e));
     on(window, 'pointercancel', () => this.#onPointerCancel());
     on(this.svg, 'wheel', (e) => this.#onWheel(e), { passive: false });
-    on(this.svg, 'dblclick', () => this.#finishPen());
+    on(this.svg, 'dblclick', (e) => {
+      this.#finishPen();
+      this.#onDoubleClick(e);
+    });
     on(window, 'keydown', (e) => this.#onKeyDown(e));
     on(window, 'keyup', (e) => this.#onKeyUp(e));
   }
@@ -109,6 +112,27 @@ export class InteractionController {
   /* Pointer down                                                      */
   /* ---------------------------------------------------------------- */
 
+  /** Double-click with a selection tool enters/exits group isolation mode. */
+  #onDoubleClick(e) {
+    if (!['select', 'directSelect'].includes(store.activeTool.peek())) return;
+    const doc = store.doc.peek();
+    const point = this.#world(e);
+    const hit = hitTest(store.selectableShapes(), point, 6, store.viewport.peek().scale);
+    if (hit) {
+      const path = findShape(doc, hit.id)?.path || [];
+      const groupId = [...path].reverse().find((id) => findShape(doc, id)?.shape.kind === 'group');
+      if (groupId) {
+        store.enterIsolation(groupId);
+        this.renderer.render();
+      }
+      return;
+    }
+    if (store.isolationId.peek()) {
+      store.exitIsolation();
+      this.renderer.render();
+    }
+  }
+
   #onPointerDown(e) {
     const initialTool = store.activeTool.peek();
     if (e.button === 1 || (e.button === 0 && (this.spaceDown || initialTool === 'hand'))) {
@@ -124,10 +148,10 @@ export class InteractionController {
     this.activeProfile = getToolProfile(tool);
 
     if (tool === 'magicWand') {
-      const hit = hitTest(allShapes(store.doc.peek()), point, 8, store.viewport.peek().scale);
+      const hit = hitTest(store.selectableShapes(), point, 8, store.viewport.peek().scale);
       if (hit) {
-        const sample = allShapes(store.doc.peek()).find((shape) => shape.id === hit.id);
-        const matches = allShapes(store.doc.peek()).filter((shape) =>
+        const sample = store.selectableShapes().find((shape) => shape.id === hit.id);
+        const matches = store.selectableShapes().filter((shape) =>
           shape.style.fill === sample.style.fill &&
           shape.style.stroke === sample.style.stroke &&
           shape.style.strokeWidth === sample.style.strokeWidth &&
@@ -148,9 +172,9 @@ export class InteractionController {
       return;
     }
     if (tool === 'eyedropper') {
-      const hit = hitTest(allShapes(store.doc.peek()), point, 8, store.viewport.peek().scale);
+      const hit = hitTest(store.selectableShapes(), point, 8, store.viewport.peek().scale);
       if (hit) {
-        const sampled = allShapes(store.doc.peek()).find((shape) => shape.id === hit.id);
+        const sampled = store.selectableShapes().find((shape) => shape.id === hit.id);
         if (sampled) {
           if (!store.selection.peek().length) store.select([sampled.id]);
           else store.patchSelectedStyle({ ...sampled.style });
@@ -161,7 +185,7 @@ export class InteractionController {
       return;
     }
     if (tool === 'eraser') {
-      const hit = hitTest(allShapes(store.doc.peek()), point, 8, store.viewport.peek().scale);
+      const hit = hitTest(store.selectableShapes(), point, 8, store.viewport.peek().scale);
       if (hit) {
         store.select([hit.id]);
         store.deleteSelected();
@@ -210,7 +234,7 @@ export class InteractionController {
       const doc = store.doc.peek();
       const tolerance = 10 / Math.max(store.viewport.peek().scale, 1e-6);
       let pathShape = store.selection.peek().map((id) => findShape(doc, id)?.shape).find((shape) => shape?.kind === 'path');
-      const hit = hitTest(allShapes(doc), point, 6, store.viewport.peek().scale);
+      const hit = hitTest(store.selectableShapes(), point, 6, store.viewport.peek().scale);
       if (!pathShape || (hit && hit.id !== pathShape.id)) {
         if (hit) {
           store.select([hit.id]);
@@ -285,7 +309,7 @@ export class InteractionController {
     // --- Select tool -------------------------------------------------
     const doc = store.doc.peek();
     const vp = store.viewport.peek();
-    const shapes = allShapes(doc);
+    const shapes = store.selectableShapes();
 
     // 1. Bounding-box handles win priority.
     const selIds = store.selection.peek();
@@ -454,7 +478,7 @@ export class InteractionController {
     const vp = store.viewport.peek();
     const selIds = store.selection.peek();
     if (selIds.length) {
-      const shapes = allShapes(store.doc.peek());
+      const shapes = store.selectableShapes();
       const selShapes = selIds.map((id) => shapes.find((s) => s.id === id)).filter(Boolean);
       const box = selShapes.length ? unionBoundsOf(selShapes) : null;
       if (box) {
@@ -463,7 +487,7 @@ export class InteractionController {
         if (h) { this.#setCursor(HANDLE_CURSORS[h]); return; }
       }
     }
-    const hit = hitTest(allShapes(store.doc.peek()), point, 6, vp.scale);
+    const hit = hitTest(store.selectableShapes(), point, 6, vp.scale);
     this.#setCursor(hit ? 'move' : 'default');
   }
 
@@ -508,6 +532,7 @@ export class InteractionController {
             if (found) store.applyBoxToShape(found.shape, shiftBounds(found.shape, dx, dy));
           }
         });
+        if (g.moved && (dx || dy)) store.recordTransform({ dx, dy });
         break;
       }
 
@@ -547,7 +572,7 @@ export class InteractionController {
       case 'lasso': {
         this.feedback.hidePath();
         if (g.points.length >= 3) {
-          const picked = allShapes(store.doc.peek()).filter((shape) => {
+          const picked = store.selectableShapes().filter((shape) => {
             const box = shapeBounds(shape);
             return pointInPolygon({ x: box.x + box.width / 2, y: box.y + box.height / 2 }, g.points);
           }).map((shape) => shape.id);
@@ -651,7 +676,7 @@ export class InteractionController {
       case 'marquee': {
         this.feedback.hideMarquee();
         if (g.box && (g.box.width > 2 || g.box.height > 2)) {
-          const picked = shapesInMarquee(allShapes(store.doc.peek()), g.box).map((s) => s.id);
+          const picked = shapesInMarquee(store.selectableShapes(), g.box).map((s) => s.id);
           store.select(picked, { additive: g.additive });
         }
         break;
@@ -720,10 +745,44 @@ export class InteractionController {
       this.renderer.render();
       return;
     }
-    // Contextual taskbar shortcuts: duplicate and arrange.
-    if (mod && e.code === 'KeyD') {
+    // Contextual taskbar shortcuts: duplicate, transform again and arrange.
+    if (mod && e.code === 'KeyD' && !e.shiftKey) {
       e.preventDefault();
       store.duplicateSelected();
+      this.renderer.render();
+      return;
+    }
+    if (mod && e.shiftKey && e.code === 'KeyD') {
+      e.preventDefault();
+      store.transformAgain();
+      this.renderer.render();
+      return;
+    }
+    // Object commands: compound paths, clipping masks and locking.
+    if (mod && e.code === 'Digit8') {
+      e.preventDefault();
+      if (e.shiftKey && e.altKey) store.releaseCompoundPath();
+      else store.makeCompoundPath();
+      this.renderer.render();
+      return;
+    }
+    if (mod && e.altKey && e.code === 'Digit7') {
+      e.preventDefault();
+      if (e.shiftKey) store.releaseClippingMask();
+      else store.makeClippingMask();
+      this.renderer.render();
+      return;
+    }
+    if (mod && e.code === 'Digit2') {
+      e.preventDefault();
+      if (e.altKey) store.unlockAll();
+      else store.lockSelected();
+      this.renderer.render();
+      return;
+    }
+    if (mod && e.code === 'KeyA') {
+      e.preventDefault();
+      store.selectAll();
       this.renderer.render();
       return;
     }
@@ -743,11 +802,34 @@ export class InteractionController {
       this.#finishPen();
       if (this.gesture) this.#onPointerCancel();
       else this.feedback.clearTransient();
+      if (store.isolationId.peek()) {
+        store.exitIsolation();
+        this.renderer.render();
+        return;
+      }
       store.clearSelection();
       return;
     }
-    if (e.key === 'Enter' && store.activeTool.peek() === 'pen') {
-      this.#finishPen(true);
+    // Arrow-key nudging (Shift multiplies the step by ten).
+    const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    if (arrows[e.key] && !mod && !this.penPoints.length) {
+      e.preventDefault();
+      const [dx, dy] = arrows[e.key];
+      const step = e.shiftKey ? 10 : 1;
+      if (store.nudgeSelected(dx * step, dy * step)) this.renderer.render();
+      return;
+    }
+    if (e.key === 'Enter') {
+      if (this.penPoints.length) {
+        if (store.activeTool.peek() === 'pen') this.#finishPen(true);
+        return;
+      }
+      if (store.isolationId.peek()) {
+        store.exitIsolation();
+        this.renderer.render();
+        return;
+      }
+      if (store.isolateSelection()) this.renderer.render();
       return;
     }
     // Tool hotkeys.
