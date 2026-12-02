@@ -125,6 +125,14 @@ export class SvgRenderer {
       if (!layer.visible) { g.setAttribute('display', 'none'); continue; }
       g.removeAttribute('display');
       for (const shape of layer.shapes) this.#syncShape(g, shape, vp, selected.has(shape.id), preview, resizePreview, rotationPreview, liveIds, pathEditPreview, selected);
+      // The scene DOM must always paint in document order: when an object is
+      // reordered without a geometry change, #syncShape leaves its node in the
+      // old slot. Re-appending in array order keeps canvas paint order and
+      // exported z-order identical to the document.
+      for (const shape of layer.shapes) {
+        const entry = this.nodes.get(shape.id);
+        if (entry?.node && entry.node.parentNode === g) g.append(entry.node);
+      }
     }
     this.#pruneNodes(liveIds);
 
