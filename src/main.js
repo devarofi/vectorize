@@ -2,8 +2,9 @@ import * as store from './store/editorStore.js';
 import { SvgRenderer } from './engine/renderer.js';
 import { InteractionController } from './engine/interactions.js';
 import { createRouter } from './app/router.js';
-import { createDocument, createRect, createEllipse, createLine, createPath } from './core/document.js';
+import { createDocument, createRect, createEllipse, createLine, createPath, createCompound, findShape } from './core/document.js';
 import { nextId } from './core/id.js';
+import { parseSvgTransform, multiplyMatrix, applyMatrixToShape, IDENTITY_MATRIX } from './core/svgTransform.js';
 import { toolFamilies, findTool, currentToolOfFamily, toolFamilyOf } from './engine/toolCatalog.js';
 import { buildContextualActions, selectionDescriptor } from './engine/contextualActions.js';
 import './styles.css';
@@ -40,6 +41,7 @@ function removeRenderListeners() {
 /* when their model changed (stable nodes keep in-flight clicks and focus).   */
 let lastLayerListHtml = '';
 let lastTaskbarHtml = '';
+let lastGradientStopsHtml = '';
 
 /* Open flyout entries of the current editor render (module scope so        */
 /* updatePanels can keep menu content in sync with the current tool).       */
@@ -122,6 +124,62 @@ function toolRailHtml() {
   ).join('');
 }
 
+/** Command palette entries: runnable commands with human labels (Ctrl+K). */
+const COMMAND_LIST = [
+  ['select-all', 'Select all'],
+  ['deselect', 'Deselect all'],
+  ['duplicate', 'Duplicate selection'],
+  ['group', 'Group selection'],
+  ['ungroup', 'Ungroup selection'],
+  ['delete', 'Delete selection'],
+  ['front', 'Bring to front'],
+  ['back', 'Send to back'],
+  ['rotate-90', 'Rotate 90 degrees'],
+  ['flip-horizontal', 'Flip horizontal'],
+  ['flip-vertical', 'Flip vertical'],
+  ['align-left', 'Align left'],
+  ['align-center-x', 'Align horizontal centers'],
+  ['align-right', 'Align right'],
+  ['align-top', 'Align top'],
+  ['align-center-y', 'Align vertical centers'],
+  ['align-bottom', 'Align bottom'],
+  ['distribute-x', 'Distribute horizontal spacing'],
+  ['distribute-y', 'Distribute vertical spacing'],
+  ['pf-unite', 'Pathfinder: Unite'],
+  ['pf-minus', 'Pathfinder: Minus front'],
+  ['pf-intersect', 'Pathfinder: Intersect'],
+  ['pf-exclude', 'Pathfinder: Exclude'],
+  ['make-compound', 'Make compound path'],
+  ['release-compound', 'Release compound path'],
+  ['make-clipping', 'Make clipping mask'],
+  ['release-clipping', 'Release clipping mask'],
+  ['lock', 'Lock selection'],
+  ['unlock-all', 'Unlock all objects'],
+  ['isolate', 'Isolate selected group'],
+  ['exit-isolation', 'Exit isolation mode'],
+  ['transform-again', 'Transform again'],
+  ['transform-each', 'Transform each'],
+  ['smooth', 'Smooth selected paths'],
+  ['default-colors', 'Apply default colors'],
+  ['swap-colors', 'Swap fill and stroke'],
+  ['none-fill', 'Set fill to none'],
+  ['undo', 'Undo'],
+  ['redo', 'Redo'],
+  ['fit', 'Fit canvas in window'],
+  ['zoom-in', 'Zoom in'],
+  ['zoom-out', 'Zoom out'],
+  ['new', 'New document'],
+  ['open', 'Open Vectorize document'],
+  ['open-svg', 'Import SVG'],
+  ['save', 'Save Vectorize document'],
+  ['svg', 'Export SVG'],
+  ['png', 'Export PNG'],
+  ['panel-properties', 'Show Properties panel'],
+  ['panel-layers', 'Show Layers panel'],
+  ['panel-assets', 'Show Assets panel'],
+  ['shortcuts', 'Keyboard shortcuts'],
+];
+
 function renderEditor() {
   interactions?.dispose();
   resizeObserver?.disconnect();
@@ -184,7 +242,9 @@ function renderEditor() {
                 <label class="property-field"><span>H</span><input id="prop-height" data-transform="height" type="number" min="0" step="any" value="—" disabled /></label>
               </div>
               <div class="property-row"><label for="prop-rotation">Rotation</label><input id="prop-rotation" class="compact-number" type="number" step="any" value="0" /></div>
-              <div class="icon-action-grid transform-actions"><button type="button" data-reflect="horizontal" title="Flip horizontal">⇋</button><button type="button" data-reflect="vertical" title="Flip vertical">⇵</button></div>
+              <div class="property-row"><label for="prop-shear">Shear</label><input id="prop-shear" class="compact-number" type="number" step="any" value="0" /></div>
+              <div class="property-row"><span>Reference point</span><span class="anchor-grid">${[['top-left', '↖'], ['top', '↑'], ['top-right', '↗'], ['left', '←'], ['center', '●'], ['right', '→'], ['bottom-left', '↙'], ['bottom', '↓'], ['bottom-right', '↘']].map(([id, glyph]) => `<button type="button" class="anchor-cell" data-anchor="${id}" title="Reference point ${id}" aria-label="Reference point ${id}">${glyph}</button>`).join('')}</span></div>
+              <div class="icon-action-grid transform-actions"><button type="button" data-reflect="horizontal" title="Flip horizontal">⇋</button><button type="button" data-reflect="vertical" title="Flip vertical">⇵</button><button type="button" data-action="transform-again" title="Repeat the last transform (Ctrl+Shift+D)">⟲</button><button type="button" data-action="transform-each" title="Transform each selected object on its own">⧅</button></div>
               <div class="property-inline-row"><button type="button" class="mini-icon-button" title="Constrain proportions (not implemented)" disabled>↔</button><span class="muted">Constrain proportions</span><button type="button" class="mini-icon-button" title="More transform options (not implemented)" disabled>⌗</button></div>
               <div class="property-row" id="corner-radius-row" hidden><label for="prop-corner-radius">Corner radius</label><input id="prop-corner-radius" class="compact-number" type="number" min="0" step="any" value="0" /></div>
             </section>
@@ -194,6 +254,7 @@ function renderEditor() {
               <div class="appearance-row">
                 <label class="appearance-label" for="fill-color"><span class="appearance-chip fill-chip">F</span>Fill</label>
                 <div class="appearance-control color-field"><input id="fill-color" type="color" value="#4f8ef7" /><span id="fill-value">#4F8EF7</span></div>
+              <div class="swatch-row" aria-label="Fill color swatches">${['#4f8ef7', '#1e3a8a', '#f5b942', '#e2574c', '#22c55e', '#a855f7', '#0ea5e9', '#111827'].map((color) => `<button type="button" class="swatch" data-swatch="${color}" style="background:${color}" title="Set fill ${color}" aria-label="Set fill ${color}"></button>`).join('')}</div>
               </div>
               <div class="appearance-row">
                 <label class="appearance-label" for="stroke-color"><span class="appearance-chip stroke-chip">S</span>Stroke</label>
@@ -220,7 +281,7 @@ function renderEditor() {
                 <button type="button" data-align="left" title="Align left">⇤</button><button type="button" data-align="center-x" title="Horizontal center">↔</button><button type="button" data-align="right" title="Align right">⇥</button>
                 <button type="button" data-align="top" title="Align top">⇡</button><button type="button" data-align="center-y" title="Vertical center">↕</button><button type="button" data-align="bottom" title="Align bottom">⇣</button>
               </div>
-              <div class="property-row"><span>Align to</span><span class="muted">Selection bounds</span></div>
+              <div class="property-row"><label for="align-target">Align to</label><select id="align-target" class="compact-select"><option value="selection">Selection bounds</option><option value="artboard">Artboard</option></select></div>
               <div class="icon-action-grid distribute-grid">
                 <button type="button" data-distribute="x" title="Distribute horizontal spacing">⇹</button><button type="button" data-distribute="y" title="Distribute vertical spacing">⇳</button><button type="button" data-distribute="x" title="Distribute horizontal spacing">☷</button>
               </div>
@@ -229,7 +290,7 @@ function renderEditor() {
             <section class="panel-section selection-properties" id="pathfinder-properties">
               <div class="section-heading"><h3>Pathfinder</h3><button class="panel-more" type="button" title="More pathfinder options" disabled>···</button></div>
               <div class="icon-action-grid pathfinder-grid">
-                <button type="button" title="Unite — Boolean path engine pending" disabled>◧</button><button type="button" title="Minus front — Boolean path engine pending" disabled>◩</button><button type="button" title="Intersect — Boolean path engine pending" disabled>◪</button><button type="button" title="Exclude — Boolean path engine pending" disabled>▧</button>
+                <button type="button" data-action="pf-unite" title="Unite shapes">◧</button><button type="button" data-action="pf-minus" title="Minus front">◩</button><button type="button" data-action="pf-intersect" title="Intersect">◪</button><button type="button" data-action="pf-exclude" title="Exclude">▧</button><button type="button" data-action="make-compound" title="Make compound path (Ctrl+8)">❐</button><button type="button" data-action="release-compound" title="Release compound path">⎌</button><button type="button" data-action="make-clipping" title="Make clipping mask (Ctrl+Alt+7)">◫</button><button type="button" data-action="release-clipping" title="Release clipping mask">⎅</button>
               </div>
             </section>
 
@@ -242,6 +303,7 @@ function renderEditor() {
             <section class="panel-section selection-properties" id="gradient-properties">
               <div class="section-heading"><h3>Gradient</h3><button class="panel-more" type="button" title="More gradient options" disabled>···</button></div>
               <div class="gradient-preview" id="gradient-preview"></div>
+              <div id="gradient-stops"></div>
               <div class="property-row"><label for="prop-gradient-type">Type</label><select id="prop-gradient-type" class="compact-select"><option value="solid">Solid</option><option value="linear">Linear</option><option value="radial">Radial</option><option value="mixed" disabled>Mixed</option></select></div>
               <div class="property-row"><label for="prop-gradient-angle">Angle</label><input id="prop-gradient-angle" class="compact-number" type="number" min="-360" max="360" step="1" value="0" /></div>
             </section>
@@ -298,6 +360,12 @@ function renderEditor() {
             </section>
           </div>
         </aside>
+        <div class="command-palette-backdrop" id="command-palette" hidden>
+          <div class="command-palette" role="dialog" aria-modal="true" aria-label="Command palette">
+            <input id="command-palette-input" type="text" placeholder="Type a command… (Esc to close)" aria-label="Command palette input" autocomplete="off" />
+            <div id="command-palette-list" class="command-palette-list" role="listbox" aria-label="Commands"></div>
+          </div>
+        </div>
       </main>
     </div>`;
 
@@ -483,19 +551,103 @@ function renderEditor() {
       case 'align-bottom': store.alignSelected('bottom'); break;
       case 'distribute-x': store.distributeSelected('x'); break;
       case 'distribute-y': store.distributeSelected('y'); break;
+      case 'pf-unite': store.pathfinderOp('unite'); break;
+      case 'pf-minus': store.pathfinderOp('minus'); break;
+      case 'pf-intersect': store.pathfinderOp('intersect'); break;
+      case 'pf-exclude': store.pathfinderOp('exclude'); break;
+      case 'make-compound': store.makeCompoundPath(); break;
+      case 'release-compound': store.releaseCompoundPath(); break;
+      case 'make-clipping': store.makeClippingMask(); break;
+      case 'release-clipping': store.releaseClippingMask(); break;
+      case 'lock': store.lockSelected(); break;
+      case 'unlock-all': store.unlockAll(); break;
+      case 'isolate': store.isolateSelection(); break;
+      case 'exit-isolation': store.exitIsolation(); break;
+      case 'transform-again': store.transformAgain(); break;
+      case 'transform-each': store.transformEach(); break;
       case 'fit': store.resetView(); break;
       case 'zoom-in': store.zoom(1.25); break;
       case 'zoom-out': store.zoom(0.8); break;
       case 'panel-properties': switchPanel('properties'); break;
       case 'panel-layers': switchPanel('layers'); break;
       case 'panel-assets': switchPanel('assets'); break;
-      case 'shortcuts': alert('V Select · A Direct Selection · R Rectangle · O Ellipse · L Line · P Pen · Ctrl/Cmd+G Group · Ctrl/Cmd+Shift+G Ungroup · Ctrl/Cmd+D Duplicate · Ctrl/Cmd+Shift+] Bring to front · Ctrl/Cmd+Shift+[ Send to back · Ctrl/Cmd+Z Undo · Ctrl/Cmd+Y Redo · Delete Remove'); break;
-      case 'support': alert('Implemented: selection, primitive drawing, transform, appearance, layer visibility, arrange, alignment and JSON/SVG export. Other tools are marked in the feature progress document.'); break;
+      case 'shortcuts': alert('V Select · A Direct Selection · R Rectangle · O Ellipse · L Line · P Pen · Ctrl/Cmd+K Command palette · Enter Isolate group · Esc Exit isolation / deselect · Arrows Nudge · Ctrl/Cmd+G Group · Ctrl/Cmd+Shift+G Ungroup · Ctrl/Cmd+D Duplicate · Ctrl/Cmd+Shift+D Transform Again · Ctrl/Cmd+Shift+] Front · Ctrl/Cmd+Shift+[ Back · Ctrl/Cmd+8 Compound path · Ctrl/Cmd+Alt+7 Clipping mask · Ctrl/Cmd+2 Lock · Ctrl/Cmd+Z Undo · Ctrl/Cmd+Y Redo · Delete Remove'); break;
+      case 'support': alert('Implemented: selection, primitive drawing, transform (9 reference points, shear, repeat), appearance, layers with locking and reordering, group isolation, arrange, alignment, Boolean Pathfinder, compound paths, clipping masks and JSON/SVG export. Tools and features still marked planned are listed in the feature progress document.'); break;
       case 'unsupported-type': alert('Text layout is not implemented yet.'); break;
     }
     menuPopover.hidden = true;
     scheduleRender();
   };
+
+  /* ---------------------------------------------------------------- */
+  /* Command palette (Ctrl/Cmd+K).                                     */
+  /* ---------------------------------------------------------------- */
+  const palette = document.querySelector('#command-palette');
+  const paletteInput = document.querySelector('#command-palette-input');
+  const paletteList = document.querySelector('#command-palette-list');
+  let paletteIndex = 0;
+  let paletteMatches = [];
+  const renderPaletteList = () => {
+    const query = paletteInput.value.trim().toLowerCase();
+    paletteMatches = COMMAND_LIST.filter(([, label]) => label.toLowerCase().includes(query));
+    paletteIndex = Math.min(paletteIndex, Math.max(0, paletteMatches.length - 1));
+    paletteList.innerHTML = paletteMatches.map(([id, label], index) =>
+      `<button type="button" class="command-palette-item ${index === paletteIndex ? 'active' : ''}" data-palette-command="${id}" role="option" aria-selected="${index === paletteIndex}">${escapeHtml(label)}</button>`
+    ).join('') || '<div class="command-palette-empty">No matching commands</div>';
+  };
+  const closePalette = () => {
+    palette.hidden = true;
+  };
+  paletteInput.addEventListener('input', () => { paletteIndex = 0; renderPaletteList(); });
+  paletteList.addEventListener('click', (event) => {
+    const item = event.target.closest('[data-palette-command]');
+    if (!item) return;
+    closePalette();
+    runCommand(item.dataset.paletteCommand);
+  });
+  palette.addEventListener('pointerdown', (event) => {
+    if (event.target === palette) closePalette();
+  });
+  // Capture-phase key handling so the editor's own shortcuts stay quiet
+  // while the palette is open and the input keeps typing normally.
+  addRenderListener(document, 'keydown', (event) => {
+    const paletteOpen = !palette.hidden;
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (paletteOpen) {
+        closePalette();
+      } else {
+        palette.hidden = false;
+        paletteInput.value = '';
+        paletteIndex = 0;
+        renderPaletteList();
+        paletteInput.focus();
+      }
+      return;
+    }
+    if (!paletteOpen) return;
+    event.stopImmediatePropagation();
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closePalette();
+    } else if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      paletteIndex = Math.min(paletteIndex + 1, Math.max(0, paletteMatches.length - 1));
+      renderPaletteList();
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      paletteIndex = Math.max(paletteIndex - 1, 0);
+      renderPaletteList();
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      const match = paletteMatches[paletteIndex];
+      if (match) {
+        closePalette();
+        runCommand(match[0]);
+      }
+    }
+  }, { capture: true });
   document.querySelectorAll('[data-panel-tab]').forEach((button) => button.addEventListener('click', () => switchPanel(button.dataset.panelTab)));
   document.querySelectorAll('[data-menu]').forEach((button) => {
     button.addEventListener('click', () => {
@@ -566,6 +718,21 @@ function renderEditor() {
   }));
   document.querySelectorAll('[data-distribute]').forEach((button) => button.addEventListener('click', () => {
     store.distributeSelected(button.dataset.distribute); scheduleRender();
+  }));
+  document.querySelectorAll('[data-swatch]').forEach((button) => button.addEventListener('click', () => {
+    store.patchSelectedStyle({ fill: button.dataset.swatch });
+    scheduleRender();
+  }));
+  document.querySelector('#align-target').addEventListener('change', (event) => {
+    store.setAlignTarget(event.target.value); scheduleRender();
+  });
+  document.querySelector('#prop-shear').addEventListener('change', (event) => {
+    const value = Number(event.target.value);
+    if (!Number.isFinite(value)) return;
+    store.setSelectedShear(value); scheduleRender();
+  });
+  document.querySelectorAll('[data-anchor]').forEach((button) => button.addEventListener('click', () => {
+    store.setTransformAnchor(button.dataset.anchor); scheduleRender();
   }));
 
   // Rail clicks (current-tool buttons and flyout items) are delegated so
@@ -730,9 +897,10 @@ function updatePanels() {
     const renderObjectNode = (node, depth = 0) => {
       const isGroup = node.kind === 'group';
       const children = isGroup ? (node.children || []).slice().reverse().map((child) => renderObjectNode(child, depth + 1)).join('') : '';
-      return `<div class="layer-object-row" style="--tree-depth:${depth}" data-object-id="${escapeHtml(node.id)}">
+      return `<div class="layer-object-row ${node.locked ? 'locked' : ''}" style="--tree-depth:${depth}" data-object-id="${escapeHtml(node.id)}" draggable="${node.locked ? 'false' : 'true'}">
         <button type="button" class="layer-object-visibility" data-object-visible="${escapeHtml(node.id)}" aria-label="Toggle ${escapeHtml(node.name)} visibility">${node.visible ? '◉' : '○'}</button>
         <button type="button" class="layer-object-select" data-object-select="${escapeHtml(node.id)}" aria-label="Select ${escapeHtml(node.name)}"><span class="layer-object-kind">${isGroup ? '▱' : '◇'}</span>${escapeHtml(node.name)}</button>
+        <button type="button" class="layer-object-lock" data-object-lock="${escapeHtml(node.id)}" title="Lock or unlock" aria-label="Lock or unlock ${escapeHtml(node.name)}">${node.locked ? '🔒' : '🔓'}</button>
       </div>${children}`;
     };
     const layerHtml = documentLayers.slice().reverse().map((layer) => `
@@ -755,6 +923,45 @@ function updatePanels() {
     layerList.querySelectorAll('[data-object-visible]').forEach((button) => button.addEventListener('click', () => {
       store.toggleShapeVisible(button.dataset.objectVisible); scheduleRender();
     }));
+    layerList.querySelectorAll('[data-object-lock]').forEach((button) => button.addEventListener('click', () => {
+      store.toggleShapeLock(button.dataset.objectLock); scheduleRender();
+    }));
+    // Drag-reorder object rows: dropping on a group inserts into it at the
+    // end; dropping on a sibling inserts before that sibling in its parent.
+    let dragId = null;
+    const objectRows = [...layerList.querySelectorAll('.layer-object-row')];
+    objectRows.forEach((row) => {
+      row.addEventListener('dragstart', (event) => {
+        dragId = row.dataset.objectId;
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', dragId);
+      });
+      row.addEventListener('dragover', (event) => {
+        event.preventDefault();
+        row.classList.add('drop-target');
+      });
+      row.addEventListener('dragleave', () => row.classList.remove('drop-target'));
+      row.addEventListener('drop', (event) => {
+        event.preventDefault();
+        row.classList.remove('drop-target');
+        const source = dragId || event.dataTransfer.getData('text/plain');
+        const targetId = row.dataset.objectId;
+        dragId = null;
+        if (!source || source === targetId) return;
+        const target = findShape(store.doc.peek(), targetId);
+        if (!target) return;
+        if (target.shape.kind === 'group') {
+          store.moveShapeTo(source, targetId, (target.shape.children || []).length);
+        } else {
+          store.moveShapeTo(source, target.path.at(-1) || target.layer.id, target.shapeIndex);
+        }
+        scheduleRender();
+      });
+      row.addEventListener('dragend', () => {
+        dragId = null;
+        objectRows.forEach((item) => item.classList.remove('drop-target'));
+      });
+    });
     layerList.querySelectorAll('[data-layer-visible]').forEach((button) => button.addEventListener('click', () => {
       store.toggleLayerVisible(button.dataset.layerVisible); scheduleRender();
     }));
@@ -856,6 +1063,43 @@ function updatePanels() {
   const rotations = shapes.map((shape) => shape.rotation || 0);
   const rotationValue = rotations.length && rotations.every((value) => value === rotations[0]) ? rotations[0] : '';
   setField('#prop-rotation', rotationValue);
+  setField('#prop-shear', 0);
+  const transformAnchor = store.transformAnchor.peek();
+  document.querySelectorAll('[data-anchor]').forEach((button) => {
+    button.classList.toggle('active', button.dataset.anchor === transformAnchor);
+    button.disabled = !hasSelection;
+  });
+  const alignTargetInput = document.querySelector('#align-target');
+  if (alignTargetInput) {
+    alignTargetInput.disabled = !hasSelection;
+    alignTargetInput.value = store.alignTarget.peek() || 'selection';
+  }
+  // Pathfinder / compound / clipping gating (prerequisite disabled states).
+  const booleanReady = shapes.filter((shape) => shape.kind !== 'group' && shape.kind !== 'line').length >= 2;
+  const pathReady = shapes.some((shape) => shape.kind === 'path');
+  const compoundReady = shapes.some((shape) => shape.kind === 'compound');
+  const clipReady = selected.length >= 2;
+  const releaseClipReady = selected.some((id) => {
+    const found = findShape(store.doc.peek(), id);
+    if (!found) return false;
+    if (found.shape.kind === 'group' && found.shape.clip === true) return true;
+    return (found.path || []).some((pid) => {
+      const parent = findShape(store.doc.peek(), pid)?.shape;
+      return parent?.kind === 'group' && parent.clip === true;
+    });
+  });
+  const gate = (selector, ready) => {
+    const button = document.querySelector(selector);
+    if (button) button.disabled = !ready;
+  };
+  gate('[data-action="pf-unite"]', booleanReady);
+  gate('[data-action="pf-minus"]', booleanReady);
+  gate('[data-action="pf-intersect"]', booleanReady);
+  gate('[data-action="pf-exclude"]', booleanReady);
+  gate('[data-action="make-compound"]', pathReady);
+  gate('[data-action="release-compound"]', compoundReady);
+  gate('[data-action="make-clipping"]', clipReady);
+  gate('[data-action="release-clipping"]', releaseClipReady);
 
   const uniform = (key) => {
     if (!shapes.length) return null;
@@ -902,6 +1146,44 @@ function updatePanels() {
   gradientPreview.style.background = gradientType === 'radial'
     ? `radial-gradient(circle, ${firstGradient?.stops?.map((stop) => stop.color).join(', ') || '#4f8ef7, #ffffff'})`
     : `linear-gradient(${firstGradient?.angle || 0}deg, ${firstGradient?.stops?.map((stop) => stop.color).join(', ') || '#4f8ef7, #ffffff'})`;
+  // Gradient stop editing: per-stop color and offset with add/remove.
+  const gradientStopsHost = document.querySelector('#gradient-stops');
+  const stops = firstGradient?.stops || [];
+  const applyGradientStops = (nextStops) => {
+    const current = store.getSelectedShapes()[0]?.style.fillGradient;
+    if (!current) return;
+    store.patchSelectedStyle({ fillGradient: { ...current, stops: nextStops } });
+    scheduleRender();
+  };
+  const updateGradientStops = () => {
+    const nextStops = stops.map((stop, index) => {
+      const color = gradientStopsHost.querySelector(`[data-stop-color="${index}"]`)?.value || stop.color;
+      const raw = gradientStopsHost.querySelector(`[data-stop-offset="${index}"]`)?.value;
+      const offset = raw === '' || raw == null ? stop.offset : Math.max(0, Math.min(1, Number(raw) / 100));
+      return { ...stop, color, offset: Number.isFinite(offset) ? offset : stop.offset };
+    });
+    applyGradientStops(nextStops);
+  };
+  const stopRowsHtml = (gradientType === 'solid' || !stops.length) ? '' : `${stops.map((stop, index) => `
+    <div class="gradient-stop-row" data-stop-index="${index}">
+      <input type="color" value="${escapeHtml(stop.color || '#000000')}" data-stop-color="${index}" aria-label="Stop ${index + 1} color" />
+      <input type="number" min="0" max="100" step="1" value="${Math.round((stop.offset || 0) * 100)}" data-stop-offset="${index}" aria-label="Stop ${index + 1} offset percent" />
+      <button type="button" class="mini-icon-button" data-stop-remove="${index}" title="Remove stop" aria-label="Remove stop ${index + 1}" ${stops.length <= 2 ? 'disabled' : ''}>×</button>
+    </div>`).join('')}
+    <button type="button" class="mini-icon-button" data-stop-add title="Add gradient stop">＋ Add stop</button>`;
+  if (stopRowsHtml !== lastGradientStopsHtml) {
+    lastGradientStopsHtml = stopRowsHtml;
+    gradientStopsHost.innerHTML = stopRowsHtml;
+    gradientStopsHost.querySelectorAll('[data-stop-color]').forEach((input) => input.addEventListener('change', updateGradientStops));
+    gradientStopsHost.querySelectorAll('[data-stop-offset]').forEach((input) => input.addEventListener('change', updateGradientStops));
+    gradientStopsHost.querySelectorAll('[data-stop-remove]').forEach((button) => button.addEventListener('click', () => {
+      applyGradientStops(stops.filter((_, index) => index !== Number(button.dataset.stopRemove)));
+    }));
+    gradientStopsHost.querySelectorAll('[data-stop-add]').forEach((button) => button.addEventListener('click', () => {
+      const last = stops.at(-1) || { offset: 1, color: '#ffffff', opacity: 1 };
+      applyGradientStops([...stops, { offset: 1, color: last.color, opacity: last.opacity ?? 1 }]);
+    }));
+  }
   setField('#prop-dash', uniform('strokeDasharray') === '__mixed__' ? '' : uniform('strokeDasharray') || '');
   if (document.activeElement !== document.querySelector('#document-width')) {
     document.querySelector('#document-width').value = String(store.doc.peek().width);
@@ -974,7 +1256,8 @@ function importSvgDocument(source, filename = 'Imported SVG') {
   const parseLinearPath = (value) => {
     const tokens = value.match(/[MLCZmlcz]|[-+]?(?:\d*\.\d+|\d+\.?\d*)(?:[eE][-+]?\d+)?/g) || [];
     if (tokens.join('').replace(/\s/g, '') !== value.replace(/[\s,]/g, '')) return null;
-    const points = [];
+    const subpaths = [];
+    let points = [];
     let index = 0, command = '', closed = false, x = 0, y = 0;
     const read = () => Number(tokens[index++]);
     while (index < tokens.length) {
@@ -1000,17 +1283,36 @@ function importSvgDocument(source, filename = 'Imported SVG') {
       if (!['M', 'L'].includes(upper) || index + 1 >= tokens.length) return null;
       const nx = read(), ny = read();
       if (!Number.isFinite(nx) || !Number.isFinite(ny)) return null;
+      if (upper === 'M') {
+        // An explicit moveto starts a new subpath (compound path support).
+        if (points.length >= 2) subpaths.push({ points, closed });
+        else if (points.length) return null;
+        points = [];
+        closed = false;
+        x = relative ? x + nx : nx;
+        y = relative ? y + ny : ny;
+        points.push({ x, y });
+        command = relative ? 'l' : 'L';
+        continue;
+      }
       x = relative ? x + nx : nx;
       y = relative ? y + ny : ny;
       points.push({ x, y });
-      if (upper === 'M') command = relative ? 'l' : 'L';
     }
-    return points.length >= 2 ? { points, closed } : null;
+    if (points.length >= 2) subpaths.push({ points, closed });
+    return subpaths.length ? { subpaths } : null;
   };
 
-  const visit = (node, output = layer.shapes) => {
+  const isIdentityMatrix = (m) => m[0] === 1 && m[1] === 0 && m[2] === 0 && m[3] === 1 && m[4] === 0 && m[5] === 0;
+  const visit = (node, output = layer.shapes, matrix = IDENTITY_MATRIX) => {
     for (const child of node.children) {
-      if (child.localName === 'g' && !child.hasAttribute('transform')) {
+      let childMatrix = matrix;
+      if (child.hasAttribute('transform')) {
+        const parsed = parseSvgTransform(child.getAttribute('transform'));
+        if (!parsed) { skipped++; continue; }
+        childMatrix = multiplyMatrix(matrix, parsed);
+      }
+      if (child.localName === 'g') {
         const group = {
           id: nextId('group'),
           kind: 'group',
@@ -1020,10 +1322,9 @@ function importSvgDocument(source, filename = 'Imported SVG') {
           children: [],
         };
         output.push(group);
-        visit(child, group.children);
+        visit(child, group.children, childMatrix);
         continue;
       }
-      if (child.hasAttribute('transform')) { skipped++; continue; }
       let shape = null;
       const tag = child.localName;
       if (tag === 'rect') {
@@ -1046,13 +1347,19 @@ function importSvgDocument(source, filename = 'Imported SVG') {
       } else if (tag === 'path') {
         const parsed = parseLinearPath(child.getAttribute('d') || '');
         if (parsed) {
-          shape = createPath(parsed.points, { closed: parsed.closed }, readStyle(child, !parsed.closed));
+          const first = parsed.subpaths[0];
+          if (parsed.subpaths.length > 1) {
+            shape = createCompound(parsed.subpaths, readStyle(child, false));
+          } else {
+            shape = createPath(first.points, { closed: first.closed }, readStyle(child, !first.closed));
+          }
           shape.name = 'Imported path';
         }
       } else if (!['title', 'desc', 'defs'].includes(tag)) {
         skipped++;
       }
       if (shape) {
+        if (!isIdentityMatrix(childMatrix)) applyMatrixToShape(shape, childMatrix);
         shape.visible = child.getAttribute('display') !== 'none' && child.getAttribute('visibility') !== 'hidden';
         output.push(shape);
       } else if (['rect', 'ellipse', 'line', 'polyline', 'polygon', 'path'].includes(tag)) skipped++;
@@ -1126,7 +1433,15 @@ function exportSvg(doc) {
   const renderNode = (node) => {
     if (!node.visible) return '';
     if (node.kind === 'group') {
-      return `<g id="${escapeHtml(node.id)}" aria-label="${escapeHtml(node.name)}">${(node.children || []).map(renderNode).join('')}</g>`;
+      const children = node.children || [];
+      const id = escapeHtml(node.id);
+      const label = escapeHtml(node.name);
+      if (node.clip === true && children.length >= 2) {
+        const clipId = `vectorize-clip-${String(node.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+        const mask = children[children.length - 1];
+        return `<g id="${id}" aria-label="${label}" clip-path="url(#${clipId})"><clipPath id="${clipId}">${renderNode({ ...mask, visible: true })}</clipPath>${children.slice(0, -1).map(renderNode).join('')}</g>`;
+      }
+      return `<g id="${id}" aria-label="${label}">${children.map(renderNode).join('')}</g>`;
     }
     const s = node.style || {};
     const fill = s.fillGradient ? `url(#${gradientId(node)})` : (s.fill || 'none');
@@ -1146,6 +1461,17 @@ function exportSvg(doc) {
       for (let i = 1; i < g.points.length; i++) append(g.points[i - 1], g.points[i]);
       if (g.closed && g.points.length > 1) { append(g.points.at(-1), g.points[0]); d += ' Z'; }
       return `<path d="${d}" ${paint}/>`;
+    }
+    if (node.kind === 'compound') {
+      let d = '';
+      for (const ring of g.subpaths || []) {
+        const pts = ring.points;
+        if (pts.length < 2) continue;
+        d += `M ${pts[0].x} ${pts[0].y}`;
+        for (let i = 1; i < pts.length; i += 1) d += ` L ${pts[i].x} ${pts[i].y}`;
+        if (ring.closed !== false) d += ' Z';
+      }
+      return `<path d="${d}" fill-rule="evenodd" ${paint}/>`;
     }
     return '';
   };

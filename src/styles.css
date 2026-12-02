@@ -351,6 +351,106 @@ kbd { padding: 2px 5px; border: 1px solid #3b475b; border-radius: 4px; color: #c
   font-size: 11px;
 }
 .layer-object-kind { color: var(--muted, #64748b); }
+.layer-object-row.locked .layer-object-select { opacity: 0.55; }
+.layer-object-row.drop-target { outline: 1px dashed var(--accent, #2563eb); outline-offset: -1px; }
+.layer-object-lock {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  width: 24px;
+  flex: 0 0 24px;
+  height: 25px;
+  cursor: pointer;
+  opacity: 0.65;
+}
+.layer-object-lock:hover { opacity: 1; }
+
+/* Transform reference-point picker (3×3 anchor grid). */
+.anchor-grid {
+  display: inline-grid;
+  grid-template-columns: repeat(3, 22px);
+  grid-template-rows: repeat(3, 22px);
+  gap: 3px;
+}
+.anchor-cell {
+  border: 1px solid var(--border, #344158);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+.anchor-cell:hover { background: var(--surface-hover, #25334a); }
+.anchor-cell.active {
+  background: var(--accent, #2563eb);
+  border-color: var(--accent, #2563eb);
+  color: #fff;
+}
+
+/* Command palette (Ctrl+K). */
+.command-palette-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(2, 8, 20, 0.45);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 12vh;
+}
+.command-palette-backdrop[hidden] { display: none; }
+.command-palette {
+  width: min(520px, calc(100vw - 32px));
+  background: var(--panel, #111a2c);
+  border: 1px solid var(--border, #344158);
+  border-radius: 10px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+.command-palette input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 0;
+  border-bottom: 1px solid var(--border, #344158);
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+  padding: 12px 14px;
+  outline: none;
+}
+.command-palette-list { max-height: 320px; overflow: auto; padding: 4px; }
+.command-palette-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 8px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 12.5px;
+}
+.command-palette-item:hover,
+.command-palette-item.active { background: var(--accent, #2563eb); color: #fff; }
+.command-palette-empty { padding: 12px; color: var(--muted, #94a3b8); font-size: 12px; }
+
+/* Color swatches and gradient stop rows. */
+.swatch-row { display: flex; flex-wrap: wrap; gap: 5px; margin: 7px 0 10px; }
+.swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  border: 1px solid var(--border, #344158);
+  cursor: pointer;
+  padding: 0;
+}
+.swatch:hover { transform: scale(1.08); }
+.gradient-stop-row { display: flex; align-items: center; gap: 5px; margin: 4px 0; }
+.gradient-stop-row input[type='color'] { width: 30px; height: 24px; border: 1px solid var(--border, #344158); border-radius: 4px; background: none; padding: 0; }
+.gradient-stop-row input[type='number'] { flex: 1; min-width: 0; }
+.gradient-stop-row .mini-icon-button { width: 24px; height: 24px; }
 
 
 /* Direct Selection anchors and Bézier control handles. */
