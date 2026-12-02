@@ -16,10 +16,13 @@
 import { stateOf, computed, batch } from '@daevsoft/jetz';
 import {
   createDocument,
+  createCompound,
+  createPath,
   cloneDocument,
   findShape,
   shapeBounds,
   boundsOf,
+  translateShape,
   validateDocument,
 } from '../core/document.js';
 import { HistoryManager, produceCommand } from '../core/history.js';
@@ -27,6 +30,7 @@ import { createViewport, fitViewport, panBy, zoomAt } from '../core/viewport.js'
 import { nextId } from '../core/id.js';
 import { allShapes } from '../core/document.js';
 import { normalizePathPoints, moveAnchor, moveAnchorHandle, insertAnchor, removeAnchor } from '../core/pathEditing.js';
+import { shapeToRings, combineRings } from '../core/booleans.js';
 
 /* ------------------------------------------------------------------ */
 /* Reactive states                                                     */
@@ -64,6 +68,19 @@ export const pathEditPreview = stateOf(null);
 
 /** True while a pan/zoom gesture is running so panels can skip updates. */
 export const isGesturing = stateOf(false);
+
+/* ------------------------------------------------------------------ */
+/* P3–P5 states (UI-level; not part of the serialised document)         */
+/* ------------------------------------------------------------------ */
+
+/** Nine-point transform reference selector (Illustrator reference proxy). */
+export const transformAnchor = stateOf('center'); // top-left|top|top-right|left|center|right|bottom-left|bottom|bottom-right
+
+/** Alignment target: aggregate selection bounds, key object or artboard. */
+export const alignTarget = stateOf('selection'); // selection|keyObject|artboard
+
+/** Isolation mode target (group id). UI state — not serialised. */
+export const isolationId = stateOf(null);
 
 /** Reactive revision counter so computed history availability observes stack changes. */
 const historyRevision = stateOf(0);
@@ -288,6 +305,13 @@ function shapePointsForTransform(shape) {
 }
 function transformShapePoints(shape, transformPoint) {
   if (shape.kind === 'group') { (shape.children || []).forEach((child) => transformShapePoints(child, transformPoint)); return; }
+  if (shape.kind === 'compound') {
+    shape.geometry.subpaths = shape.geometry.subpaths.map((ring) => ({
+      ...ring,
+      points: ring.points.map((point) => transformPoint(point)),
+    }));
+    return;
+  }
   if (shape.kind === 'path') {
     shape.geometry.points = shape.geometry.points.map((point) => ({
       ...transformPoint(point),
@@ -322,13 +346,13 @@ export function applyRotationToShapes(draft, ids, center, degrees) {
 }
 
 
-/** Rotate selection by a relative angle around the aggregate center. */
+/** Rotate selection by a relative angle around the current reference point. */
 export function rotateSelectedBy(degrees) {
   const shapes = getSelectedShapes();
   const amount = Number(degrees);
   if (!shapes.length || !Number.isFinite(amount) || Math.abs(amount) < 1e-9) return;
   const bounds = boundsOf(shapes);
-  const center = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+  const center = selectionPivot(shapes, bounds);
   const ids = selection.peek();
   const angle = amount * Math.PI / 180;
   const cos = Math.cos(angle), sin = Math.sin(angle);
@@ -345,13 +369,13 @@ export function rotateSelectedBy(degrees) {
   });
 }
 
-/** Set an absolute rotation angle for selected objects around selection center. */
+/** Set an absolute rotation angle for selected objects around the reference point. */
 export function setSelectedRotation(degrees) {
   const target = Number(degrees);
   const shapes = getSelectedShapes();
   if (!shapes.length || !Number.isFinite(target)) return;
   const bounds = boundsOf(shapes);
-  const center = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+  const center = selectionPivot(shapes, bounds);
   const ids = selection.peek();
   transact('Rotate selection', (draft) => {
     for (const id of ids) {
@@ -369,12 +393,12 @@ export function setSelectedRotation(degrees) {
   });
 }
 
-/** Reflect selected objects around the selection center on one axis. */
+/** Reflect selected objects around the current reference point on one axis. */
 export function reflectSelected(axis = 'horizontal') {
   const shapes = getSelectedShapes();
   if (!shapes.length) return;
   const bounds = boundsOf(shapes);
-  const center = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+  const center = selectionPivot(shapes, bounds);
   const ids = selection.peek();
   transact(axis === 'horizontal' ? 'Reflect horizontally' : 'Reflect vertically', (draft) => {
     for (const id of ids) {
@@ -480,6 +504,14 @@ export function applyBoxToShape(shape, box) {
       }));
       break;
     }
+    case 'compound': {
+      const src = shapeBounds(shape);
+      const sx = src.width === 0 ? 1 : box.width / src.width;
+      const sy = src.height === 0 ? 1 : box.height / src.height;
+      const mapPoint = (p) => ({ x: box.x + (p.x - src.x) * sx, y: box.y + (p.y - src.y) * sy });
+      g.subpaths = (g.subpaths || []).map((ring) => ({ ...ring, points: ring.points.map(mapPoint) }));
+      break;
+    }
   }
 }
 
@@ -514,9 +546,10 @@ export function setSelectionBounds(target) {
 /* ------------------------------------------------------------------ */
 
 export function select(ids, { additive = false } = {}) {
+  const allowed = ids.filter((id) => !isNodeLocked(id));
   const next = additive
-    ? Array.from(new Set([...selection.peek(), ...ids]))
-    : ids;
+    ? Array.from(new Set([...selection.peek(), ...allowed]))
+    : allowed;
   selection.value = next;
 }
 
@@ -641,32 +674,40 @@ export function smoothSelectedPaths() {
   });
 }
 
-/** Select every visible object in the document. */
+/** Select every visible, unlocked object in the document. */
 export function selectAll() {
-  selection.value = allShapes(doc.peek()).map((shape) => shape.id);
+  selection.value = selectableShapes().map((shape) => shape.id);
 }
 
-/** Group selected sibling objects into one nested document node. */
+/** Group selected objects into one nested node (cross-parent safe). */
 export function groupSelected(name = 'Group') {
   const ids = selection.peek();
   if (ids.length < 2) return false;
   const current = doc.peek();
   const found = ids.map((id) => findShape(current, id));
   if (found.some((item) => !item)) return false;
-  const siblings = found[0].siblings;
-  if (found.some((item) => item.siblings !== siblings)) {
-    statusText.value = 'Group objects must share the same parent';
-    return false;
-  }
+  // Objects are collected into the parent of the first selected object while
+  // preserving their relative stacking order (cross-parent grouping).
+  const insertBase = found[0].shapeIndex;
   const groupId = nextId('group');
   transact('Group objects', (draft) => {
-    const parent = findShape(draft, ids[0]);
-    if (!parent) return;
-    const selected = parent.siblings.filter((node) => ids.includes(node.id));
-    const first = Math.min(...parent.siblings.map((node, index) => ids.includes(node.id) ? index : Infinity));
-    const remaining = parent.siblings.filter((node) => !ids.includes(node.id));
-    remaining.splice(first, 0, { id: groupId, kind: 'group', name: String(name || 'Group').slice(0, 80), visible: true, locked: false, children: selected });
-    parent.siblings.splice(0, parent.siblings.length, ...remaining);
+    const located = ids.map((id) => findShape(draft, id)).filter(Boolean);
+    if (located.length !== ids.length) return;
+    const list = located[0].siblings;
+    let insertAt = insertBase;
+    for (const item of located) {
+      if (item.siblings === list && item.shapeIndex < insertBase) insertAt -= 1;
+    }
+    const chosen = [...located]
+      .sort((a, b) => (a.siblings === b.siblings ? a.shapeIndex - b.shapeIndex : 0))
+      .map((item) => item.shape);
+    for (const item of located) {
+      const at = item.siblings.indexOf(item.shape);
+      if (at >= 0) item.siblings.splice(at, 1);
+    }
+    list.splice(Math.min(Math.max(0, insertAt), list.length), 0, {
+      id: groupId, kind: 'group', name: String(name || 'Group').slice(0, 80), visible: true, locked: false, children: chosen,
+    });
   });
   selection.value = [groupId];
   statusText.value = 'Objects grouped';
@@ -736,13 +777,19 @@ export function arrangeSelected(where) {
   });
 }
 
-/** Align selected objects to the aggregate selection bounds. */
+/** Align selected objects to the configured target (selection/key object/artboard). */
 export function alignSelected(mode) {
   const shapes = getSelectedShapes();
-  if (shapes.length < 2) return;
-  const bounds = boundsOf(shapes);
+  const target = alignTarget.peek();
+  if (!shapes.length) return;
+  if (shapes.length < 2 && target !== 'artboard') return;
+  const keyShape = target === 'keyObject' && shapes.length >= 2 ? shapes[shapes.length - 1] : null;
+  const movable = keyShape ? shapes.slice(0, -1) : shapes;
+  const bounds = target === 'artboard'
+    ? { x: 0, y: 0, width: doc.peek().width, height: doc.peek().height }
+    : keyShape ? shapeBounds(keyShape) : boundsOf(shapes);
   if (!bounds) return;
-  const ids = selection.peek();
+  const ids = movable.map((shape) => shape.id);
   transact(`Align ${mode}`, (draft) => {
     for (const id of ids) {
       const found = findShape(draft, id);
@@ -897,9 +944,459 @@ export function newDocument() {
     selection.value = [];
     rotationPreview.value = null;
     pathEditPreview.value = null;
+    isolationId.value = null;
     history.clear();
     historyRevision.value += 1;
     resetView();
     statusText.value = 'New document';
   });
+}
+
+/* ================================================================== */
+/* P3 — advanced transforms and alignment                             */
+/* ================================================================== */
+
+function anchorPointOf(bounds, anchor) {
+  const x = anchor.endsWith('left') ? bounds.x : anchor.endsWith('right') ? bounds.x + bounds.width : bounds.x + bounds.width / 2;
+  const y = anchor.startsWith('top') ? bounds.y : anchor.startsWith('bottom') ? bounds.y + bounds.height : bounds.y + bounds.height / 2;
+  return { x, y };
+}
+
+/** Pivot for rotate/reflect/shear honoring the nine-point reference. */
+function selectionPivot(shapes, bounds = boundsOf(shapes)) {
+  const anchor = transformAnchor.peek();
+  if (!anchor || anchor === 'center') return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+  return anchorPointOf(bounds, anchor);
+}
+
+/** Select the nine-point transform reference. */
+export function setTransformAnchor(anchor) {
+  if (['top-left', 'top', 'top-right', 'left', 'center', 'right', 'bottom-left', 'bottom', 'bottom-right'].includes(anchor)) {
+    transformAnchor.value = anchor;
+  }
+}
+
+/** Nudge the selection by a small world-space delta (arrow keys). */
+export function nudgeSelected(dx, dy) {
+  const ids = selection.peek();
+  const mx = Number(dx) || 0, my = Number(dy) || 0;
+  if (!ids.length || (!mx && !my)) return false;
+  transact('Nudge selection', (draft) => {
+    for (const id of ids) {
+      const shape = findShape(draft, id)?.shape;
+      if (shape) translateShape(shape, mx, my);
+    }
+  });
+  recordTransform({ dx: mx, dy: my });
+  return true;
+}
+
+/** Horizontal shear of the selection around the reference point. */
+export function setSelectedShear(degrees) {
+  const shapes = getSelectedShapes();
+  const amount = Number(degrees);
+  if (!shapes.length || !Number.isFinite(amount)) return false;
+  const pivot = selectionPivot(shapes);
+  const factor = Math.tan(Math.max(-85, Math.min(85, amount)) * Math.PI / 180);
+  const ids = selection.peek();
+  transact('Shear selection', (draft) => {
+    for (const id of ids) {
+      const shape = findShape(draft, id)?.shape;
+      if (!shape) continue;
+      transformShapePoints(shape, (point) => ({ x: point.x + (point.y - pivot.y) * factor, y: point.y }));
+    }
+  });
+  return true;
+}
+
+/** Last recorded transform for the Transform Again (repeat/copy) workflow. */
+let lastTransform = null;
+export function recordTransform(delta) {
+  lastTransform = { dx: 0, dy: 0, scale: 1, rotate: 0, ...delta };
+}
+export function transformAgain({ copy = false } = {}) {
+  if (!lastTransform) {
+    statusText.value = 'Nothing to transform again';
+    return false;
+  }
+  return transformEach(lastTransform, { copy });
+}
+
+/**
+ * Transform Each: apply the same numeric transform around every selected
+ * object's own center. With `copy`, transformed duplicates are inserted and
+ * selected instead of moving the originals.
+ */
+export function transformEach({ dx = 0, dy = 0, scale = 1, rotate = 0 } = {}, { copy = false } = {}) {
+  const ids = selection.peek();
+  if (!ids.length) return false;
+  const sx = Number(scale), rot = Number(rotate), mx = Number(dx), my = Number(dy);
+  if (![sx, rot, mx, my].every(Number.isFinite) || sx <= 0) return false;
+  const created = [];
+  transact(copy ? 'Transform each copy' : 'Transform each', (draft) => {
+    for (const id of ids) {
+      const found = findShape(draft, id);
+      if (!found) continue;
+      let target = found.shape;
+      if (copy) {
+        target = cloneDocument(found.shape);
+        assignFreshIds(target);
+        target.name = `${found.shape.name} copy`;
+        found.siblings.splice(found.shapeIndex + 1, 0, target);
+        created.push(target.id);
+      }
+      const box = shapeBounds(target);
+      const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      if (sx !== 1) {
+        applyBoxToShape(target, {
+          x: center.x - (box.width * sx) / 2,
+          y: center.y - (box.height * sx) / 2,
+          width: box.width * sx,
+          height: box.height * sx,
+        });
+      }
+      if (rot) {
+        const angle = rot * Math.PI / 180;
+        const cos = Math.cos(angle), sin = Math.sin(angle);
+        transformShapePoints(target, (point) => {
+          const x = point.x - center.x, y = point.y - center.y;
+          return { x: center.x + x * cos - y * sin, y: center.y + x * sin + y * cos };
+        });
+        target.rotation = (target.rotation || 0) + rot;
+      }
+      if (mx || my) translateShape(target, mx, my);
+    }
+  });
+  if (copy && created.length) selection.value = created;
+  recordTransform({ dx: mx, dy: my, scale: sx, rotate: rot });
+  return true;
+}
+
+function assignFreshIds(node) {
+  node.id = nextId(node.kind === 'group' ? 'group' : node.kind);
+  if (node.kind === 'group') (node.children || []).forEach(assignFreshIds);
+}
+
+/** Select the alignment target: aggregate selection, key object or artboard. */
+export function setAlignTarget(target) {
+  if (['selection', 'keyObject', 'artboard'].includes(target)) {
+    alignTarget.value = target;
+    statusText.value = `Align to ${target === 'keyObject' ? 'key object' : target}`;
+  }
+}
+
+/* ================================================================== */
+/* P0/P5 — locks, isolation, object reordering and structures         */
+/* ================================================================== */
+
+/** True when the node or any of its ancestors is locked. */
+export function isNodeLocked(id) {
+  const found = findShape(doc.peek(), id);
+  if (!found) return true;
+  if (found.shape.locked === true) return true;
+  return (found.path || []).some((ancestorId) => findShape(doc.peek(), ancestorId)?.shape.locked === true);
+}
+
+/** Leaf shapes that pointer interactions may hit: visible, unlocked, in-isolation. */
+export function selectableShapes() {
+  const isoIds = isolationIdSet();
+  const out = [];
+  const visit = (nodes, ancestorsLocked = false, ancestorsVisible = true) => {
+    for (const node of nodes || []) {
+      const visible = ancestorsVisible && node.visible !== false;
+      const locked = ancestorsLocked || node.locked === true;
+      if (node.kind === 'group') { visit(node.children, locked, visible); continue; }
+      if (!visible || locked) continue;
+      if (isoIds && !isoIds.has(node.id)) continue;
+      out.push(node);
+    }
+  };
+  for (const layer of doc.peek().layers) if (layer.visible) visit(layer.shapes);
+  return out;
+}
+
+/** Lock or unlock a node (and implicitly its descendants). Undoable. */
+export function toggleShapeLock(shapeId) {
+  const found = findShape(doc.peek(), shapeId);
+  if (!found) return false;
+  const locking = found.shape.locked !== true;
+  transact(locking ? 'Lock object' : 'Unlock object', (draft) => {
+    const node = findShape(draft, shapeId)?.shape;
+    if (node) node.locked = locking;
+  });
+  if (locking) {
+    const lockedIds = new Set();
+    const collect = (node) => { lockedIds.add(node.id); if (node.kind === 'group') (node.children || []).forEach(collect); };
+    collect(found.shape);
+    selection.value = selection.peek().filter((id) => !lockedIds.has(id));
+  }
+  statusText.value = locking ? 'Object locked' : 'Object unlocked';
+  return true;
+}
+
+/** Enter group isolation mode (UI state). Only the group's contents stay active. */
+export function enterIsolation(id) {
+  const found = findShape(doc.peek(), id);
+  if (found?.shape.kind !== 'group') return false;
+  isolationId.value = id;
+  selection.value = [];
+  statusText.value = `Isolation mode — ${found.shape.name} (Esc to exit)`;
+  return true;
+}
+
+/** Leave group isolation mode. */
+export function exitIsolation() {
+  if (!isolationId.peek()) return false;
+  isolationId.value = null;
+  statusText.value = 'Exited isolation mode';
+  return true;
+}
+
+/** Ids that stay undimmed during isolation: group, its contents and ancestors. */
+export function isolationIdSet() {
+  const id = isolationId.peek();
+  if (!id) return null;
+  const found = findShape(doc.peek(), id);
+  if (!found) return null;
+  const ids = new Set(found.path || []);
+  const collect = (node) => { ids.add(node.id); if (node.kind === 'group') (node.children || []).forEach(collect); };
+  collect(found.shape);
+  return ids;
+}
+
+/** Undoable: lock every selected shape so hit-testing and selection skip them. */
+export function lockSelected() {
+  const ids = selection.peek();
+  if (!ids.length) return false;
+  transact('Lock objects', (draft) => {
+    const targets = new Set(ids);
+    for (const shape of allShapes(draft)) if (targets.has(shape.id)) shape.locked = true;
+  });
+  selection.value = [];
+  statusText.value = 'Locked selection';
+  return true;
+}
+
+/** Undoable: unlock every locked shape in the document. */
+export function unlockAll() {
+  transact('Unlock all objects', (draft) => {
+    for (const shape of allShapes(draft)) if (shape.locked) shape.locked = false;
+  });
+  statusText.value = 'All objects unlocked';
+  return true;
+}
+
+/** Enter isolation mode for the group enclosing the first selected object. */
+export function isolateSelection() {
+  const found = selection.peek()[0] ? findShape(doc.peek(), selection.peek()[0]) : null;
+  const groupId = [...(found?.path || [])].reverse().find((id) => findShape(doc.peek(), id)?.shape.kind === 'group');
+  if (!groupId) {
+    statusText.value = 'Select an object inside a group to isolate it';
+    return false;
+  }
+  return enterIsolation(groupId);
+}
+
+/**
+ * Drag-reorder support: move a node into another container (group id, or a
+ * layer id) at a specific index. `null` parent keeps the node's own layer.
+ */
+export function moveShapeTo(shapeId, targetParentId, targetIndex) {
+  const current = doc.peek();
+  const found = findShape(current, shapeId);
+  if (!found) return false;
+  // Reject cycles: a group cannot move into itself or its own descendants.
+  if (found.shape.kind === 'group' && targetParentId) {
+    const ids = new Set();
+    const collect = (node) => { ids.add(node.id); if (node.kind === 'group') (node.children || []).forEach(collect); };
+    collect(found.shape);
+    if (ids.has(targetParentId)) {
+      statusText.value = 'Cannot move a group into itself';
+      return false;
+    }
+  }
+  let ok = false;
+  transact('Reorder object', (draft) => {
+    const located = findShape(draft, shapeId);
+    if (!located) return;
+    const node = located.shape;
+    const from = located.siblings.indexOf(node);
+    if (from >= 0) located.siblings.splice(from, 1);
+    let list = null;
+    if (targetParentId) {
+      const parent = findShape(draft, targetParentId);
+      if (parent) {
+        list = parent.shape.kind === 'group' ? parent.shape.children : parent.layer.id === targetParentId ? parent.layer.shapes : null;
+      }
+    } else {
+      list = located.layer.shapes;
+    }
+    if (!list) {
+      if (from >= 0) located.siblings.splice(from, 0, node);
+      return;
+    }
+    const to = Math.max(0, Math.min(list.length, Number(targetIndex) || 0));
+    list.splice(to, 0, node);
+    ok = true;
+  });
+  return ok;
+}
+
+/* ================================================================== */
+/* P4/P5 — Pathfinder Boolean ops, compound paths, clipping masks      */
+/* ================================================================== */
+
+const PATHFINDER_OPS = {
+  unite: { op: 'unite', label: 'Unite' },
+  'minus-front': { op: 'minus', label: 'Minus Front' },
+  intersect: { op: 'intersect', label: 'Intersect' },
+  exclude: { op: 'exclude', label: 'Exclude' },
+};
+
+/** Shared preconditions + replacement for Pathfinder and compound commands. */
+function collectBooleanOperands() {
+  const ids = selection.peek();
+  if (ids.length < 2) return { error: 'Select two or more objects first' };
+  const located = ids.map((id) => findShape(doc.peek(), id));
+  if (located.some((item) => !item)) return { error: 'Selection contains missing objects' };
+  if (located.some((item) => item.shape.kind === 'group')) return { error: 'Flatten groups before combining shapes' };
+  const parentList = located[0].siblings;
+  if (located.some((item) => item.siblings !== parentList)) return { error: 'Combined objects must share the same parent' };
+  const operands = located.map((item) => shapeToRings(item.shape));
+  const rejected = operands.find((result) => !result.ok);
+  if (rejected) return { error: rejected.reason };
+  return { ids, located, operandRings: operands.map((result) => result.rings) };
+}
+
+/** Replace all operands with one result node at the topmost operand position. */
+function replaceOperandsWith(ids, result, label) {
+  const resultId = result.id;
+  transact(label, (draft) => {
+    const items = ids.map((id) => findShape(draft, id)).filter(Boolean);
+    if (!items.length) return;
+    const list = items[0].siblings;
+    const topIndex = Math.max(...items.map((item) => item.shapeIndex));
+    const removedBelow = items.filter((item) => item.shapeIndex < topIndex).length;
+    for (const item of items) {
+      const at = list.indexOf(item.shape);
+      if (at >= 0) list.splice(at, 1);
+    }
+    list.splice(Math.min(Math.max(0, topIndex - removedBelow), list.length), 0, result);
+  });
+  selection.value = [resultId];
+}
+
+/**
+ * Run a Pathfinder Boolean operation over the selected closed shapes.
+ * Only Unite, Minus Front, Intersect and Exclude are enabled; unsupported
+ * geometry is rejected with a status message instead of corrupting output.
+ */
+export function pathfinderOp(kind) {
+  const spec = PATHFINDER_OPS[kind];
+  if (!spec) return false;
+  const ready = collectBooleanOperands();
+  if (ready.error) { statusText.value = `Pathfinder: ${ready.error}`; return false; }
+  const resultRings = combineRings(spec.op, ready.operandRings);
+  if (!resultRings.length) {
+    statusText.value = `${spec.label} produced empty geometry — nothing changed`;
+    return false;
+  }
+  const topmost = ready.located.reduce((best, item) => (item.shapeIndex > best.shapeIndex ? item : best), ready.located[0]);
+  const result = createCompound(resultRings.map((points) => ({ points, closed: true })), { ...topmost.shape.style });
+  result.name = spec.label;
+  replaceOperandsWith(ready.ids, result, `Pathfinder ${spec.label}`);
+  statusText.value = `${spec.label} applied`;
+  return true;
+}
+
+/** Combine selected closed paths into one compound path (even-odd fill). */
+export function makeCompoundPath() {
+  const ready = collectBooleanOperands();
+  if (ready.error) { statusText.value = `Compound path: ${ready.error}`; return false; }
+  const rings = ready.operandRings.flat();
+  const topmost = ready.located.reduce((best, item) => (item.shapeIndex > best.shapeIndex ? item : best), ready.located[0]);
+  const result = createCompound(rings.map((points) => ({ points, closed: true })), { ...topmost.shape.style });
+  result.name = 'Compound Path';
+  replaceOperandsWith(ready.ids, result, 'Make compound path');
+  statusText.value = 'Compound path created';
+  return true;
+}
+
+/** Split a compound path back into separate editable paths. */
+export function releaseCompoundPath() {
+  const ids = selection.peek();
+  const compounds = ids.map((id) => findShape(doc.peek(), id)).filter((item) => item?.shape.kind === 'compound');
+  if (!compounds.length) {
+    statusText.value = 'Select a compound path to release';
+    return false;
+  }
+  const releasedIds = [];
+  transact('Release compound path', (draft) => {
+    for (const id of ids) {
+      const found = findShape(draft, id);
+      if (found?.shape.kind !== 'compound') continue;
+      const paths = found.shape.geometry.subpaths.map((ring) => {
+        const path = createPath(ring.points, { closed: ring.closed }, { ...found.shape.style });
+        path.name = 'Compound element';
+        return path;
+      });
+      paths.forEach((path) => releasedIds.push(path.id));
+      found.siblings.splice(found.shapeIndex, 1, ...paths);
+    }
+  });
+  selection.value = releasedIds;
+  statusText.value = 'Compound path released';
+  return true;
+}
+
+/** Group the selection with the topmost object acting as its clipping mask. */
+export function makeClippingMask() {
+  const ids = selection.peek();
+  if (ids.length < 2) { statusText.value = 'Select two or more objects (the topmost becomes the mask)'; return false; }
+  const located = ids.map((id) => findShape(doc.peek(), id));
+  if (located.some((item) => !item)) return false;
+  const parentList = located[0].siblings;
+  if (located.some((item) => item.siblings !== parentList)) {
+    statusText.value = 'Clipping mask objects must share the same parent';
+    return false;
+  }
+  const groupId = nextId('group');
+  transact('Make clipping mask', (draft) => {
+    const items = ids.map((id) => findShape(draft, id)).filter(Boolean);
+    const list = items[0].siblings;
+    const topIndex = Math.max(...items.map((item) => item.shapeIndex));
+    const removedBelow = items.filter((item) => item.shapeIndex < topIndex).length;
+    const chosen = [...items].sort((a, b) => a.shapeIndex - b.shapeIndex).map((item) => item.shape);
+    for (const item of items) {
+      const at = list.indexOf(item.shape);
+      if (at >= 0) list.splice(at, 1);
+    }
+    list.splice(Math.min(Math.max(0, topIndex - removedBelow), list.length), 0, {
+      id: groupId, kind: 'group', name: 'Clipping Mask', visible: true, locked: false, clip: true, children: chosen,
+    });
+  });
+  selection.value = [groupId];
+  statusText.value = 'Clipping mask created';
+  return true;
+}
+
+/** Release a clipping-mask group: mask becomes visible and children ungroup. */
+export function releaseClippingMask() {
+  const ids = selection.peek();
+  const group = ids.length === 1 ? findShape(doc.peek(), ids[0])?.shape : null;
+  if (group?.kind !== 'group' || group.clip !== true) {
+    statusText.value = 'Select a clipping mask group to release';
+    return false;
+  }
+  const childIds = (group.children || []).map((child) => child.id);
+  transact('Release clipping mask', (draft) => {
+    const found = findShape(draft, ids[0]);
+    if (found?.shape.kind !== 'group' || found.shape.clip !== true) return;
+    found.shape.clip = false;
+    const children = found.shape.children || [];
+    found.siblings.splice(found.shapeIndex, 1, ...children);
+  });
+  selection.value = childIds;
+  statusText.value = 'Clipping mask released';
+  return true;
 }

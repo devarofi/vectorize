@@ -230,7 +230,7 @@ test('workflow: group and ungroup preserve nested order, selection, transforms a
   assertUniqueDocumentIds(editor.document);
 });
 
-test('workflow: grouping rejects selections from different parent containers without mutation', () => {
+test('workflow: grouping collects cross-parent selections into one parent container', () => {
   const editor = createEditorTestContext();
   const a = rect({ id: 'cross-parent-a' });
   const b = rect({ id: 'cross-parent-b', x: 80 });
@@ -243,7 +243,19 @@ test('workflow: grouping rejects selections from different parent containers wit
   // Both are siblings at this level and can be nested safely.
   assert.equal(editor.store.groupSelected(), true);
   const outer = editor.document.layers[0].shapes[0];
-  editor.store.select([outer.children[0].id, a.id]);
+  assert.equal(outer.kind, 'group');
+  assert.deepEqual(outer.children.map((child) => child.id), [groupId, c.id]);
+
+  // Cross-parent grouping collects objects into the first selection's parent.
+  const inner = outer.children[0];
+  editor.store.select([outer.children[1].id, inner.children[0].id]);
+  assert.equal(editor.store.groupSelected(), true);
+  const merged = editor.document.layers[0].shapes[0].children.at(-1);
+  assert.equal(merged.kind, 'group');
+  assert.equal(merged.children.length, 2);
+
+  // Undersized selections are rejected without touching the document.
+  editor.store.select([merged.id]);
   const before = editor.snapshot();
   assert.equal(editor.store.groupSelected(), false);
   assert.deepEqual(editor.document, before);
