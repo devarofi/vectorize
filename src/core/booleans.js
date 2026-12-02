@@ -131,8 +131,15 @@ function segmentIntersection(p1, p2, p3, p4) {
   if (Math.abs(d) < 1e-12) return null; // parallel or coincident (unsupported)
   const t = ((p3.x - p1.x) * (p4.y - p3.y) - (p3.y - p1.y) * (p4.x - p3.x)) / d;
   const u = ((p3.x - p1.x) * (p2.y - p1.y) - (p3.y - p1.y) * (p2.x - p1.x)) / d;
-  if (t <= 1e-10 || t >= 1 - 1e-10 || u <= 1e-10 || u >= 1 - 1e-10) return null;
-  return { t, u };
+  const eps = 1e-9;
+  if (t < -eps || t > 1 + eps || u < -eps || u > 1 + eps) return null;
+  const tAtEnd = t <= 1e-7 || t >= 1 - 1e-7;
+  const uAtEnd = u <= 1e-7 || u >= 1 - 1e-7;
+  // Shared corners are already vertices; T-vertices (an endpoint touching
+  // the other segment's interior) must split the interior segment so boundary
+  // chains stay connected.
+  if (tAtEnd && uAtEnd) return null;
+  return { t: Math.min(1, Math.max(0, t)), u: Math.min(1, Math.max(0, u)) };
 }
 
 function splitSegments(segments) {
@@ -262,4 +269,152 @@ function stitchRings(pieces) {
 export function combineRings(op, operandRings) {
   if (!operandRings.length) return [];
   return operandRings.reduce((accumulator, operand) => booleanOp(op, accumulator, operand));
+}
+
+/* ------------------------------------------------------------------ */
+/* Advanced Pathfinder operations                                      */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Split one ring set into connected components. Rings whose sample point
+ * sits inside an odd number of other rings are holes of their nearest
+ * containing outer ring.
+ * @param {{x:number,y:number}[][]} rings
+ * @returns {{x:number,y:number}[][][]} one ring set per connected component
+ */
+export function ringComponents(rings) {
+  const depth = (ring) => {
+    const sample = ring[0];
+    let crossings = 0;
+    for (const other of rings) {
+      if (other === ring) continue;
+      if (pointInRings(sample, [other])) crossings += 1;
+    }
+    return crossings;
+  };
+  const outers = [];
+  const holes = [];
+  for (const ring of rings) {
+    if (depth(ring) % 2 === 0) outers.push(ring);
+    else holes.push(ring);
+  }
+  const components = outers.map((outer) => [outer]);
+  for (const hole of holes) {
+    const sample = hole[0];
+    // Attach the hole to the containing outer ring with the largest area.
+    let best = null;
+    let bestArea = -Infinity;
+    for (let i = 0; i < outers.length; i += 1) {
+      const outer = outers[i];
+      if (!pointInRings(sample, [outer])) continue;
+      const area = Math.abs(polygonArea(outer));
+      if (area > bestArea) { best = i; bestArea = area; }
+    }
+    if (best !== null) components[best].push(hole);
+  }
+  return components.filter((component) => component.length);
+}
+
+function polygonArea(ring) {
+  let area = 0;
+  for (let i = 0; i < ring.length; i += 1) {
+    const a = ring[i];
+    const b = ring[(i + 1) % ring.length];
+    area += a.x * b.y - b.x * a.y;
+  }
+  return area / 2;
+}
+
+/**
+ * Divide two ring sets into their overlapping and exclusive regions:
+ * [A∩B, A−B, B−A] with empty results dropped.
+ */
+export function divideTwo(ringsA, ringsB) {
+  const parts = [
+    booleanOp('intersect', ringsA, ringsB),
+    booleanOp('minus', ringsA, ringsB),
+    booleanOp('minus', ringsB, ringsA),
+  ];
+  return parts.filter((part) => part.length);
+}
+
+/**
+ * N-way divide: partition the union of all operands into disjoint regions.
+ * Regions with several disconnected pieces are split into one ring set per
+ * connected component so each piece can become its own shape.
+ * @param {{x:number,y:number}[][][]} operandRings bottom-to-top operands
+ * @returns {{x:number,y:number}[][][]} disjoint region components
+ */
+export function divideOperands(operandRings) {
+  if (!operandRings.length) return [];
+  if (operandRings.length === 1) return ringComponents(operandRings[0]);
+  let parts = [operandRings[0]];
+  for (let i = 1; i < operandRings.length; i += 1) {
+    const operand = operandRings[i];
+    const next = [];
+    for (const region of parts) {
+      const shared = booleanOp('intersect', region, operand);
+      const exclusive = booleanOp('minus', region, operand);
+      if (shared.length) next.push(shared);
+      if (exclusive.length) next.push(exclusive);
+    }
+    let remainder = operand;
+    for (let j = 0; j < i; j += 1) remainder = booleanOp('minus', remainder, operandRings[j]);
+    if (remainder.length) next.push(remainder);
+    parts = next;
+  }
+  return parts.flatMap(ringComponents);
+}
+
+/**
+ * Trim: each operand keeps only the parts not hidden by operands above it.
+ * @param {{x:number,y:number}[][][]} operandRings bottom-to-top operands
+ * @returns {{x:number,y:number}[][][]} surviving pieces, bottom-to-top
+ */
+export function trimOperands(operandRings) {
+  const out = [];
+  for (let i = 0; i < operandRings.length; i += 1) {
+    let rings = operandRings[i];
+    for (let j = i + 1; j < operandRings.length; j += 1) {
+      rings = booleanOp('minus', rings, operandRings[j]);
+    }
+    if (rings.length) out.push(rings);
+  }
+  return out;
+}
+
+/**
+ * Crop: the topmost operand is the cookie cutter; the lower operands are
+ * united and clipped by it.
+ * @param {{x:number,y:number}[][][]} operandRings bottom-to-top operands
+ * @returns {{x:number,y:number}[][][]} cropped result rings (0 or 1 set)
+ */
+export function cropOperands(operandRings) {
+  if (operandRings.length < 2) return operandRings.slice();
+  const base = combineRings('unite', operandRings.slice(0, -1));
+  const top = operandRings[operandRings.length - 1];
+  const result = booleanOp('intersect', base, top);
+  return result.length ? [result] : [];
+}
+
+/**
+ * Outline: split every operand boundary at intersections and return the
+ * resulting edge segments as open point pairs.
+ * @param {{x:number,y:number}[][][]} operandRings
+ * @returns {[({x:number,y:number}),({x:number,y:number})][]} edge segments
+ */
+export function outlineSegments(operandRings) {
+  const pieces = splitSegments(segmentsOfRings(operandRings.flat()));
+  return pieces.map((piece) => [piece.a, piece.b]);
+}
+
+/** A point inside the ring set: first edge midpoint nudged to its left. */
+export function interiorProbePoint(rings) {
+  const ring = rings[0];
+  if (!ring || ring.length < 2) return ring?.[0] ? { ...ring[0] } : null;
+  const a = ring[0], b = ring[1];
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const length = Math.hypot(dx, dy) || 1;
+  const eps = Math.max(1e-3, length * 1e-3);
+  return { x: (a.x + b.x) / 2 - (dy / length) * eps, y: (a.y + b.y) / 2 + (dx / length) * eps };
 }
