@@ -45,6 +45,8 @@ export class SvgRenderer {
     this.overlayRoot = el('g', { class: 'overlay' });  // screen-space chrome
     this.defs = el('defs');
     this.gradientNodes = new Map();
+    this.clipNodes = new Map();
+    this._isoIds = null;
     this.svg.append(this.defs, this.artboardRect, this.sceneRoot, this.overlayRoot);
 
     this.overlay = {
@@ -115,6 +117,7 @@ export class SvgRenderer {
 
     // Shapes → nodes.
     const liveIds = new Set();
+    this._isoIds = this.store.isolationIdSet ? this.store.isolationIdSet() : null;
     for (const layer of doc.layers) {
       const g = this.layerGroup.get(layer.id);
       if (!layer.visible) { g.setAttribute('display', 'none'); continue; }
@@ -161,6 +164,7 @@ export class SvgRenderer {
       'stroke-linecap': s.strokeLinecap || 'butt',
       'stroke-linejoin': s.strokeLinejoin || 'miter',
       'stroke-dasharray': s.strokeDasharray || 'none',
+      'fill-rule': shape.kind === 'compound' ? 'evenodd' : 'nonzero',
       style: s.blendMode && s.blendMode !== 'normal' ? `mix-blend-mode:${s.blendMode}` : '',
     };
   }
@@ -228,6 +232,17 @@ export class SvgRenderer {
         }
         return { d };
       }
+      case 'compound': {
+        let d = '';
+        for (const ring of g.subpaths || []) {
+          const pts = ring.points;
+          if (pts.length < 2) continue;
+          d += `M ${fmt(pts[0].x)} ${fmt(pts[0].y)}`;
+          for (let i = 1; i < pts.length; i += 1) d += ` L ${fmt(pts[i].x)} ${fmt(pts[i].y)}`;
+          if (ring.closed !== false) d += ' Z';
+        }
+        return { d };
+      }
       default:
         return {};
     }
@@ -245,7 +260,7 @@ export class SvgRenderer {
       // node first; otherwise stale nodes with the same data-id remain visible
       // and browser queries can observe the uncommitted element.
       entry?.node.remove();
-      const tag = shape.kind === 'group' || shape.kind === 'path' ? (shape.kind === 'group' ? 'g' : 'path') : shape.kind;
+      const tag = shape.kind === 'group' ? 'g' : (shape.kind === 'path' || shape.kind === 'compound') ? 'path' : shape.kind;
       const node = el(tag, { 'data-id': shape.id });
       entry = { node, kindTag: shape.kind, sig: '' };
       this.nodes.set(shape.id, entry);
@@ -267,22 +282,34 @@ export class SvgRenderer {
         const sy = a.height === 0 ? 1 : b.height / a.height;
         transform = `translate(${fmt(b.x - sx * a.x)},${fmt(b.y - sy * a.y)}) scale(${fmt(sx, 6)},${fmt(sy, 6)})`;
       } else if (dx || dy) transform = `translate(${fmt(dx)},${fmt(dy)})`;
-      const signature = JSON.stringify([shape.visible, transform]);
+      const isClip = shape.clip === true;
+      const dimmed = Boolean(this._isoIds) && !this._isoIds.has(shape.id);
+      const signature = JSON.stringify([shape.visible, transform, isClip, dimmed]);
       if (signature !== entry.sig) {
         entry.sig = signature;
         if (transform) entry.node.setAttribute('transform', transform);
         else entry.node.removeAttribute('transform');
         if (!shape.visible) entry.node.setAttribute('display', 'none');
         else entry.node.removeAttribute('display');
+        if (dimmed) entry.node.setAttribute('opacity', '0.25');
+        else entry.node.removeAttribute('opacity');
+        if (isClip) entry.node.setAttribute('clip-path', `url(#vectorize-clip-${String(shape.id).replace(/[^a-zA-Z0-9_-]/g, '_')})`);
+        else entry.node.removeAttribute('clip-path');
       }
-      for (const child of shape.children || []) this.#syncShape(entry.node, child, vp, selectedIds.has(child.id), preview, resizePreview, rotationPreview, liveIds, pathEditPreview, selectedIds);
+      if (isClip) this.#syncClipMask(shape);
+      else { this.clipNodes.get(shape.id)?.remove(); this.clipNodes.delete(shape.id); }
+      const all = shape.children || [];
+      const children = isClip ? all.slice(0, -1) : all; // the topmost child is the mask
+      for (const child of children) this.#syncShape(entry.node, child, vp, selectedIds.has(child.id), preview, resizePreview, rotationPreview, liveIds, pathEditPreview, selectedIds);
       return;
     }
 
     // Build a signature; skip setAttribute work when nothing changed.
     this.#syncGradient(shape);
+    const dimmed = Boolean(this._isoIds) && !this._isoIds.has(shape.id);
     const geo = this.#geometryAttrs(shape);
     const paint = this.#paintAttrs(shape);
+    if (dimmed) paint.opacity = fmt(shape.style.opacity * 0.25);
     const dx = preview && preview.ids.includes(shape.id) ? preview.dx / vp.scale : 0;
     const dy = preview && preview.ids.includes(shape.id) ? preview.dy / vp.scale : 0;
     let liveTransform = '';
@@ -317,12 +344,33 @@ export class SvgRenderer {
     for (const [id, gradient] of this.gradientNodes) {
       if (!liveIds.has(id)) { gradient.remove(); this.gradientNodes.delete(id); }
     }
+    for (const [id, clip] of this.clipNodes) {
+      if (!liveIds.has(id)) { clip.remove(); this.clipNodes.delete(id); }
+    }
     for (const [id, entry] of this.nodes) {
       if (!liveIds.has(id)) {
         entry.node.remove();
         this.nodes.delete(id);
       }
     }
+  }
+
+  /** Keep a clipPath in defs mirroring a clipping group's topmost (mask) child. */
+  #syncClipMask(group) {
+    const id = `vectorize-clip-${String(group.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+    let clip = this.clipNodes.get(group.id);
+    if (!clip) {
+      clip = el('clipPath', { id, clipPathUnits: 'userSpaceOnUse' });
+      this.clipNodes.set(group.id, clip);
+      this.defs.append(clip);
+    }
+    const mask = (group.children || []).at(-1);
+    if (!mask || mask.kind === 'group') { clip.replaceChildren(); return; }
+    const tag = mask.kind === 'path' || mask.kind === 'compound' ? 'path' : mask.kind;
+    clip.replaceChildren(el(tag, {
+      ...this.#geometryAttrs(mask),
+      ...(mask.kind === 'compound' ? { 'fill-rule': 'evenodd' } : {}),
+    }));
   }
 
   #renderPathEditing(doc, vp, selected, pathEditPreview) {
