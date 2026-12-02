@@ -378,6 +378,10 @@ function renderEditor() {
   renderer = new SvgRenderer({ svg, store });
   interactions = new InteractionController({ svg, renderer });
 
+  // Integration hook for scripts, tests and automation (stable API):
+  // window.vectorizeEditor = { store, exportSvg, runCommand }
+  window.vectorizeEditor = { store, exportSvg, runCommand: (command) => runCommand(command) };
+
   /* ---------------------------------------------------------------- */
   /* Compact toolbar: per-family current tool + accessible flyouts.    */
   /* ---------------------------------------------------------------- */
@@ -557,7 +561,7 @@ function renderEditor() {
       case 'distribute-x': store.distributeSelected('x'); break;
       case 'distribute-y': store.distributeSelected('y'); break;
       case 'pf-unite': store.pathfinderOp('unite'); break;
-      case 'pf-minus': store.pathfinderOp('minus'); break;
+      case 'pf-minus': store.pathfinderOp('minus-front'); break;
       case 'pf-intersect': store.pathfinderOp('intersect'); break;
       case 'pf-exclude': store.pathfinderOp('exclude'); break;
       case 'pf-divide': store.pathfinderOp('divide'); break;

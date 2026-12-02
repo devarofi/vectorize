@@ -349,11 +349,19 @@ export class InteractionController {
     // 2. Shape hit?
     const hit = hitTest(shapes, point, 6, vp.scale);
     if (hit) {
-      // Ctrl/Cmd+click on a selected object declares it the key object.
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && selIds.includes(hit.id)) {
-        store.setKeyObject(hit.id);
-        this.renderer.render();
-        return;
+      // Ctrl/Cmd+click behaves additively: an unselected object joins the
+      // selection, an already-selected object becomes the key object.
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey) {
+        if (selIds.includes(hit.id)) {
+          store.setKeyObject(hit.id);
+          this.renderer.render();
+          return;
+        }
+        if (selIds.length) {
+          store.select([...selIds, hit.id]);
+          this.renderer.render();
+          return;
+        }
       }
       const additive = e.shiftKey;
       let ids = selIds.slice();

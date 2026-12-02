@@ -1288,6 +1288,7 @@ export function moveShapeTo(shapeId, targetParentId, targetIndex) {
 const PATHFINDER_OPS = {
   unite: { op: 'unite', label: 'Unite' },
   'minus-front': { op: 'minus', label: 'Minus Front' },
+  minus: { op: 'minus', label: 'Minus Front' }, // stable alias used by UI commands
   intersect: { op: 'intersect', label: 'Intersect' },
   exclude: { op: 'exclude', label: 'Exclude' },
   divide: { op: 'divide', label: 'Divide' },
@@ -1345,7 +1346,10 @@ function replaceOperandsWith(ids, result, label) {
  */
 export function pathfinderOp(kind) {
   const spec = PATHFINDER_OPS[kind];
-  if (!spec) return false;
+  if (!spec) {
+    statusText.value = `Pathfinder: unknown operation "${kind}"`;
+    return false;
+  }
   const ready = collectBooleanOperands(kind === 'outline' ? 1 : 2);
   if (ready.error) { statusText.value = `Pathfinder: ${ready.error}`; return false; }
   const stacked = ready.stacked; // bottom-to-top operands with their shapes
