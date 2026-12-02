@@ -273,3 +273,13 @@ The Shape Builder slice (planar region detection, region hover/queue highlightin
 | Taskbar shortcuts and focus order | `src/engine/interactions.js` + stable DOM rendering | Ctrl/Cmd+D duplicate, arrange shortcuts, Tab order, Enter activation | VERIFIED 2026-12-01 |
 
 **Boundary:** enabled alternatives and planned tools are fully consolidated into per-family flyouts with one current-tool button per family. Planned tools appear as disabled flyout entries with “not implemented yet” explanations. Remaining P3+ scope (Boolean pathfinder, text, symbols) stays out of this phase.
+
+## Scene driver tool — 2026-12-02
+
+`tools/draw-rabbit.mjs` draws a full composite artwork through the real editor UI (tool hotkeys, pointer drags, panel controls, Shape Builder, Pathfinder, eyedropper, eraser, gradient editor, layers rename, Command-Palette export) and exports PNG/SVG. Run headed to watch it live, or `SCENE_HEADLESS=1`. It is the reference "draw with Vectorize" walkthrough and the end-to-end scene regression. The `window.vectorizeEditor` hook (`{ store, exportSvg, runCommand }`) exposes the editor for scripts and automation.
+
+Verified 2026-12-02: `pnpm test` = 179 passed / 0 failed; `pnpm test:browser` = 38 passed / 0 failed.
+
+Bugs fixed during scene usage: the Minus Front panel command silently no-op'd (`pathfinderOp('minus')` vs the `'minus-front'` key — alias added and the call corrected, unknown ops now report instead of doing nothing); Ctrl/Cmd+click on an unselected object replaced the selection instead of adding to it (now additive, matching the documented key-object convention); the renderer no longer keeps stale paint slots for reordered objects (scene DOM is re-synced to document order every render).
+
+Known issue (documented from real reproduction): a document-order mutation queued behind panel update steps can land after a Command-Palette export, so a PNG/SVG exported immediately before that settle keeps stale z-order (e.g. an object painted above it earlier). The canvas render and object order dumps (`tools/draw-rabbit.mjs` prints DOC/DOM order) pinpoint the divergence; re-exporting after the settle yields the WYSIWYG result.

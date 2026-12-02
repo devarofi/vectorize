@@ -170,3 +170,5 @@ Suites added:
 - `tests/browser/object-model.spec.js` — Shape Builder merge and Alt-erase flows end to end.
 
 Verified locally on 2026-12-01 against the latest `main`: `pnpm test` = **179 passed / 0 failed** and `pnpm test:browser` = **38 passed / 0 failed** (editor 16, toolbar 8, productivity 4, object-model 10), two consecutive clean browser runs.
+
+Scene driver additions verified 2026-12-02: `pnpm test` = 179 / 0 failed, `pnpm test:browser` = 38 / 0 failed with `tools/draw-rabbit.mjs` drawing the full composite rabbit scene through the real UI.
