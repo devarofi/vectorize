@@ -289,3 +289,13 @@ Known issue (documented from real reproduction): a document-order mutation queue
 Verified for the silhouette workflow (`tests/integration/group-after-pathfinder.test.js`, 3 tests): Unite merges shapes into one compound; the compound groups with detail shapes into one selectable silhouette that moves as a unit; Ungroup restores every piece in original stacking order with the compound independently selectable; Pathfinder also runs on members *inside* a group and the resulting compound lives in the group and survives Ungroup. Boolean operands spanning a group boundary are refused safely (status message, document untouched) — ungroup first or keep operands in one parent.
 
 Verified 2026-12-02: `pnpm test` = 182 passed / 0 failed.
+
+## Type tool + rabbit logo scene — 2026-12-02
+
+Type Tool (`T`, single-line) is implemented: click the canvas to set content (prompt dialog), then edit content/family/size/weight/tracking/anchor in the live Character & Paragraph panel. Text is a first-class shape (`kind: 'text'`) — selectable, moveable, groupable, styleable, aligned, undoable, hit-tested, and exported as `<text>` in SVG/PNG. Area Type, Type on a Path, Vertical Type and Touch Type remain `planned`.
+
+`tools/draw-rabbit-logo.mjs` composes the reference "RABBIT LOGO" artwork through the real UI (Ellipse ×9 → Transform rotation → Pathfinder Unite → white seam details → Type headline + slogan → Align center-x → Group + Layers rename → Command-Palette PNG/SVG export). Verified end-to-end; exported PNG reads identically to the canvas render.
+
+Bugs fixed during this build: `applyBoxToShape` text scaling used an undefined `round` helper (would throw at runtime), and the document validator's shape-kind allow-list rejected text nodes.
+
+Verified 2026-12-02: `pnpm test` = 187 passed / 0 failed; `pnpm test:browser` = 39 passed / 0 failed (editor 16, toolbar 8, productivity 4, object-model 10, type-tool 1).

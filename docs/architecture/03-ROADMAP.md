@@ -240,7 +240,7 @@ This is the ordered implementation plan derived from the Illustrator reference s
 - [ ] Expand Appearance stack and reusable graphic styles.
 - [ ] Add advanced stroke controls (alignment, arrowheads, variable width and expand stroke).
 - [~] Add gradients with editable stops/midpoints and on-canvas annotators, plus patterns and swatches. (Gradient type/angle and per-stop color/offset editing with add/remove are implemented and browser-tested; midpoints, on-canvas annotators and patterns remain pending. A basic fill-color swatch row ships.)
-- [ ] Add text/typography and image placement workflows.
+- [x] Single-line text/typography (Type tool, Character panel, SVG `<text>` export) — area type, type-on-path and image placement remain planned.
 - [ ] Add multiple artboards, guides, smart guides and workspace customization.
 - [~] Add command search, shortcut customization, accessibility and localization improvements. (The Ctrl/Cmd+K command palette with filtering and keyboard navigation is implemented and browser-tested; shortcut customization and localization remain pending; accessible labels ship with the toolbar/taskbar work.)
 

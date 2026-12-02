@@ -171,4 +171,4 @@ Suites added:
 
 Verified locally on 2026-12-01 against the latest `main`: `pnpm test` = **179 passed / 0 failed** and `pnpm test:browser` = **38 passed / 0 failed** (editor 16, toolbar 8, productivity 4, object-model 10), two consecutive clean browser runs.
 
-Scene driver additions verified 2026-12-02: `pnpm test` = 179 / 0 failed, `pnpm test:browser` = 38 / 0 failed with `tools/draw-rabbit.mjs` drawing the full composite rabbit scene through the real UI.
+Scene driver additions verified 2026-12-02: `pnpm test` = 187 / 0 failed, `pnpm test:browser` = 39 / 0 failed, with `tools/draw-rabbit.mjs` (composite scene) and `tools/draw-rabbit-logo.mjs` (silhouette logo + Type tool) drawing full artworks through the real UI.
