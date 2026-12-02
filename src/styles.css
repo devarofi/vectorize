@@ -531,3 +531,21 @@ kbd { padding: 2px 5px; border: 1px solid #3b475b; border-radius: 4px; color: #c
   .contextual-taskbar { align-items: flex-start; flex-direction: column; gap: 6px; }
   .contextual-actions { justify-content: flex-start; }
 }
+
+/* Shape Builder region highlights. */
+.region-preview {
+  fill: rgba(125, 211, 252, 0.10);
+  stroke: #7dd3fc;
+  stroke-width: 1;
+  fill-rule: evenodd;
+}
+.region-preview-hover {
+  fill: rgba(125, 211, 252, 0.28);
+  stroke: #38bdf8;
+  stroke-width: 1.5;
+}
+.region-preview-active {
+  fill: rgba(251, 191, 36, 0.30);
+  stroke: #f59e0b;
+  stroke-width: 1.5;
+}

@@ -750,7 +750,7 @@ function renderEditor() {
   document.querySelector('.tool-rail').addEventListener('click', (event) => {
     const button = event.target.closest('[data-tool]');
     if (!button) return;
-    store.activeTool.value = button.dataset.tool;
+    store.setActiveTool(button.dataset.tool);
     syncFamilyTools();
     scheduleRender();
   });

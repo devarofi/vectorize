@@ -96,7 +96,7 @@ export const toolFamilies = [
       tool('scissors', 'Scissors Tool', '✂', 'C', 'planned'),
       tool('knife', 'Knife Tool', '◢', '', 'planned'),
       tool('width', 'Width Tool', '↔', 'Shift+W', 'planned'),
-      tool('shapeBuilder', 'Shape Builder Tool', '⬡', 'Shift+M', 'planned'),
+      tool('shapeBuilder', 'Shape Builder Tool', '⬡', 'Shift+M'),
       tool('freeTransform', 'Free Transform Tool', '⤢', 'E', 'planned'),
       tool('rotate', 'Rotate Tool', '⟳', 'R', 'planned'),
       tool('reflect', 'Reflect Tool', '⇱', '', 'planned'),

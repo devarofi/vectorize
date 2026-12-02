@@ -31,6 +31,7 @@ import { nextId } from '../core/id.js';
 import { allShapes } from '../core/document.js';
 import { normalizePathPoints, moveAnchor, moveAnchorHandle, insertAnchor, removeAnchor } from '../core/pathEditing.js';
 import { shapeToRings, combineRings, booleanOp, divideOperands, trimOperands, cropOperands, outlineSegments, interiorProbePoint, pointInRings } from '../core/booleans.js';
+import { detectRegions, regionKeyOf } from '../core/regions.js';
 
 /* ------------------------------------------------------------------ */
 /* Reactive states                                                     */
@@ -50,7 +51,7 @@ function snapshotState(initialValue) {
 
 export const doc = snapshotState(createDocument({ name: 'Vectorize Demo' }));
 export const selection = snapshotState(/** @type {string[]} */ ([]));
-export const activeTool = stateOf('select'); // select | rect | ellipse | line | pen
+export const activeTool = stateOf('select'); // select | rect | ellipse | line | pen | shapeBuilder | ...
 export const viewport = snapshotState(createViewport());
 export const gridSize = stateOf(0); // 0 disables snapping
 export const statusText = stateOf('Ready');
@@ -81,6 +82,9 @@ export const alignTarget = stateOf('selection'); // selection|keyObject|artboard
 
 /** Explicit key object for alignment (shape id within the selection). */
 export const keyObjectId = stateOf(null);
+
+/** Queued Shape Builder regions (UI state — not serialised). */
+export const shapeBuilderPending = snapshotState(/** @type {{key:string,rings:{x:number,y:number}[][]}[]} */ ([]));
 
 /** Isolation mode target (group id). UI state — not serialised. */
 export const isolationId = stateOf(null);
@@ -1477,6 +1481,101 @@ function runOutline(ready, label) {
   replaceOperandsWithMany(ready.ids, results, `Pathfinder ${label}`);
   statusText.value = `${label} produced ${results.length} ${results.length === 1 ? 'edge' : 'edges'}`;
   return true;
+}
+
+/* ------------------------------------------------------------------ */
+/* Shape Builder                                                       */
+/* ------------------------------------------------------------------ */
+
+/** Bounded regions of the selected Boolean operands (Shape Builder faces). */
+export function shapeBuilderRegions() {
+  const ready = collectBooleanOperands(2);
+  if (ready.error) return [];
+  return detectRegions(ready.stacked.map((entry) => entry.rings));
+}
+
+/** Queue or dequeue one face for the pending Shape Builder merge. */
+export function shapeBuilderToggle(rings) {
+  const key = regionKeyOf(rings);
+  const pending = shapeBuilderPending.peek();
+  const exists = pending.some((entry) => entry.key === key);
+  shapeBuilderPending.value = exists
+    ? pending.filter((entry) => entry.key !== key)
+    : [...pending, { key, rings: rings.map((ring) => ring.map((p) => ({ x: p.x, y: p.y }))) }];
+  statusText.value = `Shape Builder: ${shapeBuilderPending.peek().length} region(s) queued — Enter commits, Esc cancels`;
+  return !exists;
+}
+
+/** Discard queued Shape Builder regions without touching the document. */
+export function shapeBuilderDiscard() {
+  if (!shapeBuilderPending.peek().length) return false;
+  shapeBuilderPending.value = [];
+  statusText.value = 'Shape Builder: pending regions discarded';
+  return true;
+}
+
+/** Commit the queued regions as one merged shape (one undoable entry). */
+export function shapeBuilderCommit() {
+  const pending = shapeBuilderPending.peek();
+  if (!pending.length) return false;
+  const ready = collectBooleanOperands(2);
+  if (ready.error) {
+    statusText.value = `Shape Builder: ${ready.error}`;
+    return false;
+  }
+  let rings = pending[0].rings;
+  for (const entry of pending.slice(1)) rings = booleanOp('unite', rings, entry.rings);
+  if (!rings.length) {
+    shapeBuilderPending.value = [];
+    statusText.value = 'Shape Builder: queued regions collapse to nothing';
+    return false;
+  }
+  const style = styleAtPoint(ready.stacked, interiorProbePoint(rings));
+  const result = ringsToShape(rings, style, 'Shape Builder');
+  result.name = 'Shape Builder';
+  replaceOperandsWith(ready.ids, result, 'Shape Builder merge');
+  shapeBuilderPending.value = [];
+  statusText.value = `Shape Builder: merged ${pending.length} region(s)`;
+  return true;
+}
+
+/**
+ * Subtract one face: queued faces are dequeued, otherwise the region is
+ * erased from the merged artwork in a single undoable step.
+ */
+export function shapeBuilderSubtract(rings) {
+  const key = regionKeyOf(rings);
+  const pending = shapeBuilderPending.peek();
+  if (pending.some((entry) => entry.key === key)) {
+    shapeBuilderPending.value = pending.filter((entry) => entry.key !== key);
+    statusText.value = `Shape Builder: ${shapeBuilderPending.peek().length} region(s) queued`;
+    return true;
+  }
+  const ready = collectBooleanOperands(2);
+  if (ready.error) { statusText.value = `Shape Builder: ${ready.error}`; return false; }
+  const combined = combineRings('unite', ready.stacked.map((entry) => entry.rings));
+  const result = booleanOp('minus', combined, rings);
+  if (!result.length) {
+    replaceOperandsWithMany(ready.ids, [], 'Shape Builder erase');
+    statusText.value = 'Shape Builder: region removed (nothing left)';
+    return true;
+  }
+  const style = styleAtPoint(ready.stacked, interiorProbePoint(result));
+  const shape = ringsToShape(result, style, 'Shape Builder');
+  shape.name = 'Shape Builder';
+  replaceOperandsWith(ready.ids, shape, 'Shape Builder erase');
+  statusText.value = 'Shape Builder: region removed';
+  return true;
+}
+
+/** Switch the active tool, committing queued Shape Builder regions first. */
+export function setActiveTool(id) {
+  if (activeTool.peek() === 'shapeBuilder' && id !== 'shapeBuilder') {
+    if (shapeBuilderPending.peek().length) shapeBuilderCommit();
+    shapeBuilderDiscard(); // clean leftovers if the commit could not run
+  }
+  activeTool.value = id;
+  return id;
 }
 
 /** Combine selected closed paths into one compound path (even-odd fill). */

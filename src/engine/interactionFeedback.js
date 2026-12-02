@@ -71,6 +71,18 @@ export class InteractionFeedback {
     return true;
   }
 
+  showRegions(faces, { activeKeys = null, hoveredKey = null, toolProfile = null } = {}) {
+    if (toolProfile && !toolProfile.preview.realtime) return false;
+    this.renderer.showRegions?.(faces, { activeKeys, hoveredKey });
+    this.active.add('regions');
+    return true;
+  }
+
+  hideRegions() {
+    this.renderer.hideRegions?.();
+    this.active.delete('regions');
+  }
+
   hideGeometry() {
     this.renderer.hideGhost();
     this.renderer.hideDimensions?.();
@@ -101,6 +113,7 @@ export class InteractionFeedback {
     this.renderer.hideGuides?.();
     this.renderer.hideBrushCursor?.();
     this.renderer.hideDimensions?.();
+    this.renderer.hideRegions?.();
     this.active.clear();
   }
 }

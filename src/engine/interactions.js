@@ -12,6 +12,8 @@
  */
 
 import { findShape } from '../core/document.js';
+import { pointInRings } from '../core/booleans.js';
+import { regionKeyOf } from '../core/regions.js';
 import { cubicPoint, moveAnchor, moveAnchorHandle } from '../core/pathEditing.js';
 import { createRect, createEllipse, createLine, createPath, rectFromDrag } from '../core/document.js';
 import { boxFromCorners, resizeBox, snapToGrid } from '../utils/geometry.js';
@@ -196,6 +198,17 @@ export class InteractionController {
     if (tool === 'smooth') {
       store.smoothSelectedPaths();
       this.renderer.render();
+      return;
+    }
+    if (tool === 'shapeBuilder') {
+      const faces = store.shapeBuilderRegions();
+      const face = faces.find((rings) => pointInRings(point, rings));
+      if (face) {
+        if (e.altKey) store.shapeBuilderSubtract(face);
+        else store.shapeBuilderToggle(face);
+        this.#updateShapeBuilderHover(e);
+        this.renderer.render();
+      }
       return;
     }
     if (tool === 'pencil' || tool === 'brush') {
@@ -384,6 +397,11 @@ export class InteractionController {
       } else {
         this.feedback.hideBrushCursor();
       }
+      if (hoverTool === 'shapeBuilder') {
+        this.#updateShapeBuilderHover(e);
+      } else {
+        this.feedback.hideRegions();
+      }
       this.#updateHoverCursor(e);
       if (store.activeTool.peek() === 'pen' && this.penPoints.length) {
         this.feedback.showPath(this.penPoints, this.#snap(this.#world(e)), this.activeProfile);
@@ -495,6 +513,19 @@ export class InteractionController {
     }
     const hit = hitTest(store.selectableShapes(), point, 6, vp.scale);
     this.#setCursor(hit ? 'move' : 'default');
+  }
+
+  /** Highlight the Shape Builder face under the pointer plus queued faces. */
+  #updateShapeBuilderHover(e) {
+    const point = this.#world(e);
+    const faces = store.shapeBuilderRegions();
+    const hovered = faces.find((rings) => pointInRings(point, rings));
+    const activeKeys = new Set(store.shapeBuilderPending.peek().map((entry) => entry.key));
+    this.feedback.showRegions(faces, {
+      activeKeys,
+      hoveredKey: hovered ? regionKeyOf(hovered) : null,
+      toolProfile: getToolProfile('shapeBuilder'),
+    });
   }
 
   #setCursor(c) {
@@ -806,6 +837,11 @@ export class InteractionController {
     }
     if (e.key === 'Escape') {
       this.#finishPen();
+      if (store.activeTool.peek() === 'shapeBuilder' && store.shapeBuilderDiscard()) {
+        this.feedback.clearTransient();
+        this.renderer.render();
+        return;
+      }
       if (this.gesture) this.#onPointerCancel();
       else this.feedback.clearTransient();
       if (store.isolationId.peek()) {
@@ -825,6 +861,13 @@ export class InteractionController {
       if (store.nudgeSelected(dx * step, dy * step)) this.renderer.render();
       return;
     }
+    if (e.key === 'Enter' && store.activeTool.peek() === 'shapeBuilder') {
+      e.preventDefault();
+      store.shapeBuilderCommit();
+      this.feedback.clearTransient();
+      this.renderer.render();
+      return;
+    }
     if (e.key === 'Enter') {
       if (this.penPoints.length) {
         if (store.activeTool.peek() === 'pen') this.#finishPen(true);
@@ -840,13 +883,19 @@ export class InteractionController {
     }
     // Tool hotkeys.
     if (e.shiftKey && e.key.toLowerCase() === 'e') {
-      store.activeTool.value = 'eraser';
+      store.setActiveTool('eraser');
+      return;
+    }
+    if (e.shiftKey && e.key.toLowerCase() === 'm') {
+      store.setActiveTool('shapeBuilder');
+      this.feedback.clearTransient();
+      this.renderer.render();
       return;
     }
     const hotkeys = { v: 'select', a: 'directSelect', r: 'rect', o: 'ellipse', l: 'line', p: 'pen', b: 'brush', n: 'pencil', i: 'eyedropper', h: 'hand', z: 'zoom' };
     const tool = hotkeys[e.key.toLowerCase()];
     if (tool && !mod) {
-      store.activeTool.value = tool;
+      store.setActiveTool(tool);
       this.#finishPen();
     }
   }

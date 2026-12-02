@@ -13,6 +13,7 @@
 
 import { findShape, shapeBounds } from '../core/document.js';
 import { worldHandleAnchors } from '../core/hitTest.js';
+import { regionKeyOf } from '../core/regions.js';
 import { fmt } from '../utils/format.js';
 import { screenToWorld, worldToScreen } from '../core/viewport.js';
 
@@ -67,6 +68,7 @@ export class SvgRenderer {
       guides: el('g', { class: 'interaction-guides', 'pointer-events': 'none' }),
       brushCursor: el('circle', { class: 'brush-cursor', fill: 'rgba(59,130,246,.08)', stroke: '#3b82f6', 'stroke-width': 1, visibility: 'hidden', 'pointer-events': 'none' }),
       dimensions: el('text', { class: 'interaction-dimensions', 'text-anchor': 'middle', visibility: 'hidden', 'pointer-events': 'none' }),
+      regions: el('g', { class: 'region-previews', 'pointer-events': 'none' }),
     };
     this.overlay.rotationControls.append(this.overlay.rotationStem, this.overlay.rotationHandle);
     // Handles live in their own group so they can be hidden as a unit.
@@ -82,7 +84,7 @@ export class SvgRenderer {
       this.handleGroup.append(h);
     }
     this.pathEditingRoot = el('g', { class: 'path-editing-anchors', 'pointer-events': 'none' });
-    this.overlayRoot.append(this.overlay.outline, this.handleGroup, this.overlay.rotationControls, this.overlay.ghost, this.overlay.ghostEllipse, this.overlay.ghostLine, this.overlay.ghostPath, this.overlay.marquee, this.overlay.penPath, this.overlay.penAnchors, this.overlay.penCursor, this.overlay.guides, this.overlay.anchors, this.overlay.brushCursor, this.overlay.dimensions, this.pathEditingRoot);
+    this.overlayRoot.append(this.overlay.outline, this.handleGroup, this.overlay.rotationControls, this.overlay.ghost, this.overlay.ghostEllipse, this.overlay.ghostLine, this.overlay.ghostPath, this.overlay.marquee, this.overlay.penPath, this.overlay.penAnchors, this.overlay.penCursor, this.overlay.guides, this.overlay.anchors, this.overlay.brushCursor, this.overlay.dimensions, this.overlay.regions, this.pathEditingRoot);
   }
 
   /* ---------------------------------------------------------------- */
@@ -689,6 +691,37 @@ export class SvgRenderer {
 
   hideBrushCursor() {
     this.overlay.brushCursor.setAttribute('visibility', 'hidden');
+  }
+
+  /**
+   * Shape Builder region highlights in screen space. Each face is an
+   * even-odd ring set; queued (active) faces render with the accent tint.
+   */
+  showRegions(facesWorld, { activeKeys = null, hoveredKey = null } = {}) {
+    const vp = this.store.viewport.peek();
+    const nodes = facesWorld.map((face) => {
+      const key = regionKeyOf(face);
+      const active = activeKeys ? activeKeys.has(key) : false;
+      const hovered = hoveredKey === key;
+      const d = face.map((ring) => {
+        const points = ring.map((point) => {
+          const s = worldToScreen(vp, point);
+          return `${fmt(s.x)} ${fmt(s.y)}`;
+        }).join(' L ');
+        return `M ${points} Z`;
+      }).join(' ');
+      return el('path', {
+        d,
+        class: hovered ? 'region-preview region-preview-hover' : active ? 'region-preview region-preview-active' : 'region-preview',
+      });
+    });
+    this.overlay.regions.replaceChildren(...nodes);
+    this.overlay.regions.setAttribute('visibility', 'visible');
+  }
+
+  hideRegions() {
+    this.overlay.regions.replaceChildren();
+    this.overlay.regions.setAttribute('visibility', 'hidden');
   }
 
   /** Display a compact live size/measurement label above a preview box. */
