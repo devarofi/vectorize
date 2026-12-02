@@ -64,14 +64,15 @@ test('compact toolbar keeps one current tool per family and organizes planned to
     await expect(page.locator(`.tool-family[data-family="${familyId}"] [data-family-current]`)).toHaveCount(1);
     await expect(page.locator(`.tool-family[data-family="${familyId}"] .tool-flyout-trigger`)).toHaveCount(1);
   }
-  // Planned tools no longer clutter the rail: only the two planned-only
-  // families keep a visible (disabled) placeholder button.
-  await expect(page.locator('.tool-rail button[data-feature-tool][disabled]')).toHaveCount(2);
+  // Planned tools no longer clutter the rail: only the planned-only
+  // symbol/graph family keeps a visible (disabled) placeholder button.
+  await expect(page.locator('.tool-rail button[data-feature-tool][disabled]')).toHaveCount(1);
 
   // Planned tools are organized into disabled flyout entries with explanations.
   await page.getByRole('button', { name: 'More Type tools' }).click();
   const typeMenu = page.getByRole('menu', { name: 'Type tools' });
   await expect(typeMenu).toBeVisible();
+  await expect(page.locator('.tool-family[data-family="type"] [data-family-current]')).toBeEnabled();
   const areaType = typeMenu.getByRole('menuitem', { name: 'Area Type Tool' });
   await expect(areaType).toHaveAttribute('aria-disabled', 'true');
   await expect(areaType).toHaveAttribute('title', /not implemented/i);
