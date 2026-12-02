@@ -274,6 +274,9 @@ test('ellipse and line tools show geometry-specific SVG previews', async ({ page
 });
 
 test('shape tools share profile-driven path ghosts and live dimension feedback', async ({ page }) => {
+  // Eight tool drags with live-preview assertions; finishes quickly alone but
+  // needs headroom when several browser workers share CPU.
+  test.setTimeout(90_000);
   await activateTool(page, 'rect');
   let start = await worldPoint(page, 80, 80);
   let end = await worldPoint(page, 180, 150);

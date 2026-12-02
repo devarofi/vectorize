@@ -66,3 +66,60 @@ test('locking hides an object from selection until it is unlocked', async ({ pag
   await page.locator('.layer-object-lock').first().click();
   await expect(page.locator('#layer-list .layer-object-row').first()).not.toHaveClass(/locked/);
 });
+
+test('Divide splits overlapping shapes into three layer rows', async ({ page }) => {
+  await page.goto('/');
+  await drawRect(page, 180, 160, 140, 120);
+  await drawRect(page, 260, 220, 140, 120);
+  await page.keyboard.press('Control+a');
+  await page.locator('[data-action="pf-divide"]').click();
+  await expect(page.locator('#layer-list .layer-object-row')).toHaveCount(3, { timeout: 2000 });
+});
+
+test('Crop and Outline produce clipped shapes and edge paths', async ({ page }) => {
+  await page.goto('/');
+  await drawRect(page, 180, 160, 140, 120);
+  await drawRect(page, 260, 220, 140, 120);
+  await page.keyboard.press('Control+a');
+  await runPaletteCommand(page, 'Pathfinder: Crop');
+  await expect(page.locator('#layer-list .layer-object-row')).toHaveCount(1, { timeout: 2000 });
+
+  await page.keyboard.press('Control+z');
+  await expect(page.locator('#layer-list .layer-object-row')).toHaveCount(2);
+  await page.keyboard.press('Control+a');
+  await runPaletteCommand(page, 'Pathfinder: Outline');
+  await expect(page.locator('#layer-list .layer-object-row')).toHaveCount(12, { timeout: 2000 });
+});
+
+test('Ctrl-click declares a key object and alignment follows its bounds', async ({ page }) => {
+  await page.goto('/');
+  const a = await drawRect(page, 180, 160, 100, 80);
+  await drawRect(page, 340, 260, 100, 80);
+
+  // Remember the first rectangle's inspector values.
+  await page.mouse.click(a.cx, a.cy);
+  const keyX = await page.locator('#prop-x').inputValue();
+  const keyWidth = await page.locator('#prop-width').inputValue();
+
+  await page.keyboard.press('Control+a');
+  await page.keyboard.down('Control');
+  await page.mouse.click(a.cx, a.cy);
+  await page.keyboard.up('Control');
+  await expect(page.locator('#status-text')).toContainText('key object');
+  await page.locator('[data-align="left"]').click();
+
+  // Both rectangles now share the key object's left edge and width.
+  await page.keyboard.press('Control+a');
+  await expect(page.locator('#prop-x')).toHaveValue(keyX);
+  await expect(page.locator('#prop-width')).toHaveValue(keyWidth);
+});
+
+test('object rows support renaming through the Layers panel', async ({ page }) => {
+  await page.goto('/');
+  await drawRect(page, 180, 160, 140, 120);
+  page.once('dialog', (dialog) => dialog.accept('Battle Star'));
+  await page.locator('[data-panel-tab="layers"]').click();
+  await page.locator('[data-object-rename]').first().click();
+  await expect(page.locator('.layer-object-select').first()).toContainText('Battle Star');
+  await expect(page.locator('#status-text')).toContainText('Renamed to Battle Star');
+});

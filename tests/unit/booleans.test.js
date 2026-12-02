@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { shapeToRings, booleanOp, combineRings, pointInRings, flattenPathPoints } from '../../src/core/booleans.js';
+import { shapeToRings, booleanOp, combineRings, pointInRings, flattenPathPoints, divideTwo, divideOperands, ringComponents, trimOperands, cropOperands, outlineSegments, interiorProbePoint } from '../../src/core/booleans.js';
 import { createRect, createEllipse, createPath, createCompound } from '../../src/core/document.js';
 
 const square = (x, y, size) => [[
@@ -106,3 +106,67 @@ test('Boolean results survive shape factory round-trips', () => {
   assert.equal(pointInRings({ x: 20, y: 30 }, rings), true, 'bottom half of the disc remains');
   assert.equal(pointInRings({ x: 20, y: 5 }, rings), false, 'top half is cut off');
 });
+
+
+/* Advanced Pathfinder operations */
+
+test('divideTwo splits two overlapping shapes into three regions', () => {
+  const parts = divideTwo(square(0, 0, 10), square(5, 5, 10));
+  assert.equal(parts.length, 3);
+  const sorted = parts.map(areaOfRings).sort((a, b) => a - b);
+  assert.deepEqual(sorted, [25, 75, 75], 'shared 5×5 plus two exclusive L-shapes');
+});
+
+test('divideOperands partitions N operands and splits connected components', () => {
+  const regions = divideOperands([square(0, 0, 10), square(5, 5, 10)]);
+  assert.equal(regions.length, 3);
+  const total = regions.reduce((sum, part) => sum + areaOfRings(part), 0);
+  assert.equal(Math.round(total), 175, 'regions are disjoint and cover the union');
+
+  // One operand holding two disjoint squares divides into two components.
+  const separated = divideOperands([square(0, 0, 5).concat(square(20, 0, 5))]);
+  assert.equal(separated.length, 2);
+});
+
+test('ringComponents separates holes from disjoint pieces', () => {
+  const withHole = ringComponents(square(0, 0, 10).concat(square(2, 2, 4)));
+  assert.equal(withHole.length, 1);
+  assert.equal(withHole[0].length, 2, 'outer ring and its hole stay together');
+  const disjoint = ringComponents(square(0, 0, 10).concat(square(20, 0, 10)));
+  assert.equal(disjoint.length, 2);
+});
+
+test('trimOperands keeps the top shape whole and trims hidden parts below', () => {
+  const out = trimOperands([square(0, 0, 10), square(5, 5, 10)]);
+  assert.equal(out.length, 2, 'both operands survive');
+  assert.equal(Math.round(areaOfRings(out[0])), 75, 'bottom loses the covered 25');
+  assert.equal(Math.round(areaOfRings(out[1])), 100, 'top stays whole');
+});
+
+test('cropOperands clips the lower artwork with the topmost shape', () => {
+  const out = cropOperands([square(0, 0, 10), square(5, 5, 10)]);
+  assert.equal(out.length, 1);
+  assert.equal(Math.round(areaOfRings(out[0])), 25);
+});
+
+test('outlineSegments splits boundaries at intersections into edges', () => {
+  const segments = outlineSegments([square(0, 0, 10), square(5, 5, 10)]);
+  assert.equal(segments.length, 12, 'two 4-edge squares crossing split into 12 edges');
+  const single = outlineSegments([square(0, 0, 10)]);
+  assert.equal(single.length, 4);
+});
+
+test('interiorProbePoint returns a point inside the ring set', () => {
+  const probe = interiorProbePoint(square(0, 0, 10));
+  assert.equal(pointInRings(probe, square(0, 0, 10)), true);
+});
+
+const areaOfRings = (rings) => rings.reduce((total, ring) => {
+  let area = 0;
+  for (let i = 0; i < ring.length; i += 1) {
+    const a = ring[i];
+    const b = ring[(i + 1) % ring.length];
+    area += a.x * b.y - b.x * a.y;
+  }
+  return total + Math.abs(area) / 2;
+}, 0);
