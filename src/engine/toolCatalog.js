@@ -51,7 +51,7 @@ export const toolFamilies = [
     id: 'type',
     label: 'Type',
     tools: [
-      tool('type', 'Type Tool', 'T', 'T', 'planned'),
+      tool('type', 'Type Tool', 'T', 'T'),
       tool('areaType', 'Area Type Tool', '▤', '', 'planned'),
       tool('typeOnPath', 'Type on a Path Tool', 'T↝', '', 'planned'),
       tool('verticalType', 'Vertical Type Tool', 'T↕', '', 'planned'),

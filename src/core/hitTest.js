@@ -77,6 +77,15 @@ export function hitShape(shape, point, tol) {
       }
       return false;
     }
+    case 'text': {
+      const size = Number.isFinite(g.fontSize) ? g.fontSize : 16;
+      const spacing = Number.isFinite(g.letterSpacing) ? g.letterSpacing : 0;
+      const chars = String(g.text || '').length;
+      const width = Number.isFinite(g.measuredWidth) ? g.measuredWidth : chars * size * 0.6 + Math.max(0, chars - 1) * spacing;
+      const shift = g.anchor === 'middle' ? -width / 2 : g.anchor === 'end' ? -width : 0;
+      const x = g.x + shift, y = g.y - size * 0.8, height = size * 1.05;
+      return point.x >= x - tol && point.x <= x + width + tol && point.y >= y - tol && point.y <= y + height + tol;
+    }
     case 'compound': {
       const rings = g.subpaths || [];
       if (!rings.length) return false;

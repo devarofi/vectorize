@@ -253,6 +253,16 @@ export class SvgRenderer {
         }
         return { d };
       }
+      case 'text':
+        return {
+          x: fmt(g.x),
+          y: fmt(g.y),
+          'font-family': String(g.fontFamily || 'Arial, Helvetica, sans-serif').slice(0, 120),
+          'font-size': fmt(g.fontSize || 16),
+          'font-weight': String(Math.round(g.fontWeight || 400)),
+          'letter-spacing': fmt(g.letterSpacing || 0),
+          'text-anchor': g.anchor === 'middle' ? 'middle' : g.anchor === 'end' ? 'end' : 'start',
+        };
       default:
         return {};
     }
@@ -337,6 +347,7 @@ export class SvgRenderer {
     } else if (dx || dy) {
       liveTransform = `translate(${fmt(dx)},${fmt(dy)})`;
     }
+    if (shape.kind === 'text') entry.node.textContent = shape.geometry.text || '';
     const sig = JSON.stringify([geo, paint, shape.visible, liveTransform]);
     if (sig !== entry.sig) {
       entry.sig = sig;

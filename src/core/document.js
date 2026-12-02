@@ -112,6 +112,49 @@ export function createEllipse(box, style) {
   };
 }
 
+
+/** Approximate rendered width of single-line text (font-independent fallback). */
+export function estimateTextWidth(text, fontSize, letterSpacing = 0) {
+  const chars = String(text || '');
+  if (!chars.length) return 0;
+  return chars.length * fontSize * 0.6 + Math.max(0, chars.length - 1) * letterSpacing;
+}
+
+/** Bounding box of text geometry (uses the measured width when available). */
+export function textBox(g) {
+  const size = Number.isFinite(g.fontSize) ? g.fontSize : 16;
+  const spacing = Number.isFinite(g.letterSpacing) ? g.letterSpacing : 0;
+  const width = Number.isFinite(g.measuredWidth) ? g.measuredWidth : estimateTextWidth(g.text || '', size, spacing);
+  const shift = g.anchor === 'middle' ? -width / 2 : g.anchor === 'end' ? -width : 0;
+  return { x: g.x + shift, y: g.y - size * 0.8, width, height: size * 1.05 };
+}
+
+/**
+ * Create a single-line text block. `measuredWidth` is the exact rendered
+ * width (browser-measured); an estimate fills the gap outside the DOM.
+ */
+export function createText(point, opts = {}) {
+  const fontSize = Number.isFinite(opts.fontSize) ? opts.fontSize : 48;
+  return {
+    id: nextId('text'),
+    kind: 'text',
+    name: String(opts.name || 'Text').slice(0, 80),
+    visible: true,
+    style: makeStyle({ fill: '#111827', stroke: null, ...opts.style }),
+    geometry: {
+      x: round(point.x),
+      y: round(point.y),
+      text: String(opts.content ?? 'Text').slice(0, 200),
+      fontFamily: String(opts.fontFamily || 'Arial, Helvetica, sans-serif').slice(0, 120),
+      fontSize,
+      fontWeight: Number.isFinite(opts.fontWeight) ? opts.fontWeight : 400,
+      letterSpacing: Number.isFinite(opts.letterSpacing) ? opts.letterSpacing : 0,
+      anchor: ['start', 'middle', 'end'].includes(opts.anchor) ? opts.anchor : 'start',
+      ...(Number.isFinite(opts.measuredWidth) ? { measuredWidth: opts.measuredWidth } : {}),
+    },
+  };
+}
+
 /** Create a straight line through two points. */
 export function createLine(a, b, style) {
   return {
@@ -230,6 +273,8 @@ export function shapeBounds(shape) {
   switch (shape.kind) {
     case 'rect':
       return { x: g.x, y: g.y, width: g.width, height: g.height };
+    case 'text':
+      return textBox(g);
     case 'ellipse':
       return { x: g.cx - g.rx, y: g.cy - g.ry, width: g.rx * 2, height: g.ry * 2 };
     case 'line':
@@ -257,6 +302,10 @@ export function translateShape(shape, dx, dy) {
   const g = shape.geometry;
   switch (shape.kind) {
     case 'rect':
+      g.x = round(g.x + dx);
+      g.y = round(g.y + dy);
+      break;
+    case 'text':
       g.x = round(g.x + dx);
       g.y = round(g.y + dy);
       break;
@@ -314,6 +363,16 @@ export function resizeShapeToBox(shape, target) {
   const g = shape.geometry;
 
   switch (shape.kind) {
+    case 'text': {
+      const sx = src.width === 0 ? 1 : target.width / src.width;
+      g.fontSize = round(g.fontSize * sy);
+      if (Number.isFinite(g.letterSpacing)) g.letterSpacing = round(g.letterSpacing * sx);
+      if (Number.isFinite(g.measuredWidth)) g.measuredWidth = round(g.measuredWidth * sx);
+      const width = textBox(g).width;
+      g.x = round(target.x + (g.anchor === 'middle' ? width / 2 : g.anchor === 'end' ? width : 0));
+      g.y = round(target.y + g.fontSize * 0.8);
+      break;
+    }
     case 'rect':
       g.x = round(target.x);
       g.y = round(target.y);
@@ -376,7 +435,7 @@ export function validateDocument(value) {
       node.children.forEach(validateNode);
       return;
     }
-    if (!['rect', 'ellipse', 'line', 'path', 'compound'].includes(node.kind) || !node.style || !node.geometry) throw new TypeError('Invalid shape data');
+    if (!['rect', 'ellipse', 'line', 'path', 'compound', 'text'].includes(node.kind) || !node.style || !node.geometry) throw new TypeError('Invalid shape data');
     if (node.locked != null && typeof node.locked !== 'boolean') throw new TypeError('Invalid shape lock state');
     if (node.rotation != null && !finite(node.rotation)) throw new TypeError('Invalid shape rotation');
     const style = node.style;
@@ -407,6 +466,10 @@ export function validateDocument(value) {
         if (!ring || !Array.isArray(ring.points) || ring.points.length < 2 || typeof ring.closed !== 'boolean' ||
             ring.points.some((point) => !point || !finite(point.x) || !finite(point.y))) throw new TypeError('Invalid compound ring');
       }
+    }
+    if (node.kind === 'text') {
+      if (!finite(g.x) || !finite(g.y) || typeof g.text !== 'string' || !finite(g.fontSize) || g.fontSize <= 0 ||
+          !finite(g.letterSpacing ?? 0) || (g.measuredWidth != null && !finite(g.measuredWidth))) throw new TypeError('Invalid text geometry');
     }
   };
   for (const layer of value.layers) {

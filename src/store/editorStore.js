@@ -477,6 +477,19 @@ export function applyBoxToShape(shape, box) {
   }
   const g = shape.geometry;
   switch (shape.kind) {
+    case 'text': {
+      const src = shapeBounds(shape);
+      const sx = src.width === 0 ? 1 : box.width / src.width;
+      const sy = src.height === 0 ? 1 : box.height / src.height;
+      g.fontSize = Math.round(g.fontSize * sx);
+      if (Number.isFinite(g.letterSpacing)) g.letterSpacing = Math.round(g.letterSpacing * sx);
+      if (Number.isFinite(g.measuredWidth)) g.measuredWidth = Math.round(g.measuredWidth * sx);
+      const width = shapeBounds({ ...shape, geometry: g }).width;
+      g.x = Math.round(box.x + (g.anchor === 'middle' ? width / 2 : g.anchor === 'end' ? width : 0));
+      g.y = Math.round(box.y + g.fontSize * 0.8);
+      void sy;
+      break;
+    }
     case 'rect': {
       const sx = g.width === 0 ? 1 : box.width / g.width;
       const sy = g.height === 0 ? 1 : box.height / g.height;
@@ -811,6 +824,33 @@ export function alignSelected(mode) {
       if (mode === 'center-y') next.y = bounds.y + (bounds.height - box.height) / 2;
       if (mode === 'bottom') next.y = bounds.y + bounds.height - box.height;
       applyBoxToShape(found.shape, next);
+    }
+  });
+}
+
+const TEXT_FIELDS = ['text', 'fontFamily', 'fontSize', 'fontWeight', 'letterSpacing', 'anchor', 'measuredWidth'];
+
+/** Patch typing properties on the selected text shapes. */
+export function updateTextGeometry(patch) {
+  const ids = selection.peek();
+  if (!ids.length) return;
+  const clean = {};
+  for (const key of TEXT_FIELDS) if (patch[key] !== undefined) clean[key] = patch[key];
+  if (clean.fontSize != null) clean.fontSize = Math.max(1, Number(clean.fontSize) || 1);
+  if (clean.letterSpacing != null) clean.letterSpacing = Number(clean.letterSpacing) || 0;
+  if (clean.anchor != null && !['start', 'middle', 'end'].includes(clean.anchor)) delete clean.anchor;
+  if (clean.text != null) clean.text = String(clean.text).slice(0, 200);
+  if (!Object.keys(clean).length) return;
+  transact('Edit text', (draft) => {
+    for (const id of ids) {
+      const found = findShape(draft, id);
+      if (!found) continue;
+      const apply = (node) => {
+        if (node.kind === 'group') { node.children.forEach(apply); return; }
+        if (node.kind !== 'text') return;
+        Object.assign(node.geometry, clean);
+      };
+      apply(found.shape);
     }
   });
 }

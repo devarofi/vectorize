@@ -15,7 +15,7 @@ import { findShape } from '../core/document.js';
 import { pointInRings } from '../core/booleans.js';
 import { regionKeyOf } from '../core/regions.js';
 import { cubicPoint, moveAnchor, moveAnchorHandle } from '../core/pathEditing.js';
-import { createRect, createEllipse, createLine, createPath, rectFromDrag } from '../core/document.js';
+import { createRect, createEllipse, createLine, createPath, createText, rectFromDrag } from '../core/document.js';
 import { boxFromCorners, resizeBox, snapToGrid } from '../utils/geometry.js';
 import { hitTest, shapesInMarquee, pickHandle, pickRotationHandle, HANDLE_CURSORS } from '../core/hitTest.js';
 import { screenToWorld, wheelZoomFactor } from '../core/viewport.js';
@@ -170,6 +170,25 @@ export class InteractionController {
     }
     if (tool === 'zoom') {
       store.zoom(e.shiftKey ? 0.8 : 1.25, this.#toCanvasPoint(e));
+      this.renderer.render();
+      return;
+    }
+    if (tool === 'type') {
+      const content = typeof window !== 'undefined' && window.prompt
+        ? window.prompt('Text content', 'RABBIT LOGO') : 'RABBIT LOGO';
+      if (content == null || !content.trim()) return;
+      const fontSize = 48, fontWeight = 400;
+      const fontFamily = 'Arial, Helvetica, sans-serif';
+      let measuredWidth = null;
+      const ctx = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
+      if (ctx) {
+        ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
+        const m = ctx.measureText(content.trim());
+        if (Number.isFinite(m.width)) measuredWidth = m.width;
+      }
+      const shape = createText(this.#snap(point), { content: content.trim(), fontSize, fontWeight, fontFamily, measuredWidth });
+      store.addShape(shape);
+      store.select([shape.id]);
       this.renderer.render();
       return;
     }
@@ -900,7 +919,7 @@ export class InteractionController {
       this.renderer.render();
       return;
     }
-    const hotkeys = { v: 'select', a: 'directSelect', r: 'rect', o: 'ellipse', l: 'line', p: 'pen', b: 'brush', n: 'pencil', i: 'eyedropper', h: 'hand', z: 'zoom' };
+    const hotkeys = { v: 'select', a: 'directSelect', r: 'rect', o: 'ellipse', l: 'line', p: 'pen', b: 'brush', n: 'pencil', i: 'eyedropper', t: 'type', h: 'hand', z: 'zoom' };
     const tool = hotkeys[e.key.toLowerCase()];
     if (tool && !mod) {
       store.setActiveTool(tool);

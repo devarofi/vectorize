@@ -322,14 +322,14 @@ function renderEditor() {
 
             <section class="panel-section selection-properties" id="type-properties">
               <div class="section-heading"><h3>Character &amp; Paragraph</h3><button class="panel-more" type="button" title="More typography options" disabled>···</button></div>
-              <div class="fake-select type-family">Arial <span>⌄</span></div>
+                            <div class="property-row"><label for="prop-type-content">Content</label><input id="prop-type-content" class="compact-select" type="text" maxlength="200" /></div>
+              <div class="property-row"><label for="prop-type-family">Family</label><select id="prop-type-family" class="compact-select"><option value="Arial, Helvetica, sans-serif">Arial</option><option value="Georgia, serif">Georgia</option><option value="&apos;Times New Roman&apos;, serif">Times New Roman</option><option value="&apos;Courier New&apos;, monospace">Courier New</option><option value="Impact, sans-serif">Impact</option></select></div>
               <div class="transform-grid type-controls">
-                <label class="property-field"><span>Size</span><input type="text" value="12 pt" disabled /></label>
-                <label class="property-field"><span>Leading</span><input type="text" value="Auto" disabled /></label>
-                <label class="property-field"><span>Tracking</span><input type="text" value="0" disabled /></label>
-                <label class="property-field"><span>Kerning</span><input type="text" value="Auto" disabled /></label>
+                <label class="property-field"><span>Size</span><input id="prop-type-size" type="number" min="4" max="400" step="1" /></label>
+                <label class="property-field"><span>Weight</span><select id="prop-type-weight" class="compact-select"><option value="400">Regular</option><option value="700">Bold</option><option value="900">Black</option></select></label>
+                <label class="property-field"><span>Tracking</span><input id="prop-type-tracking" type="number" min="-10" max="60" step="0.5" /></label>
+                <label class="property-field"><span>Align</span><select id="prop-type-anchor" class="compact-select"><option value="start">Left</option><option value="middle">Center</option><option value="end">Right</option></select></label>
               </div>
-              <div class="icon-action-grid"><button type="button" title="Align left">☰</button><button type="button" title="Align center">≡</button><button type="button" title="Align right">☷</button></div>
             </section>
 
             <section class="panel-section document-properties" id="document-properties">
@@ -850,6 +850,30 @@ function renderEditor() {
     store.patchSelectedStyle({ strokeDasharray: value || null });
     scheduleRender();
   });
+    const measureTextBox = (text, fontFamily, fontSize, fontWeight) => {
+    const ctx = document.createElement('canvas').getContext('2d');
+    if (!ctx || !text) return null;
+    ctx.font = `${fontWeight || 400} ${fontSize || 16}px ${fontFamily || 'Arial'}`;
+    const m = ctx.measureText(text);
+    return Number.isFinite(m.width) ? m.width : null;
+  };
+  const textPatch = (patch) => {
+    const target = store.getSelectedShapes().find((shape) => shape.kind === 'text');
+    if (!target) return;
+    const next = { ...target.geometry, ...patch };
+    const measured = measureTextBox(next.text, next.fontFamily, next.fontSize, next.fontWeight);
+    store.updateTextGeometry({ ...patch, ...(Number.isFinite(measured) ? { measuredWidth: measured } : {}) });
+    scheduleRender();
+  };
+  document.querySelector('#prop-type-content').addEventListener('change', (event) => textPatch({ text: event.target.value }));
+  document.querySelector('#prop-type-family').addEventListener('change', (event) => textPatch({ fontFamily: event.target.value }));
+  document.querySelector('#prop-type-size').addEventListener('change', (event) => {
+    const value = Number(event.target.value);
+    if (Number.isFinite(value) && value > 0) textPatch({ fontSize: value });
+  });
+  document.querySelector('#prop-type-weight').addEventListener('change', (event) => textPatch({ fontWeight: Number(event.target.value) }));
+  document.querySelector('#prop-type-tracking').addEventListener('change', (event) => textPatch({ letterSpacing: Number(event.target.value) }));
+  document.querySelector('#prop-type-anchor').addEventListener('change', (event) => textPatch({ anchor: event.target.value }));
   const updateDocumentSize = () => {
     const width = Number(document.querySelector('#document-width').value);
     const height = Number(document.querySelector('#document-height').value);
@@ -1085,6 +1109,21 @@ function updatePanels() {
   const rotationValue = rotations.length && rotations.every((value) => value === rotations[0]) ? rotations[0] : '';
   setField('#prop-rotation', rotationValue);
   setField('#prop-shear', 0);
+  const textShape = shapes.find((shape) => shape.kind === 'text');
+  const setTextField = (selector, value) => {
+    const input = document.querySelector(selector);
+    if (!input) return;
+    if (document.activeElement !== input) input.value = value == null ? '' : String(value);
+  };
+  if (textShape) {
+    const tg = textShape.geometry;
+    setTextField('#prop-type-content', tg.text);
+    setTextField('#prop-type-family', tg.fontFamily);
+    setTextField('#prop-type-size', tg.fontSize);
+    setTextField('#prop-type-weight', String(tg.fontWeight || 400));
+    setTextField('#prop-type-tracking', tg.letterSpacing ?? 0);
+    setTextField('#prop-type-anchor', tg.anchor || 'start');
+  }
   const transformAnchor = store.transformAnchor.peek();
   document.querySelectorAll('[data-anchor]').forEach((button) => {
     button.classList.toggle('active', button.dataset.anchor === transformAnchor);
@@ -1487,6 +1526,10 @@ function exportSvg(doc) {
       for (let i = 1; i < g.points.length; i++) append(g.points[i - 1], g.points[i]);
       if (g.closed && g.points.length > 1) { append(g.points.at(-1), g.points[0]); d += ' Z'; }
       return `<path d="${d}" ${paint}/>`;
+    }
+    if (node.kind === 'text') {
+      const anchor = g.anchor === 'middle' ? 'middle' : g.anchor === 'end' ? 'end' : 'start';
+      return `<text x="${g.x}" y="${g.y}" font-family="${escapeHtml(g.fontFamily || 'Arial, Helvetica, sans-serif')}" font-size="${g.fontSize || 16}" font-weight="${g.fontWeight || 400}" letter-spacing="${g.letterSpacing || 0}" text-anchor="${anchor}" ${paint}>${escapeHtml(g.text || '')}</text>`;
     }
     if (node.kind === 'compound') {
       let d = '';
