@@ -142,3 +142,18 @@ Suites added:
 - `tests/browser/object-model.spec.js` — Pathfinder, clipping masks, isolation and locking end to end.
 
 Verified locally on 2026-12-01 against the latest `main`: `pnpm test` = **152 passed / 0 failed** and `pnpm test:browser` = **32 passed / 0 failed** (editor 16, toolbar 8, productivity 4, object-model 4).
+
+
+## Advanced Pathfinder and key-object tests — completed and verified 2026-12-01
+
+This increment completes the Pathfinder family with Divide (disjoint regions styled by the topmost covering object), Trim (top shape stays whole, hidden parts below are removed), Merge (same-style areas unite after trimming), Crop (lower artwork clipped by the topmost object) and Outline (boundaries split into editable edge segments at intersections). The Boolean engine now splits T-vertex endpoint touches so result boundaries stay connected. It also adds key-object alignment (Ctrl/Cmd-click a selected object) and object renaming from the Layers object tree.
+
+Suites added or extended:
+
+- `tests/unit/booleans.test.js` — Divide/Trim/Crop/Outline geometry, ring component splitting and hole grouping.
+- `tests/integration/pathfinder-ops.test.js` — all five new operations with undo, key-object alignment and renaming.
+- `tests/browser/object-model.spec.js` — Divide/Crop/Outline workflows, key-object alignment and object renaming end to end.
+
+Note: the eight-tool drag matrix test in `tests/browser/editor.spec.js` now declares a 90 s timeout; it repeatedly hit the 30 s default when several browser workers shared CPU.
+
+Verified locally on 2026-12-01 against the latest `main`: `pnpm test` = **166 passed / 0 failed** and `pnpm test:browser` = **36 passed / 0 failed** (editor 16, toolbar 8, productivity 4, object-model 8), with six consecutive clean browser runs.

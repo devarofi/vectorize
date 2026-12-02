@@ -184,11 +184,11 @@ This is the ordered implementation plan derived from the Illustrator reference s
 - [x] Implement Direct Selection for individual anchors, segments and handles.
 - [x] Add anchor add/delete/convert and path close/open operations.
 - [x] Upgrade the Layers panel into a hierarchical object tree synchronized with canvas selection.
-- [~] Add object rename, reorder, visibility and lock controls; support drag-and-drop ordering. (Reorder via drag-and-drop, visibility and lock are implemented and browser-tested; per-object rename UI remains pending.)
+- [x] Add object rename, reorder, visibility and lock controls; support drag-and-drop ordering.
 - [x] Add group isolation mode and clear exit behavior (double-click / Enter to isolate, Esc or double-click outside to exit, dimmed context).
 - [x] Add regression coverage for mixed selections, nested groups and locked/hidden descendants.
 
-**Acceptance:** users can edit path geometry without selecting or moving the entire object; Layers and canvas selection remain synchronized; hierarchy operations are undoable. ✅ verified 2026-12-01; rename UI is the only open item.
+**Acceptance:** users can edit path geometry without selecting or moving the entire object; Layers and canvas selection remain synchronized; hierarchy operations are undoable. ✅ verified 2026-12-01 including object renaming.
 
 ### P2 — Toolbar and contextual workflow
 
@@ -205,24 +205,24 @@ This is the ordered implementation plan derived from the Illustrator reference s
 - [x] Complete transform properties for rotation, scale, shear and reflection.
 - [x] Add a nine-point reference point / transform origin selector.
 - [x] Add Transform Each and repeat/copy transform workflows (Transform Again repeats the last gesture transform).
-- [~] Support align-to selection, key object, artboard and canvas. (Selection and artboard targets are selectable in the inspector; the key-object state exists and degrades to selection bounds until key-object styling propagation is implemented; a canvas target is not modeled yet.)
+- [~] Support align-to selection, key object, artboard and canvas. (Selection, key object — Ctrl/Cmd-click a selected object — and artboard targets are implemented and tested; a canvas target is not modeled yet.)
 - [x] Add transform and alignment previews where operations are gesture-based.
 - [x] Cover single objects, multi-selection and nested groups with undo/redo tests.
 
-**Acceptance:** numeric and pointer transforms share consistent geometry semantics; reference-point changes produce predictable results for objects and groups. ✅ verified 2026-12-01; align-to-canvas and key-object propagation remain open.
+**Acceptance:** numeric and pointer transforms share consistent geometry semantics; reference-point changes produce predictable results for objects and groups. ✅ verified 2026-12-01; align-to-canvas remains open.
 
 ### P4 — Pathfinder Boolean geometry
 
 - [x] Select and document a robust path Boolean implementation strategy; define supported fill rules and curve handling before UI activation. (`src/core/booleans.js`: deterministic cubic flattening, segment splitting at intersections, side-probe classification, even-odd hole handling; open paths are rejected with a reason instead of guessing.)
 - [x] Normalize supported closed shapes into a common path representation.
 - [x] Implement Unite, Minus Front, Intersect and Exclude.
-- [ ] Implement Divide, Trim, Merge, Crop and Outline as topology support allows.
+- [x] Implement Divide, Trim, Merge, Crop and Outline as topology support allows. (Divide partitions selection into disjoint regions with topmost-covering styles; Trim removes hidden parts; Merge unites same-style areas after trimming; Crop clips lower artwork by the topmost object; Outline splits boundaries into editable edge segments at intersections. T-vertex touches split boundary segments so results stay closed.)
 - [x] Preserve appearance and define deterministic stacking/order rules for generated results.
 - [x] Handle open paths, self-intersections, coincident edges and degenerate geometry explicitly (reject safely when unsupported).
 - [x] Add geometry fixtures, numerical/tolerance tests, undo/redo tests and browser-level Pathfinder workflows.
 - [x] Enable Pathfinder controls individually only after their acceptance tests pass.
 
-**Acceptance:** Boolean output is valid editable vector geometry, deterministic for supported inputs, and never silently corrupts or rasterizes source artwork. ✅ verified 2026-12-01 for the four core operations; Divide/Trim/Merge/Crop/Outline remain pending.
+**Acceptance:** Boolean output is valid editable vector geometry, deterministic for supported inputs, and never silently corrupts or rasterizes source artwork. ✅ verified 2026-12-01 for all nine Pathfinder operations.
 
 ### P5 — Shape Builder and advanced object structures
 
@@ -281,9 +281,9 @@ First prove that the browser editor can reliably create, edit, save, reopen, and
 
 ## Verification snapshot — 2026-12-01
 
-- Node test suite: 152 passed, 0 failed (`node --test`).
-- Playwright browser suite: 32 passed, 0 failed (`pnpm test:browser`) across `editor.spec.js` (16), `toolbar.spec.js` (8), `productivity.spec.js` (4) and `object-model.spec.js` (4).
-- New engine modules covered by the suites: `src/core/booleans.js`, `src/core/svgTransform.js`, compound/clipping/lock/isolation store commands, transform-each/transform-again/shear/nudge commands, command palette, gradient stop editing, swatches, layer locking and drag reordering.
+- Node test suite: 166 passed, 0 failed (`node --test`).
+- Playwright browser suite: 36 passed, 0 failed (`pnpm test:browser`) across `editor.spec.js` (16), `toolbar.spec.js` (8), `productivity.spec.js` (4) and `object-model.spec.js` (8).
+- New engine modules covered by the suites: `src/core/booleans.js`, `src/core/svgTransform.js`, compound/clipping/lock/isolation store commands, transform-each/transform-again/shear/nudge commands, all nine Pathfinder operations, key-object alignment, object renaming, command palette, gradient stop editing, swatches, layer locking and drag reordering.
 
 The isolated helper modules are foundations only; neither P0 nor P1 is considered delivered until the integration checklist above is complete.
 

@@ -265,7 +265,7 @@ The right panel combines functional selection-aware Transform and Appearance con
 - [x] Align-to selector visual
 - [x] Equal-gap horizontal and vertical distribution
 - [x] Align to selection bounds
-- [~] Align to key object (state exists and degrades to selection bounds until key-object styling propagation is implemented)
+- [x] Align to key object (Ctrl/Cmd-click a selected object declares it as the key object; alignment uses its bounds and falls back to selection bounds if it leaves the selection)
 - [x] Align to artboard
 - [ ] Align to canvas
 - [x] Distribute object spacing with equal gaps
@@ -279,6 +279,11 @@ The right panel combines functional selection-aware Transform and Appearance con
 - [x] Minus Front / subtract (topmost operand subtracts)
 - [x] Intersect
 - [x] Exclude
+- [x] Divide (partitions the selection into disjoint regions; each region keeps the style of the topmost object covering it)
+- [x] Trim (keeps the top shape whole and removes hidden parts below)
+- [x] Merge (unites same-style areas after trimming hidden parts)
+- [x] Crop (clips the lower artwork with the topmost object)
+- [x] Outline (splits shape boundaries into editable edge segments at intersections)
 - [ ] Divide
 - [ ] Trim
 - [ ] Merge
@@ -384,7 +389,7 @@ The right panel combines functional selection-aware Transform and Appearance con
 - [x] Duplicate selected objects
 - [x] Bring to front / send to back
 - [x] Lock/unlock and show/hide (per-object lock toggles in the Layers object tree, Lock Selection and Unlock All commands; locked objects are excluded from hit testing, selection and marquee)
-- [ ] Rename selected object
+- [x] Rename selected object (✎ rename button on every object row in the Layers tree)
 - [x] Create clipping mask and release clipping mask
 - [x] Create compound path and release compound path
 - [ ] Expand, outline and rasterize
@@ -519,8 +524,8 @@ This is the per-button inventory for the current left toolbar. A visible button 
 - [~] Delete empty layers only (non-empty layer deletion is guarded)
 - [ ] Duplicate and reorder layers
 - [ ] Lock/unlock layers
-- [~] Object tree with selection sync (thumbnails pending)
-- [~] Object rename, reorder, group and ungroup (drag-and-drop reorder, group and ungroup implemented; rename pending)
+- [x] Object tree with selection sync and per-object rename, lock and visibility controls (thumbnails pending)
+- [x] Object rename, reorder (drag-and-drop), group and ungroup
 - [x] Isolation mode (double-click / Enter to isolate a group, Esc or double-click outside to exit)
 - [ ] Assets library and reusable symbols
 - [ ] Swatches, gradients, patterns and graphic styles
@@ -793,9 +798,23 @@ Implemented and verified in this increment:
 
 ### Verification snapshot — 2026-12-01
 
-- Node suite: 152 passed, 0 failed (`node --test`).
-- Playwright suite: 32 passed, 0 failed (`pnpm test:browser`): `editor.spec.js` 16, `toolbar.spec.js` 8, `productivity.spec.js` 4, `object-model.spec.js` 4.
+- Node suite: 166 passed, 0 failed (`node --test`).
+- Playwright suite: 36 passed, 0 failed (`pnpm test:browser`): `editor.spec.js` 16, `toolbar.spec.js` 8, `productivity.spec.js` 4, `object-model.spec.js` 8.
 - Status lines in this document reflect only features covered by those suites or directly exercised in the editor.
+
+
+## 18. Advanced Pathfinder and key-object increment — 2026-12-01
+
+Implemented and verified in this increment:
+
+- Pathfinder Divide, Trim, Merge, Crop and Outline over the Boolean engine; T-vertex endpoint touches now split boundary segments so results stay closed (`src/core/booleans.js`).
+- Divide regions keep the appearance of the topmost object covering each region; Crop keeps the bottom artwork's style.
+- Key-object alignment: Ctrl/Cmd-click a selected object declares it the key object; Align-to-Key-Object uses its bounds.
+- Object renaming through the Layers object tree (undoable).
+
+### Verification note
+
+- The eight-tool drag matrix test in `editor.spec.js` received a 90 s test timeout after it repeatedly hit the 30 s default under parallel browser workers; six consecutive full-suite runs then passed 36/36 on 2026-12-01.
 - `tests/unit/hit-testing.test.js`: cubic path hit-testing.
 - `tests/integration/editor-workflows.test.js`: group/ungroup, nested transforms, history, duplicate/arrange and Bézier edit history.
 - `tests/browser/editor.spec.js`: group/ungroup UI, anchor/handle editing, Add/Delete Anchor tools, nested group and cubic SVG round-trip.
