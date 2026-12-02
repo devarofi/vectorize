@@ -283,3 +283,9 @@ Verified 2026-12-02: `pnpm test` = 179 passed / 0 failed; `pnpm test:browser` = 
 Bugs fixed during scene usage: the Minus Front panel command silently no-op'd (`pathfinderOp('minus')` vs the `'minus-front'` key — alias added and the call corrected, unknown ops now report instead of doing nothing); Ctrl/Cmd+click on an unselected object replaced the selection instead of adding to it (now additive, matching the documented key-object convention); the renderer no longer keeps stale paint slots for reordered objects (scene DOM is re-synced to document order every render).
 
 Known issue (documented from real reproduction): a document-order mutation queued behind panel update steps can land after a Command-Palette export, so a PNG/SVG exported immediately before that settle keeps stale z-order (e.g. an object painted above it earlier). The canvas render and object order dumps (`tools/draw-rabbit.mjs` prints DOC/DOM order) pinpoint the divergence; re-exporting after the settle yields the WYSIWYG result.
+
+## Group / Ungroup after Pathfinder — 2026-12-02
+
+Verified for the silhouette workflow (`tests/integration/group-after-pathfinder.test.js`, 3 tests): Unite merges shapes into one compound; the compound groups with detail shapes into one selectable silhouette that moves as a unit; Ungroup restores every piece in original stacking order with the compound independently selectable; Pathfinder also runs on members *inside* a group and the resulting compound lives in the group and survives Ungroup. Boolean operands spanning a group boundary are refused safely (status message, document untouched) — ungroup first or keep operands in one parent.
+
+Verified 2026-12-02: `pnpm test` = 182 passed / 0 failed.
