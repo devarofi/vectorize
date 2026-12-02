@@ -1,0 +1,68 @@
+import { test, expect } from '@playwright/test';
+
+async function drawRect(page, x, y, w, h) {
+  const box = await page.locator('#editor-canvas').boundingBox();
+  await page.keyboard.press('r');
+  await page.mouse.move(box.x + x, box.y + y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + x + w, box.y + y + h);
+  await page.mouse.up();
+  await page.keyboard.press('v'); // back to Selection so later clicks select
+  return { cx: box.x + x + w / 2, cy: box.y + y + h / 2 };
+}
+
+async function runPaletteCommand(page, query) {
+  await page.keyboard.press('Control+k');
+  await expect(page.locator('#command-palette')).toBeVisible();
+  await page.keyboard.type(query);
+  await page.keyboard.press('Enter');
+}
+
+test('Pathfinder Unite replaces overlapping shapes with one compound row', async ({ page }) => {
+  await page.goto('/');
+  await drawRect(page, 180, 160, 140, 120);
+  await drawRect(page, 260, 220, 140, 120);
+  await page.keyboard.press('Control+a');
+  await expect(page.locator('#layer-list .layer-object-row')).toHaveCount(2);
+  await page.locator('[data-action="pf-unite"]').click();
+  await expect(page.locator('#layer-list .layer-object-row')).toHaveCount(1);
+  await page.keyboard.press('Control+z');
+  await expect(page.locator('#layer-list .layer-object-row')).toHaveCount(2, { timeout: 2000 });
+});
+
+test('clipping mask groups with a topmost mask and releases cleanly', async ({ page }) => {
+  await page.goto('/');
+  await drawRect(page, 180, 160, 160, 120);
+  await drawRect(page, 220, 190, 80, 60);
+  await page.keyboard.press('Control+a');
+  await runPaletteCommand(page, 'Make clipping mask');
+  await expect(page.locator('#layer-list .layer-object-row')).toHaveCount(3);
+  await page.locator('[data-panel-tab="layers"]').click();
+  await page.locator('.layer-object-select').first().click();
+  await runPaletteCommand(page, 'Release clipping mask');
+  await expect(page.locator('#layer-list .layer-object-row')).toHaveCount(2);
+});
+
+test('double-click enters group isolation and Escape exits', async ({ page }) => {
+  await page.goto('/');
+  const first = await drawRect(page, 180, 160, 140, 120);
+  await drawRect(page, 340, 280, 100, 80);
+  await page.keyboard.press('Control+a');
+  await page.keyboard.press('Control+g');
+  await page.mouse.dblclick(first.cx, first.cy);
+  await expect(page.locator('#status-text')).toContainText('Isolation mode');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#status-text')).toContainText('Exited isolation mode');
+});
+
+test('locking hides an object from selection until it is unlocked', async ({ page }) => {
+  await page.goto('/');
+  const rect = await drawRect(page, 180, 160, 140, 120);
+  await runPaletteCommand(page, 'Lock selection');
+  await expect(page.locator('#layer-list .layer-object-row').first()).toHaveClass(/locked/);
+  await page.mouse.click(rect.cx, rect.cy);
+  await expect(page.locator('#contextual-summary')).toContainText('Select artwork');
+  await page.locator('[data-panel-tab="layers"]').click();
+  await page.locator('.layer-object-lock').first().click();
+  await expect(page.locator('#layer-list .layer-object-row').first()).not.toHaveClass(/locked/);
+});
