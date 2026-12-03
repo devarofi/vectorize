@@ -299,3 +299,12 @@ Type Tool (`T`, single-line) is implemented: click the canvas to set content (pr
 Bugs fixed during this build: `applyBoxToShape` text scaling used an undefined `round` helper (would throw at runtime), and the document validator's shape-kind allow-list rejected text nodes.
 
 Verified 2026-12-02: `pnpm test` = 187 passed / 0 failed; `pnpm test:browser` = 39 passed / 0 failed (editor 16, toolbar 8, productivity 4, object-model 10, type-tool 1).
+
+## Live corner lever + pen close — 2026-12-02
+
+Anchor editing now matches modern Illustrator workflows (verified `pnpm test` = 193/0 failed, `pnpm test:browser` = 40/0 failed):
+
+- **Add Anchor Point Tool (+)** — click a path edge to insert an anchor, then drag it. Already implemented; regression-covered.
+- **Anchor Point Tool (Shift+C)** — click-drag a corner vertex to pull out mirrored Bézier direction handles and shape the curve. Already implemented; regression-covered.
+- **Direct Selection Tool (A)** — move anchors and handles precisely. Now with a **live-corner lever**: hover a corner vertex and a knob appears on the interior bisector; pulling the knob fillets that one corner (radius = pull distance, one undoable step, clamped to 45% of each adjacent segment). `filletAnchor`/`cornerWidgetGeometry` in `pathEditing.js`, `setPathAnchorRadius` in the store, knob overlay in the renderer.
+- **Pen close fix**: clicking the first anchor again now commits a genuinely *closed* path (no duplicated vertex), so hand-drawn polygons can join Pathfinder/Shape Builder Boolean operations — this is what made the rabbit-logo tail merge possible (`tools/draw-rabbit-logo.mjs`, ears built by circle→circle Intersect lenses, silhouette united from overlapping circles).
