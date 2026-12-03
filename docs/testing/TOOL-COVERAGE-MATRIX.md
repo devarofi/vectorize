@@ -308,3 +308,16 @@ Anchor editing now matches modern Illustrator workflows (verified `pnpm test` = 
 - **Anchor Point Tool (Shift+C)** — click-drag a corner vertex to pull out mirrored Bézier direction handles and shape the curve. Already implemented; regression-covered.
 - **Direct Selection Tool (A)** — move anchors and handles precisely. Now with a **live-corner lever**: hover a corner vertex and a knob appears on the interior bisector; pulling the knob fillets that one corner (radius = pull distance, one undoable step, clamped to 45% of each adjacent segment). `filletAnchor`/`cornerWidgetGeometry` in `pathEditing.js`, `setPathAnchorRadius` in the store, knob overlay in the renderer.
 - **Pen close fix**: clicking the first anchor again now commits a genuinely *closed* path (no duplicated vertex), so hand-drawn polygons can join Pathfinder/Shape Builder Boolean operations — this is what made the rabbit-logo tail merge possible (`tools/draw-rabbit-logo.mjs`, ears built by circle→circle Intersect lenses, silhouette united from overlapping circles).
+
+## Logo-workflow path commands + Curvature Tool — 2026-12-02
+
+Riset tools standar pembuatan logo di Illustrator menghasilkan empat gap prioritas yang kini terimplementasi (verified `pnpm test` = 199/0 failed, `pnpm test:browser` = 41/0 failed):
+
+- **Curvature Tool (⌁, Path family flyout)** — dengan satu path terpilih, drag anchor memunculkan handle Bézier mirror secara realtime (ghost via `previewPathEdit`, satu undo `commitPathEdit`). Profiller kinetik sudah tersedia sebelumnya; interaksi & katalog kini `ready`.
+- **Join (Ctrl+J / Command Palette)** — 2+ path terbuka digabung di pasangan endpoint terdekat (`joinPaths`, vertex duplikat dibuang); satu path terbuka ≥3 titik ditutup. Tool *drag-across-ends* versi AI masih `planned` (command-nya sudah ada).
+- **Offset Path (Command Palette, prompt jarak)** — salinan paralel terluar/dalam via bisector offset wind-aware (`offsetRing`); hasil dipilih otomatis, satu langkah undo.
+- **Outline Stroke (Command Palette)** — stroke terbuka → shape tertutup terisi warna stroke (`strokeOutline` + flatten Bézier `flattenPathPoints` sebelum offset agar lekukan tak tersimpul/bowtie).
+
+Bug terkait pen yang diperbaiki bersamaan: klik anchor pertama kini menutup path sungguhan (Boolean-ready, tanpa duplikasi vertex — regresi terkunci), double-click menyelesaikan path terbuka (listener `dblclick` lama selalu membatasi akhiran *cancel*), dan titik terminal duplikat dibuang otomatis.
+
+Driver `tools/draw-rabbit-logo.mjs` memakai alur baru: arc dada digambar Pen (Enter menyelesaikan path terbuka) lalu ditekuk dengan Curvature dan diberi stroke putih — menghasilkan celah dada organik seperti referensi.
