@@ -208,7 +208,6 @@ console.log(` ✚ unite → ${await page.locator('#layer-list .layer-object-row'
 /* ---------------------------------------------------------------- */
 const seams = [
   ['ear-slit', 566, 88, 582, 262, -14],
-  ['chest-seam', 566, 388, 582, 568, 10],
   ['thigh-seam', 410, 455, 432, 640, 24],
   ['eye', 622, 218, 652, 250, 0],
 ];
@@ -219,6 +218,32 @@ for (const [label, x1, y1, x2, y2, rot] of seams) {
   await stroke('#ffffff', 1);
   if (rot) await field('#prop-rotation', rot);
 }
+
+/* ---------------------------------------------------------------- */
+/* NEW tools workflow: Pen 3-point arc → Curvature bend → Outline     */
+/* Stroke converts the stroked arc into a filled organic white swoosh */
+/* ---------------------------------------------------------------- */
+await step('Chest swoosh · Pen arc');
+await pause();
+await page.keyboard.press('p');
+const chin = [[556, 418], [610, 396], [664, 420]];
+for (const [x, y] of chin) { await page.mouse.click(P(x), Q(y)); await page.waitForTimeout(70); }
+await pause(); // Enter finishes the OPEN path (Illustrator parity)
+await page.keyboard.press('Enter');
+await page.waitForTimeout(160);
+
+await step('Select arc → Curvature flyout → bend the middle anchor');
+await pick(chin[1][0], chin[1][1]);
+await page.locator('.tool-family[data-family="path"] [data-family-trigger]').click();
+await page.locator('[data-flyout-item="curvature"]').click();
+await page.waitForTimeout(140);
+await page.mouse.move(P(chin[1][0]), Q(chin[1][1]));
+await page.mouse.down();
+await page.mouse.move(P(chin[1][0] - 4), Q(chin[1][1] - 18), { steps: 8 }); // realistic drag bend
+await page.mouse.up();
+await page.waitForTimeout(170);
+await fill('#ffffff');
+await stroke('#ffffff', 8);
 
 /* ---------------------------------------------------------------- */
 /* Type · headline + slogan (Character panel styling)                 */
