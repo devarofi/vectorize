@@ -77,6 +77,9 @@ kbd { padding: 2px 5px; border: 1px solid #3b475b; border-radius: 4px; color: #c
   vector-effect: non-scaling-stroke;
 }
 .pen-anchor {
+  /* Visual only: a hit here would retarget the pen pointerdown away from the
+     canvas and the in-flight path would be cancelled as a pointercancel. */
+  pointer-events: none;
   fill: #f8fafc;
   stroke: #0284c7;
   stroke-width: 1.5;
