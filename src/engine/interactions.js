@@ -64,7 +64,7 @@ export class InteractionController {
     on(window, 'pointercancel', () => this.#onPointerCancel());
     on(this.svg, 'wheel', (e) => this.#onWheel(e), { passive: false });
     on(this.svg, 'dblclick', (e) => {
-      this.#finishPen();
+      if (store.activeTool.peek() === 'pen') this.#finishPen(true);
       this.#onDoubleClick(e);
     });
     on(window, 'keydown', (e) => this.#onKeyDown(e));
@@ -116,6 +116,11 @@ export class InteractionController {
 
   /** Double-click with a selection tool enters/exits group isolation mode. */
   #onDoubleClick(e) {
+    if (store.activeTool.peek() === 'pen') {
+      this.#finishPen(true);
+      this.renderer.render();
+      return;
+    }
     if (!['select', 'directSelect'].includes(store.activeTool.peek())) return;
     const doc = store.doc.peek();
     const point = this.#world(e);
@@ -257,6 +262,26 @@ export class InteractionController {
       this.penPoints.push(snapped);
       this.feedback.showPath(this.penPoints, snapped, this.activeProfile);
       store.statusText.value = 'Pen: click to add points · double-click or Enter to finish · Esc to cancel';
+      return;
+    }
+    if (tool === 'curvature') {
+      // Bend the nearest anchor of a SELECTED path: preview in realtime while
+      // dragging, commit as one undoable Bézier step on release.
+      const candidates = store.getSelectedShapes().filter((shape) => shape.kind === 'path');
+      let best = 12 / store.viewport.peek().scale;
+      let picked = null;
+      for (const shape of candidates) {
+        shape.geometry.points.forEach((anchor, index) => {
+          const distance = Math.hypot(point.x - anchor.x, point.y - anchor.y);
+          if (distance < best) { best = distance; picked = { shapeId: shape.id, index, anchor: { x: anchor.x, y: anchor.y } }; }
+        });
+      }
+      if (!picked) {
+        store.statusText.value = 'Curvature: select a path, then drag an anchor to bend it';
+        this.renderer.render();
+        return;
+      }
+      this.gesture = { mode: 'curvature-bend', ...picked, original: point };
       return;
     }
 
@@ -485,6 +510,23 @@ export class InteractionController {
     }
 
     switch (g.mode) {
+      case 'curvature-bend': {
+        const found = findShape(store.doc.peek(), g.shapeId)?.shape;
+        if (found?.kind === 'path') {
+          const points = found.geometry.points.map((pt) => ({ ...pt }));
+          const anchor = points[g.index];
+          // Handles mirror the drag, biased by the local tangent so the bend
+          // reads as a smooth arc rather than a spike.
+          const dx = this.#world(e).x - anchor.x;
+          const dy = this.#world(e).y - anchor.y;
+          anchor.inHandle = { x: anchor.x - dx * 0.45, y: anchor.y - dy * 0.45 };
+          anchor.outHandle = { x: anchor.x + dx * 0.45, y: anchor.y + dy * 0.45 };
+          store.previewPathEdit(g.shapeId, points);
+          this.renderer.render();
+        }
+        break;
+      }
+
       case 'corner-fillet': {
         const p = this.#world(e);
         const along = Math.max(0, (p.x - g.origin.x) * g.bisector.x + (p.y - g.origin.y) * g.bisector.y);
@@ -628,6 +670,22 @@ export class InteractionController {
     this.gesture = null;
 
     switch (g.mode) {
+      case 'curvature-bend': {
+        const found = findShape(store.doc.peek(), g.shapeId)?.shape;
+        store.pathEditPreview.value = null;
+        if (found?.kind === 'path') {
+          const points = found.geometry.points.map((pt) => ({ ...pt }));
+          const anchor = points[g.index];
+          const dx = this.#world(e).x - anchor.x;
+          const dy = this.#world(e).y - anchor.y;
+          anchor.inHandle = { x: anchor.x - dx * 0.45, y: anchor.y - dy * 0.45 };
+          anchor.outHandle = { x: anchor.x + dx * 0.45, y: anchor.y + dy * 0.45 };
+          store.commitPathEdit(g.shapeId, points, 'Bend anchor (Curvature)');
+        }
+        this.renderer.render();
+        break;
+      }
+
       case 'corner-fillet': {
         const p = this.#snap(this.#world(e));
         const along = Math.max(0, (p.x - g.origin.x) * g.bisector.x + (p.y - g.origin.y) * g.bisector.y);
@@ -865,6 +923,12 @@ export class InteractionController {
       this.renderer.render();
       return;
     }
+    if (mod && !e.shiftKey && e.key.toLowerCase() === 'j') {
+      e.preventDefault();
+      store.joinSelectedPaths();
+      this.renderer.render();
+      return;
+    }
     if (mod && e.key.toLowerCase() === 'z') {
       e.preventDefault();
       e.shiftKey ? store.redo() : store.undo();
@@ -1010,6 +1074,11 @@ export class InteractionController {
     this.feedback.hidePath();
     const pts = this.penPoints;
     this.penPoints = [];
+    if (pts.length >= 2) {
+      const a = pts[pts.length - 1];
+      const b = pts[pts.length - 2];
+      if (Math.hypot(a.x - b.x, a.y - b.y) < 1e-6) pts.pop();
+    }
     if (commit && pts.length >= (closed ? 3 : 2)) {
       // Clicking the first anchor again closes the path for real, so the
       // result can feed Boolean/Shape Builder operations (Illustrator parity).

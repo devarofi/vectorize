@@ -30,6 +30,7 @@ import { createViewport, fitViewport, panBy, zoomAt } from '../core/viewport.js'
 import { nextId } from '../core/id.js';
 import { allShapes } from '../core/document.js';
 import { normalizePathPoints, moveAnchor, moveAnchorHandle, insertAnchor, removeAnchor, filletAnchor } from '../core/pathEditing.js';
+import { joinPaths, offsetRing, strokeOutline, flattenPathPoints } from '../core/pathCommands.js';
 import { shapeToRings, combineRings, booleanOp, divideOperands, trimOperands, cropOperands, outlineSegments, interiorProbePoint, pointInRings } from '../core/booleans.js';
 import { detectRegions, regionKeyOf } from '../core/regions.js';
 
@@ -878,6 +879,89 @@ export function renameShape(shapeId, name) {
     if (node) node.name = clean;
   });
   statusText.value = `Renamed to ${clean}`;
+  return true;
+}
+
+/* ------------------------------------------------------------------ */
+/* Logo-workflow path commands: Join / Offset Path / Outline Stroke   */
+/* ------------------------------------------------------------------ */
+
+/** Close one open path (Join with a single selection), Illustrator Ctrl+J parity. */
+export function joinSelectedPaths() {
+  const shapes = getSelectedShapes().filter((shape) => shape.kind === 'path' && !shape.geometry.closed);
+  if (!shapes.length) { statusText.value = 'Join: select open path(s)'; return false; }
+  if (shapes.length === 1) {
+    const shape = shapes[0];
+    if (shape.geometry.points.length < 3) { statusText.value = 'Join: path needs at least 3 points to close'; return false; }
+    transact('Join path', (draft) => {
+      const found = findShape(draft, shape.id);
+      if (found) found.shape.geometry.closed = true;
+    });
+    statusText.value = 'Join: first and last anchor connected (path closed)';
+    return true;
+  }
+  let current = shapes[0].geometry;
+  for (let i = 1; i < shapes.length; i += 1) {
+    const merged = joinPaths(current, shapes[i].geometry);
+    if (!merged) { statusText.value = 'Join: only open paths can be joined'; return false; }
+    current = { points: merged, closed: false };
+  }
+  const merged = current;
+  const keepStyle = { ...shapes[0].style, strokeWidth: shapes[0].style.strokeWidth || 1 };
+  replaceOperandsWithMany(shapes.map((shape) => shape.id), [createPath(merged.points, { closed: false }, keepStyle)], 'Join paths');
+  statusText.value = `Join: ${shapes.length} paths merged into one`;
+  return true;
+}
+
+/** Offset Path: place a parallel copy of one selected closed path. */
+export function offsetSelectedPath() {
+  if (typeof window !== 'undefined' && window.prompt) {
+    const asked = window.prompt('Offset Path distance (world units, negative inside)', '10');
+    if (asked == null) return false;
+    return offsetSelectedPathBy(Number(asked));
+  }
+  return offsetSelectedPathBy(10);
+}
+
+export function offsetSelectedPathBy(distance) {
+  if (!Number.isFinite(distance) || !distance) { statusText.value = 'Offset Path: enter a non-zero distance'; return false; }
+  const shapes = getSelectedShapes().filter((shape) => ['path', 'compound'].includes(shape.kind));
+  if (!shapes.length) { statusText.value = 'Offset Path: select a path or compound path'; return false; }
+  const results = [];
+  for (const shape of shapes) {
+    const ring = shape.kind === 'compound' ? (shape.geometry.subpaths || [])[0] : { points: shape.geometry.points, closed: shape.geometry.closed };
+    if (!ring || ring.points.length < 3 || !ring.closed) continue;
+    const offset = offsetRing(ring.points, distance);
+    if (!offset) continue;
+    const copy = createPath(offset, { closed: true }, { ...shape.style, fill: null, strokeWidth: Math.max(shape.style.strokeWidth || 1, 1) });
+    copy.name = `Offset ${Math.round(distance)}px`;
+    results.push(copy);
+  }
+  if (!results.length) { statusText.value = 'Offset Path: closed paths only'; return false; }
+  addShapes(results);
+  selection.value = results.map((shape) => shape.id);
+  statusText.value = `Offset Path: ${results.length} outline(s) created`;
+  return true;
+}
+
+/** Outline Stroke: replace selected stroked open paths with filled outline shapes. */
+export function outlineSelectedStroke() {
+  const shapes = getSelectedShapes().filter((shape) =>
+    shape.kind === 'line' || (shape.kind === 'path' && !shape.geometry.closed));
+  const linePoints = (shape) => shape.kind === 'line'
+    ? [{ x: shape.geometry.points[0].x, y: shape.geometry.points[0].y }, { x: shape.geometry.points[1].x, y: shape.geometry.points[1].y }]
+    : shape.geometry.points;
+  const widthOf = (shape) => Math.max(shape.style.strokeWidth || 1, 1);
+  const ready = shapes.map((shape) => {
+    const flat = flattenPathPoints(linePoints(shape), { closed: false, steps: 10 });
+    return { shape, ring: flat ? strokeOutline(flat, widthOf(shape)) : null };
+  })
+    .filter((item) => item.ring);
+  if (!ready.length) { statusText.value = 'Outline Stroke: select stroked open paths or lines'; return false; }
+  const results = ready.map(({ shape, ring }) =>
+    createPath(ring, { closed: true }, { ...shape.style, fill: shape.style.stroke || '#111827', stroke: null, strokeWidth: 1 }));
+  replaceOperandsWithMany(ready.map(({ shape }) => shape.id), results, 'Outline stroke');
+  statusText.value = `Outline Stroke: ${results.length} shape(s)`;
   return true;
 }
 

@@ -154,6 +154,9 @@ const COMMAND_LIST = [
   ['pf-merge', 'Pathfinder: Merge same-style areas'],
   ['pf-crop', 'Pathfinder: Crop with the top object'],
   ['pf-outline', 'Pathfinder: Outline into edges'],
+  ['join', 'Join selected paths (Ctrl+J)'],
+  ['offset-path', 'Offset Path…'],
+  ['outline-stroke', 'Outline Stroke'],
   ['make-compound', 'Make compound path'],
   ['release-compound', 'Release compound path'],
   ['make-clipping', 'Make clipping mask'],
@@ -569,6 +572,9 @@ function renderEditor() {
       case 'pf-merge': store.pathfinderOp('merge'); break;
       case 'pf-crop': store.pathfinderOp('crop'); break;
       case 'pf-outline': store.pathfinderOp('outline'); break;
+      case 'join': store.joinSelectedPaths(); break;
+      case 'offset-path': store.offsetSelectedPath(); break;
+      case 'outline-stroke': store.outlineSelectedStroke(); break;
       case 'make-compound': store.makeCompoundPath(); break;
       case 'release-compound': store.releaseCompoundPath(); break;
       case 'make-clipping': store.makeClippingMask(); break;

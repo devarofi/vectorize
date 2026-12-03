@@ -36,7 +36,7 @@ export const toolFamilies = [
     label: 'Path',
     tools: [
       tool('pen', 'Pen Tool', '✒', 'P'),
-      tool('curvature', 'Curvature Tool', '⌁', '', 'planned'),
+      tool('curvature', 'Curvature Tool', '⌁', '', 'ready'),
       tool('pencil', 'Pencil Tool', '✎', 'N'),
       tool('smooth', 'Smooth Tool', '〰'),
       tool('pathEraser', 'Path Eraser Tool', '⌫', '', 'planned'),
