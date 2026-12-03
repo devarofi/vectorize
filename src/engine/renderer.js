@@ -489,6 +489,33 @@ export class SvgRenderer {
   /* Imperative overlays driven by tools (no reactive state touched)   */
   /* ---------------------------------------------------------------- */
 
+  /** Show the "live corner" lever (stem + knob) beside a path corner. */
+  showCornerWidget(knob, corner) {
+    if (!this._cornerWidget) {
+      const stem = el('line', { class: 'corner-widget-stem', stroke: '#0284c7', 'stroke-width': 1.25, 'stroke-dasharray': '3 2' });
+      const knobNode = el('circle', { class: 'corner-widget', r: 6, fill: '#ffffff', stroke: '#0284c7', 'stroke-width': 1.5 });
+      const group = el('g', { class: 'corner-widget-group', 'pointer-events': 'none' });
+      group.append(stem, knobNode);
+      this.overlayRoot.append(group);
+      this._cornerWidget = { stem, knob: knobNode, group };
+    }
+    const vp = this.store.viewport.peek();
+    const k = worldToScreen(vp, knob);
+    const c = worldToScreen(vp, corner);
+    this._cornerWidget.stem.setAttribute('x1', fmt(c.x));
+    this._cornerWidget.stem.setAttribute('y1', fmt(c.y));
+    this._cornerWidget.stem.setAttribute('x2', fmt(k.x));
+    this._cornerWidget.stem.setAttribute('y2', fmt(k.y));
+    this._cornerWidget.knob.setAttribute('cx', fmt(k.x));
+    this._cornerWidget.knob.setAttribute('cy', fmt(k.y));
+    this._cornerWidget.group.removeAttribute('display');
+  }
+
+  /** Hide the "live corner" lever. */
+  hideCornerWidget() {
+    if (this._cornerWidget) this._cornerWidget.group.setAttribute('display', 'none');
+  }
+
   /** Show a shape-accurate outline while dragging out a new object. */
   showGhost(worldBox, kind = 'rect') {
     const vp = this.store.viewport.peek();

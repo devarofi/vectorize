@@ -86,3 +86,70 @@ export function cubicPoint(p0, p1, p2, p3, t) {
     y: a * p0.y + b * p1.y + c * p2.y + d * p3.y,
   };
 }
+
+/**
+ * Round one corner ("live corner" fillet): the anchor at `index` is replaced
+ * by two anchors joined through a quadratic whose control point is the old
+ * corner, producing a smooth fillet pulled from the vertex. Radius clamps to
+ * the shorter adjacent segment. Returns a new points array.
+ */
+export function filletAnchor(points, index, radius, { closed = false } = {}) {
+  const next = normalizePathPoints(points);
+  const n = next.length;
+  if (n < 3 || index < 0 || index >= n || !Number.isFinite(radius)) return next;
+  if (!closed && (index === 0 || index === n - 1)) return next;
+  const corner = next[index];
+  const prev = next[(index - 1 + n) % n];
+  const nxt = next[(index + 1) % n];
+  const inVec = corner.inHandle
+    ? { x: corner.x - corner.inHandle.x, y: corner.y - corner.inHandle.y }
+    : { x: corner.x - prev.x, y: corner.y - prev.y };
+  const outVec = corner.outHandle
+    ? { x: corner.outHandle.x - corner.x, y: corner.outHandle.y - corner.y }
+    : { x: nxt.x - corner.x, y: nxt.y - corner.y };
+  const lenIn = Math.hypot(inVec.x, inVec.y);
+  const lenOut = Math.hypot(outVec.x, outVec.y);
+  if (!lenIn || !lenOut) return next;
+  const r = Math.min(Math.abs(radius), lenIn * 0.45, lenOut * 0.45);
+  if (!(r > 0)) return next;
+  const entry = {
+    x: corner.x - (inVec.x / lenIn) * r,
+    y: corner.y - (inVec.y / lenIn) * r,
+    outHandle: { x: corner.x, y: corner.y },
+  };
+  const exit = {
+    x: corner.x + (outVec.x / lenOut) * r,
+    y: corner.y + (outVec.y / lenOut) * r,
+    inHandle: { x: corner.x, y: corner.y },
+  };
+  const result = next.slice();
+  result.splice(index, 1, entry, exit);
+  return result;
+}
+
+/**
+ * Where the "live corner" lever knob belongs for one vertex: the knob sits
+ * on the interior angle bisector at `offset` world units from the corner.
+ */
+export function cornerWidgetGeometry(points, index, { closed = false, offset = 18 } = {}) {
+  const next = normalizePathPoints(points);
+  const n = next.length;
+  if (n < 3 || index < 0 || index >= n) return null;
+  if (!closed && (index === 0 || index === n - 1)) return null;
+  const corner = next[index];
+  const prev = next[(index - 1 + n) % n];
+  const nxt = next[(index + 1) % n];
+  const inVec = { x: corner.x - prev.x, y: corner.y - prev.y };
+  const outVec = { x: nxt.x - corner.x, y: nxt.y - corner.y };
+  const lenIn = Math.hypot(inVec.x, inVec.y) || 1;
+  const lenOut = Math.hypot(outVec.x, outVec.y) || 1;
+  let bis = { x: -inVec.x / lenIn + outVec.x / lenOut, y: -inVec.y / lenIn + outVec.y / lenOut };
+  const len = Math.hypot(bis.x, bis.y);
+  if (!len) return null;
+  bis = { x: bis.x / len, y: bis.y / len };
+  return {
+    corner: { x: corner.x, y: corner.y },
+    bisector: bis,
+    knob: { x: corner.x + bis.x * offset, y: corner.y + bis.y * offset },
+  };
+}

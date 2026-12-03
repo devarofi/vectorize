@@ -29,7 +29,7 @@ import { HistoryManager, produceCommand } from '../core/history.js';
 import { createViewport, fitViewport, panBy, zoomAt } from '../core/viewport.js';
 import { nextId } from '../core/id.js';
 import { allShapes } from '../core/document.js';
-import { normalizePathPoints, moveAnchor, moveAnchorHandle, insertAnchor, removeAnchor } from '../core/pathEditing.js';
+import { normalizePathPoints, moveAnchor, moveAnchorHandle, insertAnchor, removeAnchor, filletAnchor } from '../core/pathEditing.js';
 import { shapeToRings, combineRings, booleanOp, divideOperands, trimOperands, cropOperands, outlineSegments, interiorProbePoint, pointInRings } from '../core/booleans.js';
 import { detectRegions, regionKeyOf } from '../core/regions.js';
 
@@ -221,6 +221,19 @@ export function removeSelectedPathAnchor(shapeId, index) {
   commitPathEdit(shapeId, points, 'Delete path anchor');
   return true;
 }
+/** Round one path corner as one undoable step ("live corner" lever release). */
+export function setPathAnchorRadius(shapeId, index, radius) {
+  const found = findShape(doc.peek(), shapeId);
+  if (!found || found.shape.kind !== 'path') return false;
+  const geometry = found.shape.geometry;
+  const current = geometry.points || [];
+  const next = filletAnchor(current, index, radius, { closed: !!geometry.closed });
+  if (next.length === current.length) return false;
+  commitPathEdit(shapeId, next, 'Round corner');
+  statusText.value = `Corner rounded (radius ${Math.round(Math.abs(radius))})`;
+  return true;
+}
+
 export function movePathAnchor(shapeId, index, position) {
   const shape = findShape(doc.peek(), shapeId)?.shape;
   if (shape?.kind !== 'path') return false;

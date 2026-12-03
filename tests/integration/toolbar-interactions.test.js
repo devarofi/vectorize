@@ -248,14 +248,17 @@ test('toolbar: pen commits on Enter and Escape cancels without creating artwork'
   });
 });
 
-test('toolbar: pen closes a path when the first anchor is clicked again', (t) => {
+test('toolbar: pen closes a path for real when the first anchor is clicked again', (t) => {
   const h = createHarness(t);
   h.useTool('pen');
   h.down({ x: 100, y: 100 });
   h.down({ x: 160, y: 140 });
-  h.down({ x: 100, y: 100 });
+  h.down({ x: 140, y: 200 });
+  h.down({ x: 100, y: 100 }); // click the first anchor → closes the polygon
   assert.equal(h.shapes().length, 1);
-  assert.deepEqual(h.shapes()[0].geometry.points[0], h.shapes()[0].geometry.points.at(-1));
+  assert.equal(h.shapes()[0].geometry.closed, true, 'closed flag set (Boolean-ready polygon)');
+  assert.equal(h.shapes()[0].geometry.points.length, 3, 'no duplicated closing vertex');
+  assert.deepEqual(h.shapes()[0].geometry.points[0], { x: 100, y: 100 });
 });
 
 test('toolbar: lasso selects objects whose centers fall inside the freeform polygon', (t) => {

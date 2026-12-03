@@ -14,7 +14,7 @@
 import { findShape } from '../core/document.js';
 import { pointInRings } from '../core/booleans.js';
 import { regionKeyOf } from '../core/regions.js';
-import { cubicPoint, moveAnchor, moveAnchorHandle } from '../core/pathEditing.js';
+import { cubicPoint, moveAnchor, moveAnchorHandle, filletAnchor, cornerWidgetGeometry } from '../core/pathEditing.js';
 import { createRect, createEllipse, createLine, createPath, createText, rectFromDrag } from '../core/document.js';
 import { boxFromCorners, resizeBox, snapToGrid } from '../utils/geometry.js';
 import { hitTest, shapesInMarquee, pickHandle, pickRotationHandle, HANDLE_CURSORS } from '../core/hitTest.js';
@@ -244,8 +244,7 @@ export class InteractionController {
       if (this.penPoints.length > 1) {
         const first = this.penPoints[0];
         if (Math.hypot(first.x - snapped.x, first.y - snapped.y) < 8 / store.viewport.peek().scale) {
-          this.penPoints.push({ ...first });
-          this.#finishPen(true);
+          this.#finishPen(true, { closed: true });
           return;
         }
       }
@@ -311,6 +310,20 @@ export class InteractionController {
         if (anchorIndex >= 0) store.removeSelectedPathAnchor(pathShape.id, anchorIndex);
         this.renderer.render();
         return;
+      }
+      if (this._cornerTarget && tool !== 'deleteAnchor' && tool !== 'addAnchor') {
+        const vp0 = store.viewport.peek();
+        const knobScreenDistance = Math.hypot(point.x - this._cornerTarget.knob.x, point.y - this._cornerTarget.knob.y) * vp0.scale;
+        const anchorScreenDistance = Math.hypot(point.x - this._cornerTarget.corner.x, point.y - this._cornerTarget.corner.y) * vp0.scale;
+        // Grab only the knob itself: the vertex (15px away by construction)
+        // must keep its ordinary anchor-edit behavior.
+        if (knobScreenDistance <= 9 && anchorScreenDistance >= 12) {
+          this.gesture = {
+            mode: 'corner-fillet', shapeId: this._cornerTarget.shapeId, index: this._cornerTarget.index,
+            closed: this._cornerTarget.closed, bisector: this._cornerTarget.bisector, origin: point,
+          };
+          return;
+        }
       }
       let target = null;
       let best = tolerance;
@@ -411,6 +424,40 @@ export class InteractionController {
   /* Pointer move                                                      */
   /* ---------------------------------------------------------------- */
 
+  /**
+   * "Live corner" lever: with Direct/Anchor Selection, the knob appears next
+   * to the nearest path vertex and can be pulled to round that corner.
+   */
+  #updateCornerWidget(e) {
+    const tool = store.activeTool.peek();
+    if (!['directSelect', 'anchor'].includes(tool)) {
+      this._cornerTarget = null;
+      this.renderer.hideCornerWidget();
+      return;
+    }
+    const point = this.#world(e);
+    const vp = store.viewport.peek();
+    let best = 36 / vp.scale;
+    let target = null;
+    for (const shape of store.selectableShapes()) {
+      if (shape.kind !== 'path' || shape.locked) continue;
+      const closed = !!shape.geometry.closed;
+      const points = shape.geometry.points || [];
+      points.forEach((anchor, index) => {
+        const geometry = cornerWidgetGeometry(points, index, { closed, offset: 15 / vp.scale });
+        if (!geometry) return;
+        const distance = Math.hypot(point.x - geometry.knob.x, point.y - geometry.knob.y);
+        if (distance < best) {
+          best = distance;
+          target = { shapeId: shape.id, index, closed, knob: geometry.knob, corner: geometry.corner, bisector: geometry.bisector };
+        }
+      });
+    }
+    this._cornerTarget = target;
+    if (target) this.renderer.showCornerWidget(target.knob, target.corner);
+    else this.renderer.hideCornerWidget();
+  }
+
   #onPointerMove(e) {
     const g = this.gesture;
     const screen = this.#toCanvasPoint(e);
@@ -430,6 +477,7 @@ export class InteractionController {
         this.feedback.hideRegions();
       }
       this.#updateHoverCursor(e);
+      this.#updateCornerWidget(e);
       if (store.activeTool.peek() === 'pen' && this.penPoints.length) {
         this.feedback.showPath(this.penPoints, this.#snap(this.#world(e)), this.activeProfile);
       }
@@ -437,6 +485,17 @@ export class InteractionController {
     }
 
     switch (g.mode) {
+      case 'corner-fillet': {
+        const p = this.#world(e);
+        const along = Math.max(0, (p.x - g.origin.x) * g.bisector.x + (p.y - g.origin.y) * g.bisector.y);
+        const found = findShape(store.doc.peek(), g.shapeId)?.shape;
+        if (found?.kind === 'path') {
+          store.previewPathEdit(g.shapeId, filletAnchor(found.shape.geometry.points, g.index, along, { closed: g.closed }));
+          this.renderer.render();
+        }
+        break;
+      }
+
       case 'pan': {
         const dx = screen.x - g.last.x;
         const dy = screen.y - g.last.y;
@@ -569,6 +628,15 @@ export class InteractionController {
     this.gesture = null;
 
     switch (g.mode) {
+      case 'corner-fillet': {
+        const p = this.#snap(this.#world(e));
+        const along = Math.max(0, (p.x - g.origin.x) * g.bisector.x + (p.y - g.origin.y) * g.bisector.y);
+        store.pathEditPreview.value = null;
+        store.setPathAnchorRadius(g.shapeId, g.index, along);
+        this.renderer.render();
+        break;
+      }
+
       case 'anchor-edit': {
         if (g.points) {
           store.commitPathEdit(g.shapeId, g.points, g.handle ? 'Edit Bézier handle' : 'Move path anchor');
@@ -938,12 +1006,14 @@ export class InteractionController {
   /* Pen                                                               */
   /* ---------------------------------------------------------------- */
 
-  #finishPen(commit = false) {
+  #finishPen(commit = false, { closed = false } = {}) {
     this.feedback.hidePath();
     const pts = this.penPoints;
     this.penPoints = [];
-    if (commit && pts.length >= 2) {
-      store.addShape(createPath(pts, { closed: false }));
+    if (commit && pts.length >= (closed ? 3 : 2)) {
+      // Clicking the first anchor again closes the path for real, so the
+      // result can feed Boolean/Shape Builder operations (Illustrator parity).
+      store.addShape(createPath(pts, { closed }));
       this.renderer.render();
     } else if (!commit && pts.length) {
       store.statusText.value = 'Pen path cancelled';
