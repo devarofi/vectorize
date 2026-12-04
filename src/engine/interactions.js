@@ -923,6 +923,25 @@ export class InteractionController {
       this.renderer.render();
       return;
     }
+    // Clipboard shortcuts: internal clipboard, independent of the OS one.
+    if (mod && !e.shiftKey && e.code === 'KeyX') {
+      e.preventDefault();
+      store.cutSelected();
+      this.renderer.render();
+      return;
+    }
+    if (mod && !e.shiftKey && e.code === 'KeyC') {
+      e.preventDefault();
+      store.copySelected();
+      this.renderer.render();
+      return;
+    }
+    if (mod && !e.shiftKey && e.code === 'KeyV') {
+      e.preventDefault();
+      store.pasteClipboard();
+      this.renderer.render();
+      return;
+    }
     if (mod && !e.shiftKey && e.key.toLowerCase() === 'j') {
       e.preventDefault();
       store.joinSelectedPaths();

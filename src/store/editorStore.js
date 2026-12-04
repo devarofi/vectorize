@@ -174,15 +174,26 @@ export function addShapes(shapes, layerId = null) {
   selection.value = ids;
 }
 
+/** Delete every node whose id is in `ids`, including nested group children. */
+function removeShapeIds(document, ids) {
+  for (const layer of document.layers) {
+    const remove = (nodes) => {
+      for (let i = nodes.length - 1; i >= 0; i--) {
+        const node = nodes[i];
+        if (ids.has(node.id)) nodes.splice(i, 1);
+        else if (node.kind === 'group') remove(node.children);
+      }
+    };
+    remove(layer.shapes);
+  }
+}
+
 /** Delete the current selection (single undo step even for many shapes). */
 export function deleteSelected() {
   const ids = selection.peek();
   if (!ids.length) return;
   transact(ids.length > 1 ? `Delete ${ids.length} objects` : 'Delete object', (draft) => {
-    for (const layer of draft.layers) {
-      const remove = (nodes) => { for (let i = nodes.length - 1; i >= 0; i--) { const node = nodes[i]; if (ids.includes(node.id)) nodes.splice(i, 1); else if (node.kind === 'group') remove(node.children); } };
-      remove(layer.shapes);
-    }
+    removeShapeIds(draft, new Set(ids));
   });
   selection.value = [];
   statusText.value = 'Deleted';
@@ -823,6 +834,117 @@ export function duplicateSelected() {
     }
   });
   selection.value = copies;
+}
+
+/* ------------------------------------------------------------------ */
+/* Clipboard                                                           */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Detached copies of the last copied/cut artwork plus enough source context to
+ * paste back into the same layer/group. The clipboard never holds live document
+ * references, so later edits (or deletion) of the originals cannot corrupt it.
+ */
+export const clipboard = snapshotState(/** @type {null|{entries:{shape:Object,layerId:string,parentPath:string[]}[]}} */ (null));
+export const canPaste = computed(() => Boolean(clipboard.value?.entries?.length));
+
+/** Test/session helper: drop the clipboard contents without touching the document. */
+export function resetClipboard() {
+  clipboard.value = null;
+}
+
+/** Snapshot the selected shapes with their owning layer and ancestor groups. */
+function clipboardSnapshot(document, ids) {
+  const entries = [];
+  for (const id of ids) {
+    const found = findShape(document, id);
+    if (!found) continue;
+    entries.push({
+      shape: cloneDocument(found.shape),
+      layerId: found.layer.id,
+      parentPath: found.path.slice(),
+    });
+  }
+  return entries.length ? { entries } : null;
+}
+
+/** Copy the selection into the internal clipboard. Does not touch history. */
+export function copySelected() {
+  const ids = selection.peek();
+  const snapshot = ids.length ? clipboardSnapshot(doc.peek(), ids) : null;
+  if (!snapshot) {
+    statusText.value = 'Nothing selected to copy';
+    return false;
+  }
+  clipboard.value = snapshot;
+  statusText.value = `Copied ${snapshot.entries.length} ${snapshot.entries.length === 1 ? 'object' : 'objects'}`;
+  return true;
+}
+
+/** Cut = copy plus delete, recorded as exactly one undoable step. */
+export function cutSelected() {
+  const ids = selection.peek();
+  const snapshot = ids.length ? clipboardSnapshot(doc.peek(), ids) : null;
+  if (!snapshot) {
+    statusText.value = 'Nothing selected to cut';
+    return false;
+  }
+  clipboard.value = snapshot;
+  transact(ids.length > 1 ? `Cut ${ids.length} objects` : 'Cut object', (draft) => {
+    removeShapeIds(draft, new Set(ids));
+  });
+  selection.value = [];
+  statusText.value = `Cut ${snapshot.entries.length} ${snapshot.entries.length === 1 ? 'object' : 'objects'}`;
+  return true;
+}
+
+/** Resolve the sibling array a clipboard entry should paste back into. */
+function pasteContainer(target, entry) {
+  const layer = target.layers.find((item) => item.id === entry.layerId)
+    || [...target.layers].reverse().find((item) => item.visible)
+    || target.layers[0];
+  if (!layer) return null;
+  let nodes = layer.shapes;
+  for (const groupId of entry.parentPath) {
+    const group = nodes.find((node) => node.id === groupId && node.kind === 'group');
+    // The group was deleted since copying: fall back to the layer root.
+    if (!group) return layer.shapes;
+    nodes = group.children;
+  }
+  return nodes;
+}
+
+/** Paste clipboard copies back into their original containers, offset like Duplicate. */
+export function pasteClipboard() {
+  const snapshot = clipboard.peek();
+  if (!snapshot?.entries?.length) {
+    statusText.value = 'Clipboard is empty';
+    return false;
+  }
+  const pasted = [];
+  transact(snapshot.entries.length > 1 ? `Paste ${snapshot.entries.length} objects` : 'Paste object', (draft) => {
+    for (const entry of snapshot.entries) {
+      const siblings = pasteContainer(draft, entry);
+      if (!siblings) continue;
+      const copy = cloneDocument(entry.shape);
+      const assignIds = (node) => {
+        node.id = nextId(node.kind === 'group' ? 'group' : 'copy');
+        if (node.kind === 'group') node.children.forEach(assignIds);
+      };
+      assignIds(copy);
+      copy.name = `${entry.shape.name} copy`;
+      translateShape(copy, 12, 12);
+      siblings.push(copy);
+      pasted.push(copy.id);
+    }
+  });
+  if (!pasted.length) {
+    statusText.value = 'Nothing pasted';
+    return false;
+  }
+  selection.value = pasted;
+  statusText.value = `Pasted ${pasted.length} ${pasted.length === 1 ? 'object' : 'objects'}`;
+  return true;
 }
 
 /** Reorder selected objects within their current sibling containers. */

@@ -1,6 +1,6 @@
 # Vectorize — Automated Tool Testing Plan
 
-> Status: **IN PROGRESS — Phases 0–5 complete and locally verified on 2026-12-02 (`pnpm test`: 212 passed / 0 failed; `pnpm test:browser`: 41 passed / 0 failed on two consecutive full runs, 30.0 s and 29.1 s, including the SVG-backed golden visual baseline). Phase 4 Boolean/path semantics are specified in §6.1 and locked by `tests/integration/pathfinder-matrix.test.js`; coincident-operand duplicate-ring and Minus Front style defects are fixed. Phase 6 remains open only for the formal release gate and cross-browser visual diffs.**
+> Status: **Phases 0–6 complete and locally verified on 2026-12-04 (`npm test`: 222 passed / 0 failed; `npm run test:browser`: 42 passed / 0 failed). The clipboard workflow (Cut/Copy/Paste) is implemented and covered at Node and browser level, Phase 3 realistic artwork and export scenarios are in place, and the SVG exporter is now a pure, Node-testable module. Phase 6's release gate is met; cross-browser visual diffs remain explicitly out of scope.**
 > Scope: a dedicated, repeatable test system for verifying individual tools, combinations of tools, geometry results, rendered output, and end-to-end editing workflows.
 > Guiding principle: tests must verify the resulting document and artwork, not merely that a command was invoked without throwing.
 
@@ -332,12 +332,12 @@ Pure logic, store tests, and controller-level interaction tests use Node's `node
 
 ### Phase 3 — Combination and workflow tests
 - [x] Add initial store-level multi-tool integration workflows for appearance, transform, duplicate, align, distribute, arrange, layers, smoothing, deletion, and history.
-- [ ] Add cut/copy/paste tests once clipboard semantics are implemented.
+- [x] Add cut/copy/paste tests once clipboard semantics are implemented (implemented 2026-12-04; `tests/integration/clipboard.test.js`, `tests/browser/editor.spec.js`).
 - [x] Add layer/selection/transform/appearance store interaction tests.
-- [ ] Add realistic logo, icon, compound-shape, and export scenarios.
+- [x] Add realistic logo, icon, compound-shape, and export scenarios (`tests/integration/scenarios.test.js`, pure `src/core/svgExport.js`).
 - [x] Assert intermediate and final document state for the added workflows.
 
-**Exit criteria:** PARTIALLY MET. Several core document/store workflows are asserted; pointer-driven E2E, export round-trip, and broader artwork scenarios remain.
+**Exit criteria:** MET. Core document/store workflows, cut/copy/paste semantics, realistic logo/icon/compound artwork, export fidelity and browser pointer-driven cut/copy/paste are asserted. Golden-pixel artwork checks live in Phase 5, not here.
 
 ### Phase 4 — Boolean and advanced geometry tests
 - [x] Specify semantics and operand order for each Boolean/path operation (see §6.1).
@@ -395,7 +395,7 @@ A change may be released only when all of the following hold on the exact checko
 1. `pnpm test` exits 0 with **0 failed, 0 cancelled, 0 skipped, 0 todo**.
 2. `pnpm test:browser` exits 0 with **0 failed** for the Chromium suite (pointer/keyboard workflows, SVG preview DOM, PNG/pixel assertions and the SVG-backed golden visual baseline).
 3. No implemented critical workflow regressed: create/edit/transform, style and gradient editing, grouping/isolation/locking, Pathfinder and Shape Builder, layer reorder, import/export (SVG/JSON/PNG), undo/redo. `docs/testing/TOOL-COVERAGE-MATRIX.md` reports those rows as IMPLEMENTED / VERIFIED.
-4. Features the matrix marks DISABLED / NOT IMPLEMENTED (Cut/Copy/Paste, Type/Effects) stay disabled and are not silently half-enabled.
+4. Features the matrix marks DISABLED / NOT IMPLEMENTED (Type/Effects) stay disabled and are not silently half-enabled.
 5. The verification snapshot in this plan records the actual commands and counts from the release run; earlier green runs are not reused as evidence.
 6. A flaky test is fixed at its cause (race, timeout, unstable locator), never by raising a timeout or skipping; a temporarily quarantined test must be named in the snapshot.
 
@@ -585,3 +585,23 @@ The earlier green result must not be reused as proof that later P2 tests pass; t
 - In-app check (built-in preview browser, 2026-12-02): two identical coincident squares united with the Pathfinder panel button produce one `Compound` object whose path has a single `M` subpath and renders as a solid filled square — the pre-fix result had two identical subpaths and rendered empty.
 
 Remaining plan work: the formal release gate (Phase 6) and cross-browser visual diffs; the cut/copy/paste and Type/Effects rows stay documented as DISABLED / NOT IMPLEMENTED because no clipboard or text/effect model exists yet.
+
+## Clipboard workflow, scenario artwork, and Node-testable SVG export — 2026-12-04
+
+- **Cut/Copy/Paste implemented** (supersedes the 2026-12-02 note that clipboard workflows stay DISABLED):
+  - Copy snapshots detached clones plus the owning layer id and ancestor-group chain. It never mutates the document and records no history step.
+  - Paste re-issues ids for the whole tree, restores each object into its original layer/group (falling back to the topmost visible layer root when that group no longer exists), offsets by +12 px like Duplicate, selects the pasted objects and records exactly one undo step per paste.
+  - Cut is copy + delete in a single undoable transaction; rejected empty-state commands write only a status message, never a document snapshot.
+  - Routes: Edit ▸ Cut/Copy/Paste, Ctrl/Cmd+X/C/V, and the command palette. The store exposes `clipboard` and `canPaste` for tests and UI state.
+- **SVG export extracted:** `exportSvg` and `escapeHtml` moved out of `main.js` into the pure modules `src/core/svgExport.js` and `src/utils/html.js`, so Node tests serialize exactly the same markup the app downloads. `main.js` imports both; no behavior change.
+- **New suites:** `tests/integration/clipboard.test.js` (6 tests: copy/paste offset, ids, style, one-step history; cut as one step; grouped/nested ids; deleted-source fallback; repeated pastes; empty-state rejection without history) and `tests/integration/scenarios.test.js` (4 tests: boolean app icon with an even-odd coin hole; logo lockup copy/paste/align/duplicate; compound cutout export → release → undo round-trip; export fidelity for rounded rects, rotated ellipses, Bézier handles, dash/blend styles, gradient defs and hidden shapes, including deterministic repeat serialization).
+- **Browser coverage:** new Playwright test drives the real Rectangle tool and pointer drag, then Ctrl+C/Ctrl+V, Ctrl+X, the Edit menu's Cut/Copy/Paste items and Ctrl+Z, asserting object counts, status text and the pasted offset.
+- **Test isolation:** `createEditorTestContext()` now clears the module-level clipboard so earlier tests cannot make an empty-clipboard assertion pass for the wrong reason.
+- **Test-helper fix:** the scenario compound-area helper derives holes from ring nesting depth instead of winding direction, matching the even-odd fill rule regardless of how a Boolean result was wound.
+
+**Verification (executed locally, this checkout):**
+- `npm test`: **222 passed, 0 failed** (212 → 218 with the six clipboard tests → 222 with the four scenario tests).
+- `npm run test:browser`: **42 passed, 0 failed** (41 existing + the clipboard workflow test), 29.9 s.
+- In-app check (built-in preview browser, 2026-12-04): drew a 160×120 rectangle with the Rectangle tool via real pointer drags; Ctrl+C → "Copied 1 object"; Ctrl+V → 2 objects with the copy at (412, 262), selected; Ctrl+X → 1 object, "Cut 1 object"; Edit ▸ Paste → copy at (424, 274); Edit ▸ Cut → 1 object; Edit ▸ Paste → 2 objects; Ctrl+Z → "Undo: Paste object", 1 object. The Edit menu lists Cut/Copy/Paste enabled between Redo and Select all.
+
+Remaining plan work: cross-browser visual diffs only; Type/Effects rows remain DISABLED / NOT IMPLEMENTED because no text-editing or effect model exists.

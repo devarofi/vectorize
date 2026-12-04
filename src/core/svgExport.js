@@ -1,0 +1,83 @@
+/**
+ * SVG serialization of a document snapshot.
+ *
+ * Pure module (no DOM access) so both the editor's export command and the
+ * Node integration tests serialize exactly the same artwork. Hidden layers and
+ * hidden shapes are omitted; gradients become shared <defs> entries and
+ * compound paths serialize with the export-wide even-odd fill rule.
+ */
+
+import { escapeHtml } from '../utils/html.js';
+
+export function exportSvg(doc) {
+  const collect = (nodes) => nodes.flatMap((node) => node.kind === 'group' ? collect(node.children || []) : [node]);
+  const shapes = doc.layers.filter((layer) => layer.visible).flatMap((layer) => collect(layer.shapes).filter((shape) => shape.visible));
+  const gradientId = (shape) => `vectorize-gradient-${String(shape.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+  const defs = shapes.filter((shape) => shape.style?.fillGradient).map((shape) => {
+    const gradient = shape.style.fillGradient;
+    const id = gradientId(shape);
+    const stops = gradient.stops.map((stop) =>
+      `<stop offset="${stop.offset * 100}%" stop-color="${escapeHtml(stop.color)}" stop-opacity="${stop.opacity ?? 1}"/>`
+    ).join('');
+    if (gradient.type === 'radial') return `<radialGradient id="${id}" cx="50%" cy="50%" r="50%">${stops}</radialGradient>`;
+    const angle = (gradient.angle || 0) * Math.PI / 180;
+    const x1 = 50 - Math.cos(angle) * 50, y1 = 50 - Math.sin(angle) * 50;
+    const x2 = 50 + Math.cos(angle) * 50, y2 = 50 + Math.sin(angle) * 50;
+    return `<linearGradient id="${id}" x1="${x1}%" y1="${y1}%" x2="${x2}%" y2="${y2}%">${stops}</linearGradient>`;
+  }).join('');
+  const renderNode = (node) => {
+    if (!node.visible) return '';
+    if (node.kind === 'group') {
+      const children = node.children || [];
+      const id = escapeHtml(node.id);
+      const label = escapeHtml(node.name);
+      if (node.clip === true && children.length >= 2) {
+        const clipId = `vectorize-clip-${String(node.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+        const mask = children[children.length - 1];
+        return `<g id="${id}" aria-label="${label}" clip-path="url(#${clipId})"><clipPath id="${clipId}">${renderNode({ ...mask, visible: true })}</clipPath>${children.slice(0, -1).map(renderNode).join('')}</g>`;
+      }
+      return `<g id="${id}" aria-label="${label}">${children.map(renderNode).join('')}</g>`;
+    }
+    const s = node.style || {};
+    const fill = s.fillGradient ? `url(#${gradientId(node)})` : (s.fill || 'none');
+    const paint = `fill="${escapeHtml(fill)}" stroke="${escapeHtml(s.stroke || 'none')}" stroke-width="${Number(s.strokeWidth) || 0}" stroke-linecap="${s.strokeLinecap || 'butt'}" stroke-linejoin="${s.strokeLinejoin || 'miter'}" stroke-dasharray="${s.strokeDasharray || 'none'}" opacity="${Number.isFinite(s.opacity) ? s.opacity : 1}" style="mix-blend-mode:${s.blendMode || 'normal'}"`;
+    const g = node.geometry;
+    if (node.kind === 'rect') return `<rect x="${g.x}" y="${g.y}" width="${g.width}" height="${g.height}" rx="${g.rx || 0}" ry="${g.ry || 0}" ${paint}/>`;
+    if (node.kind === 'ellipse') {
+      const rotation = Number(g.rotation || 0);
+      const rotate = Math.abs(rotation) > 1e-9 ? ` transform="rotate(${rotation} ${g.cx} ${g.cy})"` : '';
+      return `<ellipse cx="${g.cx}" cy="${g.cy}" rx="${g.rx}" ry="${g.ry}"${rotate} ${paint}/>`;
+    }
+    if (node.kind === 'line') return `<line x1="${g.points[0].x}" y1="${g.points[0].y}" x2="${g.points[1].x}" y2="${g.points[1].y}" ${paint}/>`;
+    if (node.kind === 'path') {
+      let d = g.points.length ? `M ${g.points[0].x} ${g.points[0].y}` : '';
+      const append = (from, to) => {
+        const c1 = from.outHandle || from, c2 = to.inHandle || to;
+        d += from.outHandle || to.inHandle
+          ? ` C ${c1.x} ${c1.y} ${c2.x} ${c2.y} ${to.x} ${to.y}`
+          : ` L ${to.x} ${to.y}`;
+      };
+      for (let i = 1; i < g.points.length; i++) append(g.points[i - 1], g.points[i]);
+      if (g.closed && g.points.length > 1) { append(g.points.at(-1), g.points[0]); d += ' Z'; }
+      return `<path d="${d}" ${paint}/>`;
+    }
+    if (node.kind === 'text') {
+      const anchor = g.anchor === 'middle' ? 'middle' : g.anchor === 'end' ? 'end' : 'start';
+      return `<text x="${g.x}" y="${g.y}" font-family="${escapeHtml(g.fontFamily || 'Arial, Helvetica, sans-serif')}" font-size="${g.fontSize || 16}" font-weight="${g.fontWeight || 400}" letter-spacing="${g.letterSpacing || 0}" text-anchor="${anchor}" ${paint}>${escapeHtml(g.text || '')}</text>`;
+    }
+    if (node.kind === 'compound') {
+      let d = '';
+      for (const ring of g.subpaths || []) {
+        const pts = ring.points;
+        if (pts.length < 2) continue;
+        d += `M ${pts[0].x} ${pts[0].y}`;
+        for (let i = 1; i < pts.length; i += 1) d += ` L ${pts[i].x} ${pts[i].y}`;
+        if (ring.closed !== false) d += ' Z';
+      }
+      return `<path d="${d}" fill-rule="evenodd" ${paint}/>`;
+    }
+    return '';
+  };
+  const nodes = doc.layers.filter((layer) => layer.visible).flatMap((layer) => layer.shapes).map(renderNode).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${doc.width}" height="${doc.height}" viewBox="0 0 ${doc.width} ${doc.height}"><defs>${defs}</defs>${nodes}</svg>`;
+}

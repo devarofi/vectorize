@@ -7,6 +7,8 @@ import { nextId } from './core/id.js';
 import { parseSvgTransform, multiplyMatrix, applyMatrixToShape, IDENTITY_MATRIX } from './core/svgTransform.js';
 import { toolFamilies, findTool, currentToolOfFamily, toolFamilyOf } from './engine/toolCatalog.js';
 import { buildContextualActions, selectionDescriptor } from './engine/contextualActions.js';
+import { escapeHtml } from './utils/html.js';
+import { exportSvg } from './core/svgExport.js';
 import './styles.css';
 
 const app = document.querySelector('#app');
@@ -128,6 +130,9 @@ function toolRailHtml() {
 const COMMAND_LIST = [
   ['select-all', 'Select all'],
   ['deselect', 'Deselect all'],
+  ['cut', 'Cut selection (Ctrl+X)'],
+  ['copy', 'Copy selection (Ctrl+C)'],
+  ['paste', 'Paste clipboard (Ctrl+V)'],
   ['duplicate', 'Duplicate selection'],
   ['group', 'Group selection'],
   ['ungroup', 'Ungroup selection'],
@@ -519,7 +524,7 @@ function renderEditor() {
 
   const menuItems = {
     File: [['New', 'new'], ['Open JSON…', 'open'], ['Import SVG…', 'open-svg'], ['Save JSON', 'save'], ['Export SVG', 'svg'], ['Export PNG (1×)', 'png']],
-    Edit: [['Undo', 'undo'], ['Redo', 'redo'], ['Select all', 'select-all'], ['Deselect', 'deselect'], ['Duplicate', 'duplicate'], ['Delete', 'delete']],
+    Edit: [['Undo', 'undo'], ['Redo', 'redo'], ['Cut', 'cut'], ['Copy', 'copy'], ['Paste', 'paste'], ['Select all', 'select-all'], ['Deselect', 'deselect'], ['Duplicate', 'duplicate'], ['Delete', 'delete']],
     Object: [['Group', 'group'], ['Ungroup', 'ungroup'], ['Bring to front', 'front'], ['Send to back', 'back'], ['Rotate 90°', 'rotate-90'], ['Flip horizontal', 'flip-horizontal'], ['Flip vertical', 'flip-vertical'], ['Align left', 'align-left'], ['Center horizontally', 'align-center-x'], ['Align right', 'align-right'], ['Align top', 'align-top'], ['Center vertically', 'align-center-y'], ['Align bottom', 'align-bottom'], ['Distribute horizontally', 'distribute-x'], ['Distribute vertically', 'distribute-y']],
     Type: [['Create text', 'unsupported-type']],
     Select: [['Select all', 'select-all'], ['Deselect', 'deselect']],
@@ -542,6 +547,9 @@ function renderEditor() {
       case 'redo': store.redo(); break;
       case 'select-all': store.selectAll(); break;
       case 'deselect': store.clearSelection(); break;
+      case 'cut': store.cutSelected(); break;
+      case 'copy': store.copySelected(); break;
+      case 'paste': store.pasteClipboard(); break;
       case 'duplicate': store.duplicateSelected(); break;
       case 'group': store.groupSelected(); break;
       case 'ungroup': store.ungroupSelected(); break;
@@ -1271,9 +1279,6 @@ function updatePanels() {
 }
 
 
-function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
-}
 function downloadFile(filename, content, type) {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const anchor = document.createElement('a');
@@ -1485,78 +1490,6 @@ function downloadBlob(filename, blob) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function exportSvg(doc) {
-  const collect = (nodes) => nodes.flatMap((node) => node.kind === 'group' ? collect(node.children || []) : [node]);
-  const shapes = doc.layers.filter((layer) => layer.visible).flatMap((layer) => collect(layer.shapes).filter((shape) => shape.visible));
-  const gradientId = (shape) => `vectorize-gradient-${String(shape.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
-  const defs = shapes.filter((shape) => shape.style?.fillGradient).map((shape) => {
-    const gradient = shape.style.fillGradient;
-    const id = gradientId(shape);
-    const stops = gradient.stops.map((stop) =>
-      `<stop offset="${stop.offset * 100}%" stop-color="${escapeHtml(stop.color)}" stop-opacity="${stop.opacity ?? 1}"/>`
-    ).join('');
-    if (gradient.type === 'radial') return `<radialGradient id="${id}" cx="50%" cy="50%" r="50%">${stops}</radialGradient>`;
-    const angle = (gradient.angle || 0) * Math.PI / 180;
-    const x1 = 50 - Math.cos(angle) * 50, y1 = 50 - Math.sin(angle) * 50;
-    const x2 = 50 + Math.cos(angle) * 50, y2 = 50 + Math.sin(angle) * 50;
-    return `<linearGradient id="${id}" x1="${x1}%" y1="${y1}%" x2="${x2}%" y2="${y2}%">${stops}</linearGradient>`;
-  }).join('');
-  const renderNode = (node) => {
-    if (!node.visible) return '';
-    if (node.kind === 'group') {
-      const children = node.children || [];
-      const id = escapeHtml(node.id);
-      const label = escapeHtml(node.name);
-      if (node.clip === true && children.length >= 2) {
-        const clipId = `vectorize-clip-${String(node.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
-        const mask = children[children.length - 1];
-        return `<g id="${id}" aria-label="${label}" clip-path="url(#${clipId})"><clipPath id="${clipId}">${renderNode({ ...mask, visible: true })}</clipPath>${children.slice(0, -1).map(renderNode).join('')}</g>`;
-      }
-      return `<g id="${id}" aria-label="${label}">${children.map(renderNode).join('')}</g>`;
-    }
-    const s = node.style || {};
-    const fill = s.fillGradient ? `url(#${gradientId(node)})` : (s.fill || 'none');
-    const paint = `fill="${escapeHtml(fill)}" stroke="${escapeHtml(s.stroke || 'none')}" stroke-width="${Number(s.strokeWidth) || 0}" stroke-linecap="${s.strokeLinecap || 'butt'}" stroke-linejoin="${s.strokeLinejoin || 'miter'}" stroke-dasharray="${s.strokeDasharray || 'none'}" opacity="${Number.isFinite(s.opacity) ? s.opacity : 1}" style="mix-blend-mode:${s.blendMode || 'normal'}"`;
-    const g = node.geometry;
-    if (node.kind === 'rect') return `<rect x="${g.x}" y="${g.y}" width="${g.width}" height="${g.height}" rx="${g.rx || 0}" ry="${g.ry || 0}" ${paint}/>`;
-    if (node.kind === 'ellipse') {
-      const rotation = Number(g.rotation || 0);
-      const rotate = Math.abs(rotation) > 1e-9 ? ` transform="rotate(${rotation} ${g.cx} ${g.cy})"` : '';
-      return `<ellipse cx="${g.cx}" cy="${g.cy}" rx="${g.rx}" ry="${g.ry}"${rotate} ${paint}/>`;
-    }
-    if (node.kind === 'line') return `<line x1="${g.points[0].x}" y1="${g.points[0].y}" x2="${g.points[1].x}" y2="${g.points[1].y}" ${paint}/>`;
-    if (node.kind === 'path') {
-      let d = g.points.length ? `M ${g.points[0].x} ${g.points[0].y}` : '';
-      const append = (from, to) => {
-        const c1 = from.outHandle || from, c2 = to.inHandle || to;
-        d += from.outHandle || to.inHandle
-          ? ` C ${c1.x} ${c1.y} ${c2.x} ${c2.y} ${to.x} ${to.y}`
-          : ` L ${to.x} ${to.y}`;
-      };
-      for (let i = 1; i < g.points.length; i++) append(g.points[i - 1], g.points[i]);
-      if (g.closed && g.points.length > 1) { append(g.points.at(-1), g.points[0]); d += ' Z'; }
-      return `<path d="${d}" ${paint}/>`;
-    }
-    if (node.kind === 'text') {
-      const anchor = g.anchor === 'middle' ? 'middle' : g.anchor === 'end' ? 'end' : 'start';
-      return `<text x="${g.x}" y="${g.y}" font-family="${escapeHtml(g.fontFamily || 'Arial, Helvetica, sans-serif')}" font-size="${g.fontSize || 16}" font-weight="${g.fontWeight || 400}" letter-spacing="${g.letterSpacing || 0}" text-anchor="${anchor}" ${paint}>${escapeHtml(g.text || '')}</text>`;
-    }
-    if (node.kind === 'compound') {
-      let d = '';
-      for (const ring of g.subpaths || []) {
-        const pts = ring.points;
-        if (pts.length < 2) continue;
-        d += `M ${pts[0].x} ${pts[0].y}`;
-        for (let i = 1; i < pts.length; i += 1) d += ` L ${pts[i].x} ${pts[i].y}`;
-        if (ring.closed !== false) d += ' Z';
-      }
-      return `<path d="${d}" fill-rule="evenodd" ${paint}/>`;
-    }
-    return '';
-  };
-  const nodes = doc.layers.filter((layer) => layer.visible).flatMap((layer) => layer.shapes).map(renderNode).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${doc.width}" height="${doc.height}" viewBox="0 0 ${doc.width} ${doc.height}"><defs>${defs}</defs>${nodes}</svg>`;
-}
 function starPoints(cx, cy, outer, inner, count) {
   return Array.from({ length: count * 2 }, (_, index) => {
     const angle = -Math.PI / 2 + index * Math.PI / count;

@@ -11,6 +11,7 @@ import { resetIdCounter } from '../../src/core/id.js';
 export function createEditorTestContext() {
   resetIdCounter();
   store.newDocument();
+  store.resetClipboard();
   store.activeTool.value = 'select';
   store.gridSize.value = 0;
   store.dragPreview.value = null;

@@ -257,6 +257,52 @@ test('rectangle drag renders a live ghost, commits geometry, selects and support
   await expect(shape).toHaveAttribute('x', '160');
 });
 
+test('clipboard shortcuts and the Edit menu copy, cut and paste artwork', async ({ page }) => {
+  await activateTool(page, 'rect');
+  const start = await worldPoint(page, 120, 110);
+  const end = await worldPoint(page, 200, 170);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(end.x, end.y, { steps: 3 });
+  await page.mouse.up();
+  await expect(page.locator('#object-count')).toHaveText('1 object');
+
+  await activateTool(page, 'select');
+  const center = await worldPoint(page, 160, 140);
+  await page.mouse.click(center.x, center.y);
+  await expect(page.locator('#editor-canvas .sel-outline')).toHaveAttribute('visibility', 'visible');
+
+  await page.keyboard.press('Control+c');
+  await expect(page.locator('#status-text')).toHaveText('Copied 1 object');
+  await page.keyboard.press('Control+v');
+  await expect(page.locator('#object-count')).toHaveText('2 objects');
+  await expect(page.locator('#editor-canvas [data-id]')).toHaveCount(2);
+  await expect(page.locator('#editor-canvas [data-id]').nth(1)).toHaveAttribute('x', '132');
+
+  await page.keyboard.press('Control+x');
+  await expect(page.locator('#object-count')).toHaveText('1 object');
+  await expect(page.locator('#status-text')).toHaveText('Cut 1 object');
+  await page.keyboard.press('Control+v');
+  await expect(page.locator('#object-count')).toHaveText('2 objects');
+
+  await page.locator('[data-menu="Edit"]').click();
+  await expect(page.locator('.menu-item[data-command="cut"]')).toBeEnabled();
+  await expect(page.locator('.menu-item[data-command="copy"]')).toBeEnabled();
+  await expect(page.locator('.menu-item[data-command="paste"]')).toBeEnabled();
+  await page.locator('.menu-item[data-command="cut"]').click();
+  await expect(page.locator('#object-count')).toHaveText('1 object');
+  await expect(page.locator('#status-text')).toHaveText('Cut 1 object');
+  await page.locator('[data-menu="Edit"]').click();
+  await page.locator('.menu-item[data-command="paste"]').click();
+  await expect(page.locator('#object-count')).toHaveText('2 objects');
+  await expect(page.locator('#status-text')).toHaveText('Pasted 1 object');
+
+  await page.keyboard.press('Control+z');
+  await expect(page.locator('#object-count')).toHaveText('1 object');
+  await page.keyboard.press('Control+z');
+  await expect(page.locator('#object-count')).toHaveText('2 objects');
+});
+
 test('ellipse and line tools show geometry-specific SVG previews', async ({ page }) => {
   await activateTool(page, 'ellipse');
   const ellipseStart = await worldPoint(page, 300, 120);

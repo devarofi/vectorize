@@ -1,6 +1,6 @@
 # Vectorize — Tool Test Coverage Matrix
 
-> Audit baseline: 2026-11-30 (last verified update: 2026-12-02)
+> Audit baseline: 2026-11-30 (last verified update: 2026-12-04)
 > Branch: `main`
 > Purpose: map each enabled user-facing tool/command to its implementation layer and required test coverage. This is an audit map, not a claim that every listed test already exists.
 
@@ -68,7 +68,7 @@ Group Selection, Curvature, Path Eraser, Join, Anchor Point Convert, all Type to
 | Gradient | `fillGradient` descriptors + SVG renderer defs | linear/radial stops, angle, opacity, export | EXISTING STORE TESTS; renderer tests pending |
 | Layers | layer methods in `editorStore.js` | add/rename/activate/hide/delete, last-visible guard, drawing target | EXISTING STORE TESTS; expand |
 | Assets | quick primitive creation handlers | object kind, default style, placement, selection | TEST PENDING |
-| Cut / Copy / Paste | no clipboard command implemented | clipboard semantics, new IDs, offsets, layer/style, history | DISABLED / NOT IMPLEMENTED |
+| Cut / Copy / Paste | `copySelected` / `cutSelected` / `pasteClipboard` in `src/store/editorStore.js`; Edit menu, Ctrl/Cmd+X/C/V, command palette | detached clipboard, fresh ids for nested trees, same layer/group (fallback to layer root), +12 px offset, one undo step per cut/paste, no-op without history on empty state | IMPLEMENTED / VERIFIED — `tests/integration/clipboard.test.js`, `tests/integration/scenarios.test.js`, `tests/browser/editor.spec.js` |
 | Pathfinder | `store.pathfinderOp` → polygon clipper in `src/core/booleans.js` | Boolean topology, area, holes, fill rule, export | IMPLEMENTED / VERIFIED (`tests/unit/booleans.test.js`, `tests/integration/pathfinder-matrix.test.js`) |
 | Divide / Trim / Merge / Crop / Outline | operation runners in `src/core/pathCommands.js` | operation-specific output regions, style and topology | IMPLEMENTED / VERIFIED (`tests/integration/pathfinder-ops.test.js`) |
 | Type / Effects | no text/effect model | object model and rendering semantics first | DISABLED / NOT IMPLEMENTED |
@@ -87,6 +87,8 @@ Group Selection, Curvature, Path Eraser, Join, Anchor Point Convert, all Type to
 - Advanced commands suite: `tests/integration/advanced-commands.test.js` (nine-point anchors, shear, Transform Each/Again, align targets, locks, isolation, moveShapeTo, Pathfinder, compound paths, clipping masks).
 - Pathfinder matrix suite: `tests/integration/pathfinder-matrix.test.js` (coincident/disjoint/containment/touching/hole arrangements, operation style attribution, one-step undo and selection invariants).
 - Pathfinder operations suite: `tests/integration/pathfinder-ops.test.js` (Divide/Trim/Merge/Crop/Outline results, key-object alignment, object renaming with undo).
+- Clipboard suite: `tests/integration/clipboard.test.js` (copy/paste offset and ids, cut as one undo step, grouped/nested trees, deleted-source fallback, repeated pastes, empty-state rejection without history).
+- Artwork scenario suite: `tests/integration/scenarios.test.js` (Boolean app icon, logo lockup copy/paste/align/duplicate, compound cutout export → release → undo, export fidelity for transforms/strokes/gradients/visibility, deterministic serialization).
 - Region detection suite: `tests/unit/regions.test.js` (planar faces, holes, T-vertices, coincident shared edges, region keys).
 - Shape Builder suite: `tests/integration/shape-builder.test.js` (region detection, queue/commit/erase/cancel, tool-switch commit with undo).
 - Shared helpers: `tests/helpers/editorTestContext.js`, `shapeFactory.js`, `geometryAssertions.js`, `documentAssertions.js`, `svgAssertions.js`.
@@ -109,9 +111,9 @@ Pure geometry, document validation, store mutations, selection, history, and vie
 
 1. The document model currently supports only `rect`, `ellipse`, `line`, and polyline `path`; cubic/quadratic Bézier segments and compound subpaths are not represented.
 2. The interaction controller implements the active tools listed above through pointer gesture modes; many Illustrator-inspired toolbar affordances have no active route and are disabled.
-3. Pathfinder controls are explicitly disabled; Boolean operations do not exist yet. Tests for them must remain blocked until a real geometry contract and implementation are selected.
-4. Cut/Copy/Paste are not implemented as editor clipboard workflows.
-5. SVG import is a deliberately limited safe subset; SVG export is browser-side code in `main.js`; PNG export requires browser canvas.
+3. Pathfinder controls are explicitly disabled; Boolean operations do not exist yet. *(Superseded 2026-12-02: all nine operations are implemented and matrix-tested.)* Tests for them must remain blocked until a real geometry contract and implementation are selected.
+4. Cut/Copy/Paste are not implemented as editor clipboard workflows. *(Superseded 2026-12-04: implemented and verified — see the clipboard section at the end.)*
+5. SVG import is a deliberately limited safe subset; SVG export now lives in the pure module `src/core/svgExport.js` (imported by `main.js`); PNG export requires browser canvas.
 6. The renderer is DOM-dependent (`document.createElementNS`), so it cannot be covered by pure Node tests without a DOM implementation. Keep that dependency out of the initial test foundation.
 7. The store is a module singleton. Test contexts reset document/history and must run sequentially unless store construction is refactored to support independent instances.
 8. Node `node:test` remains the foundation for pure-JS logic; Playwright + Chromium now covers browser-only interaction, SVG rendering, and file workflows.
@@ -324,3 +326,21 @@ Riset tools standar pembuatan logo di Illustrator menghasilkan empat gap priorit
 Bug terkait pen yang diperbaiki bersamaan: klik anchor pertama kini menutup path sungguhan (Boolean-ready, tanpa duplikasi vertex — regresi terkunci), double-click menyelesaikan path terbuka (listener `dblclick` lama selalu membatasi akhiran *cancel*), dan titik terminal duplikat dibuang otomatis.
 
 Driver `tools/draw-rabbit-logo.mjs` memakai alur baru: arc dada digambar Pen (Enter menyelesaikan path terbuka) lalu ditekuk dengan Curvature dan diberi stroke putih — menghasilkan celah dada organik seperti referensi.
+
+## Clipboard workflow + Node-testable SVG export — 2026-12-04
+
+Verified locally: `npm test` = **222 passed / 0 failed**; `npm run test:browser` = **42 passed / 0 failed** (29.9 s).
+
+| Workflow | Implementation route | Guarantees asserted | Tests | Status |
+| --- | --- | --- | --- | --- |
+| Cut | `cutSelected` (`src/store/editorStore.js`), Edit menu, Ctrl/Cmd+X, palette | copy + delete in one undo step; clipboard survives; empty selection is rejected without a history step | clipboard.test.js, editor.spec.js | IMPLEMENTED / VERIFIED |
+| Copy | `copySelected` | detached clones with owning layer/ancestor chain; no document mutation; no history entry; appearance preserved | clipboard.test.js | IMPLEMENTED / VERIFIED |
+| Paste | `pasteClipboard` | fresh ids for nested trees; restores into the original group or layer root; +12 px offset like Duplicate; selects results; one undo step; repeatable | clipboard.test.js, scenarios.test.js, editor.spec.js | IMPLEMENTED / VERIFIED |
+| SVG export | `src/core/svgExport.js` + `src/utils/html.js` (pure, no DOM) | app and Node tests serialize identical markup; hidden nodes omitted; deterministic output; gradient defs and even-odd compounds preserved | scenarios.test.js | IMPLEMENTED / VERIFIED |
+
+Implementation notes:
+
+- The clipboard holds plain detached clones, so it is unaffected by later edits, undo or deletion of the source objects.
+- Paste falls back to the topmost visible layer when the recorded parent group no longer exists.
+- `createEditorTestContext()` clears the module clipboard between tests; a stale clipboard previously made an empty-state assertion pass incorrectly.
+- In-app check (built-in preview browser, 2026-12-04): Rectangle tool drag → Ctrl+C/V/X, Edit ▸ Cut/Paste and Ctrl+Z all produced the expected object counts, offsets and status text, with Cut/Copy/Paste enabled in the Edit menu.

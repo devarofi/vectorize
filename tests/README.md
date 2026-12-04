@@ -172,3 +172,15 @@ Suites added:
 Verified locally on 2026-12-01 against the latest `main`: `pnpm test` = **179 passed / 0 failed** and `pnpm test:browser` = **38 passed / 0 failed** (editor 16, toolbar 8, productivity 4, object-model 10), two consecutive clean browser runs.
 
 Scene driver additions verified 2026-12-02: `pnpm test` = 187 / 0 failed, `pnpm test:browser` = 39 / 0 failed, with `tools/draw-rabbit.mjs` (composite scene) and `tools/draw-rabbit-logo.mjs` (silhouette logo + Type tool) drawing full artworks through the real UI.
+
+## Clipboard workflow + artwork/export scenarios — completed and verified 2026-12-04
+
+Cut/Copy/Paste now exist as real editor workflows: `copySelected` snapshots detached clones plus their owning layer and ancestor-group chain, `cutSelected` records copy + delete as one undoable transaction, and `pasteClipboard` re-issues ids for nested trees, restores into the original container (falling back to the topmost visible layer), offsets by +12 px and selects the pasted objects. Shortcuts are Ctrl/Cmd+X/C/V; the Edit menu and command palette expose the same commands. The SVG exporter moved from `main.js` into the pure module `src/core/svgExport.js` (with `escapeHtml` in `src/utils/html.js`) so Node tests serialize exactly what the app downloads.
+
+Suites added or extended:
+
+- `tests/integration/clipboard.test.js` — copy/paste offset, ids and style; cut as one undo step; grouped/nested trees; deleted-source fallback; repeated pastes; empty-state rejection without history.
+- `tests/integration/scenarios.test.js` — Boolean app icon with an even-odd hole, logo lockup copy/paste/align/duplicate, compound cutout export → release → undo, and export fidelity for rounded rects, rotated ellipses, Bézier handles, dash/blend styles, gradient defs and hidden shapes.
+- `tests/browser/editor.spec.js` — real Rectangle-tool drag followed by Ctrl+C/V/X, Edit ▸ Cut/Paste and Ctrl+Z with object-count, status-text and offset assertions.
+
+Verified locally against this checkout: `npm test` = **222 passed / 0 failed** and `npm run test:browser` = **42 passed / 0 failed** (29.9 s).

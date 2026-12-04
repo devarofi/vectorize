@@ -564,7 +564,7 @@ This is the per-button inventory for the current left toolbar. A visible button 
 - [ ] PNG export at configurable scale/background
 - [ ] PDF export
 - [ ] EPS import/export investigation
-- [ ] Copy/paste vector data and clipboard integration
+- [x] Copy/paste vector data within the editor (internal clipboard: Cut/Copy/Paste, nested groups, +12 px paste offset, one undo step per cut/paste); OS clipboard interop remains out of scope
 - [ ] Drag/drop file import
 - [ ] Font and linked-image packaging
 
@@ -627,9 +627,9 @@ The dedicated test plan and current audit live in:
 - [x] Execute `pnpm test` locally and resolve any failures (44/44 passing, user-reported)
 - [x] Add and execute controller-level synthetic event behavior tests for every enabled toolbar tool (included in user-reported 84/84 Node run)
 - [x] Browser pointer/keyboard and SVG renderer/file workflow tests (Playwright suite 5/5 passing, user-reported 2026-11-30)
-- [ ] Boolean/path operation tests after the geometry engine is implemented
+- [x] Boolean/path operation tests after the geometry engine is implemented (`tests/integration/pathfinder-*.test.js`)
 
-**Important:** Pathfinder Boolean operations (Unite, Subtract, Intersect, Exclude, Divide, Trim, Merge, Crop, Outline) and Cut/Copy/Paste are not implemented. Their test status is BLOCKED / NOT IMPLEMENTED, not PASS. See the coverage matrix for the audited tool-to-code mapping and required cases.
+**Important:** This note is historical. Pathfinder Boolean operations and Cut/Copy/Paste are now implemented and verified (2026-12-02 and 2026-12-04 respectively); see `docs/testing/TOOL-COVERAGE-MATRIX.md` for the audited tool-to-code mapping and executed test evidence. Rows still marked DISABLED / NOT IMPLEMENTED (e.g. Type/Effects) remain unimplemented, not passing.
 
 
 ## 11. Expanded automated test coverage — 2026-11-30
