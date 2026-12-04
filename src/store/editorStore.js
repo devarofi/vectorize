@@ -317,9 +317,12 @@ function shapePointsForTransform(shape) {
     ];
   }
   if (shape.kind === 'ellipse') {
+    const th = (g.rotation || 0) * Math.PI / 180;
+    const c = Math.cos(th), s = Math.sin(th);
     return Array.from({ length: 64 }, (_, index) => {
       const angle = index * Math.PI * 2 / 64;
-      return { x: g.cx + Math.cos(angle) * g.rx, y: g.cy + Math.sin(angle) * g.ry };
+      const lx = Math.cos(angle) * g.rx, ly = Math.sin(angle) * g.ry;
+      return { x: g.cx + c * lx - s * ly, y: g.cy + s * lx + c * ly };
     });
   }
   return g.points.map((point) => ({ ...point }));
@@ -346,21 +349,46 @@ function transformShapePoints(shape, transformPoint) {
   shape.kind = 'path';
 }
 
+/**
+ * Rotate one shape about `center` by `degrees`. Ellipses keep their primitive
+ * kind and only gain an orientation, so their arcs stay exactly elliptical;
+ * other kinds bake the rotation into point geometry.
+ */
+function rotateShapeAbout(shape, center, degrees) {
+  const amount = Number(degrees);
+  if (!shape || !Number.isFinite(amount) || Math.abs(amount) < 1e-9) return;
+  if (shape.kind === 'group') {
+    for (const child of shape.children || []) rotateShapeAbout(child, center, amount);
+    shape.rotation = (shape.rotation || 0) + amount;
+    return;
+  }
+  const angle = amount * Math.PI / 180;
+  const cos = Math.cos(angle), sin = Math.sin(angle);
+  const rotatePoint = (point) => {
+    const x = point.x - center.x, y = point.y - center.y;
+    return { x: center.x + x * cos - y * sin, y: center.y + x * sin + y * cos };
+  };
+  if (shape.kind === 'ellipse') {
+    const g = shape.geometry;
+    const next = rotatePoint({ x: g.cx, y: g.cy });
+    g.cx = next.x;
+    g.cy = next.y;
+    g.rotation = (g.rotation || 0) + amount;
+  } else {
+    transformShapePoints(shape, rotatePoint);
+  }
+  shape.rotation = (shape.rotation || 0) + amount;
+}
+
 /** Apply one group rotation to a draft; reusable by the live gesture commit. */
 export function applyRotationToShapes(draft, ids, center, degrees) {
   const amount = Number(degrees);
   if (!Number.isFinite(amount) || Math.abs(amount) < 1e-9) return false;
-  const angle = amount * Math.PI / 180;
-  const cos = Math.cos(angle), sin = Math.sin(angle);
   let changed = false;
   for (const id of ids) {
     const shape = findShape(draft, id)?.shape;
     if (!shape) continue;
-    transformShapePoints(shape, (point) => {
-      const x = point.x - center.x, y = point.y - center.y;
-      return { x: center.x + x * cos - y * sin, y: center.y + x * sin + y * cos };
-    });
-    shape.rotation = (shape.rotation || 0) + amount;
+    rotateShapeAbout(shape, center, amount);
     changed = true;
   }
   return changed;
@@ -375,17 +403,11 @@ export function rotateSelectedBy(degrees) {
   const bounds = boundsOf(shapes);
   const center = selectionPivot(shapes, bounds);
   const ids = selection.peek();
-  const angle = amount * Math.PI / 180;
-  const cos = Math.cos(angle), sin = Math.sin(angle);
   transact('Rotate selection', (draft) => {
     for (const id of ids) {
       const shape = findShape(draft, id)?.shape;
       if (!shape) continue;
-      transformShapePoints(shape, (point) => {
-        const x = point.x - center.x, y = point.y - center.y;
-        return { x: center.x + x * cos - y * sin, y: center.y + x * sin + y * cos };
-      });
-      shape.rotation = (shape.rotation || 0) + amount;
+      rotateShapeAbout(shape, center, amount);
     }
   });
 }
@@ -402,14 +424,9 @@ export function setSelectedRotation(degrees) {
     for (const id of ids) {
       const shape = findShape(draft, id)?.shape;
       if (!shape) continue;
-      const delta = (target - (shape.rotation || 0)) * Math.PI / 180;
+      const delta = target - (shape.rotation || 0);
       if (Math.abs(delta) < 1e-9) continue;
-      const cos = Math.cos(delta), sin = Math.sin(delta);
-      transformShapePoints(shape, (point) => {
-        const x = point.x - center.x, y = point.y - center.y;
-        return { x: center.x + x * cos - y * sin, y: center.y + x * sin + y * cos };
-      });
-      shape.rotation = target;
+      rotateShapeAbout(shape, center, delta);
     }
   });
 }
@@ -422,13 +439,28 @@ export function reflectSelected(axis = 'horizontal') {
   const center = selectionPivot(shapes, bounds);
   const ids = selection.peek();
   transact(axis === 'horizontal' ? 'Reflect horizontally' : 'Reflect vertically', (draft) => {
+    const mirror = (shape) => {
+      if (shape.kind === 'group') { for (const child of shape.children || []) mirror(child); return; }
+      const mapPoint = (point) => ({
+        x: axis === 'horizontal' ? center.x * 2 - point.x : point.x,
+        y: axis === 'vertical' ? center.y * 2 - point.y : point.y,
+      });
+      const flipRotation = (rotation) => axis === 'horizontal' ? 180 - Number(rotation || 0) : -Number(rotation || 0);
+      if (shape.kind === 'ellipse') {
+        const g = shape.geometry;
+        const next = mapPoint({ x: g.cx, y: g.cy });
+        g.cx = next.x;
+        g.cy = next.y;
+        g.rotation = flipRotation(g.rotation);
+      } else {
+        transformShapePoints(shape, mapPoint);
+      }
+      shape.rotation = flipRotation(shape.rotation);
+    };
     for (const id of ids) {
       const shape = findShape(draft, id)?.shape;
       if (!shape) continue;
-      transformShapePoints(shape, (point) => ({
-        x: axis === 'horizontal' ? center.x * 2 - point.x : point.x,
-        y: axis === 'vertical' ? center.y * 2 - point.y : point.y,
-      }));
+      mirror(shape);
     }
   });
 }

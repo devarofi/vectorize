@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import * as store from './editorStore.js';
-import { createRect, createDocument, validateDocument } from '../core/document.js';
+import { createRect, createEllipse, createDocument, validateDocument } from '../core/document.js';
+import { hitShape } from '../core/hitTest.js';
 
 test('Properties transform edits preserve multi-selection layout and undo/redo', () => {
   store.newDocument();
@@ -208,4 +209,45 @@ test('Rotation and reflection convert primitives to editable vector paths', () =
   assert.equal(reflected.geometry.points.length, 4);
   store.undo();
   assert.deepEqual(store.selectionBounds(), { x: 25, y: -25, width: 50, height: 100 });
+});
+
+test('Rotating an ellipse keeps the primitive and its exact orientation', () => {
+  store.newDocument();
+  const shape = createEllipse({ x: -60, y: -20, width: 120, height: 40 });
+  store.addShape(shape);
+
+  store.setSelectedRotation(90);
+  const rotated = store.getSelectedShapes()[0];
+  assert.equal(rotated.kind, 'ellipse');
+  assert.equal(rotated.geometry.rotation, 90);
+  assert.equal(rotated.geometry.rx, 60);
+  assert.equal(rotated.geometry.ry, 20);
+  assert.equal(rotated.id, shape.id);
+  // Turned vertical: 120 tall, 40 wide around the same center.
+  const bounds = store.selectionBounds();
+  assert.ok(Math.abs(bounds.width - 40) < 1e-6);
+  assert.ok(Math.abs(bounds.height - 120) < 1e-6);
+  // A point on the rotated major axis now hits; a point on the old one misses.
+  assert.equal(hitShape(rotated, { x: 0, y: -50 }, 1), true);
+  assert.equal(hitShape(rotated, { x: 50, y: 0 }, 1), false);
+
+  store.rotateSelectedBy(45);
+  assert.equal(store.getSelectedShapes()[0].geometry.rotation, 135);
+  assert.equal(store.getSelectedShapes()[0].kind, 'ellipse');
+
+  store.undo();
+  assert.equal(store.getSelectedShapes()[0].geometry.rotation, 90);
+  store.undo();
+  assert.equal(store.getSelectedShapes()[0].geometry.rotation, 0);
+});
+
+test('Reflecting a rotated ellipse flips its orientation without baking', () => {
+  store.newDocument();
+  const shape = createEllipse({ x: 0, y: 0, width: 120, height: 40 });
+  store.addShape(shape);
+  store.setSelectedRotation(30);
+  store.reflectSelected('horizontal');
+  const reflected = store.getSelectedShapes()[0];
+  assert.equal(reflected.kind, 'ellipse');
+  assert.equal(reflected.geometry.rotation, 150);
 });

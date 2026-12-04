@@ -1519,7 +1519,11 @@ function exportSvg(doc) {
     const paint = `fill="${escapeHtml(fill)}" stroke="${escapeHtml(s.stroke || 'none')}" stroke-width="${Number(s.strokeWidth) || 0}" stroke-linecap="${s.strokeLinecap || 'butt'}" stroke-linejoin="${s.strokeLinejoin || 'miter'}" stroke-dasharray="${s.strokeDasharray || 'none'}" opacity="${Number.isFinite(s.opacity) ? s.opacity : 1}" style="mix-blend-mode:${s.blendMode || 'normal'}"`;
     const g = node.geometry;
     if (node.kind === 'rect') return `<rect x="${g.x}" y="${g.y}" width="${g.width}" height="${g.height}" rx="${g.rx || 0}" ry="${g.ry || 0}" ${paint}/>`;
-    if (node.kind === 'ellipse') return `<ellipse cx="${g.cx}" cy="${g.cy}" rx="${g.rx}" ry="${g.ry}" ${paint}/>`;
+    if (node.kind === 'ellipse') {
+      const rotation = Number(g.rotation || 0);
+      const rotate = Math.abs(rotation) > 1e-9 ? ` transform="rotate(${rotation} ${g.cx} ${g.cy})"` : '';
+      return `<ellipse cx="${g.cx}" cy="${g.cy}" rx="${g.rx}" ry="${g.ry}"${rotate} ${paint}/>`;
+    }
     if (node.kind === 'line') return `<line x1="${g.points[0].x}" y1="${g.points[0].y}" x2="${g.points[1].x}" y2="${g.points[1].y}" ${paint}/>`;
     if (node.kind === 'path') {
       let d = g.points.length ? `M ${g.points[0].x} ${g.points[0].y}` : '';

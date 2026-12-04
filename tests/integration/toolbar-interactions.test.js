@@ -111,7 +111,7 @@ test('toolbar: ellipse drag creates the expected center and radii', (t) => {
   h.down({ x: 100, y: 120 });
   h.move({ x: 220, y: 200 });
   h.up({ x: 220, y: 200 });
-  assert.deepEqual(h.shapes()[0].geometry, { cx: 160, cy: 160, rx: 60, ry: 40 });
+  assert.deepEqual(h.shapes()[0].geometry, { cx: 160, cy: 160, rx: 60, ry: 40, rotation: 0 });
 });
 
 test('toolbar: line uses a line-specific ghost and creates a line segment', (t) => {

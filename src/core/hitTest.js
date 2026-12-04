@@ -53,8 +53,12 @@ export function hitShape(shape, point, tol) {
       return outer && !inner;
     }
     case 'ellipse': {
-      const nx = (point.x - g.cx) / Math.max(g.rx, 1e-6);
-      const ny = (point.y - g.cy) / Math.max(g.ry, 1e-6);
+      const th = (g.rotation || 0) * Math.PI / 180;
+      const c = Math.cos(th), s = Math.sin(th);
+      const dx = point.x - g.cx, dy = point.y - g.cy;
+      const lx = dx * c + dy * s, ly = -dx * s + dy * c;
+      const nx = lx / Math.max(g.rx, 1e-6);
+      const ny = ly / Math.max(g.ry, 1e-6);
       const d = nx * nx + ny * ny;
       if (shape.style.fill) return d <= 1 + tol / Math.min(g.rx, g.ry || 1);
       return Math.abs(Math.sqrt(d) - 1) <= strokeTol / Math.min(g.rx, g.ry || 1);

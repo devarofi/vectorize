@@ -45,9 +45,12 @@ export function shapeToRings(shape, { curveSteps = CURVE_STEPS } = {}) {
     case 'ellipse': {
       const steps = Math.max(8, curveSteps * 2);
       const ring = [];
+      const th = (g.rotation || 0) * Math.PI / 180;
+      const c = Math.cos(th), s = Math.sin(th);
       for (let i = 0; i < steps; i += 1) {
         const t = (i / steps) * Math.PI * 2;
-        ring.push({ x: g.cx + Math.cos(t) * g.rx, y: g.cy + Math.sin(t) * g.ry });
+        const lx = Math.cos(t) * g.rx, ly = Math.sin(t) * g.ry;
+        ring.push({ x: g.cx + c * lx - s * ly, y: g.cy + s * lx + c * ly });
       }
       return { ok: true, rings: [ring] };
     }

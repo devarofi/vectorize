@@ -108,6 +108,7 @@ export function createEllipse(box, style) {
       cy: round(b.y + b.height / 2),
       rx: round(b.width / 2),
       ry: round(b.height / 2),
+      rotation: 0,
     },
   };
 }
@@ -275,8 +276,12 @@ export function shapeBounds(shape) {
       return { x: g.x, y: g.y, width: g.width, height: g.height };
     case 'text':
       return textBox(g);
-    case 'ellipse':
-      return { x: g.cx - g.rx, y: g.cy - g.ry, width: g.rx * 2, height: g.ry * 2 };
+    case 'ellipse': {
+      const th = (g.rotation || 0) * Math.PI / 180;
+      const ex = Math.hypot(g.rx * Math.cos(th), g.ry * Math.sin(th));
+      const ey = Math.hypot(g.rx * Math.sin(th), g.ry * Math.cos(th));
+      return { x: g.cx - ex, y: g.cy - ey, width: ex * 2, height: ey * 2 };
+    }
     case 'line':
     case 'path':
       return unionAll(g.points.flatMap((p) => [p, p.inHandle, p.outHandle].filter(Boolean).map((point) => ({ x: point.x, y: point.y, width: 0, height: 0 })))) || { x: 0, y: 0, width: 0, height: 0 };
@@ -380,6 +385,24 @@ export function resizeShapeToBox(shape, target) {
       g.height = round(target.height);
       break;
     case 'ellipse': {
+      const rotation = Number(g.rotation || 0);
+      if (Math.abs(rotation) > 1e-9 && Math.abs(sx - sy) > 1e-9) {
+        // A non-uniform scale turns a rotated ellipse into a shape the primitive
+        // cannot express, so bake the exact outline into a polygon path.
+        const th = rotation * Math.PI / 180;
+        const c = Math.cos(th), s = Math.sin(th);
+        shape.kind = 'path';
+        shape.geometry = {
+          points: Array.from({ length: 64 }, (_, index) => {
+            const t = (index / 64) * Math.PI * 2;
+            const lx = Math.cos(t) * g.rx, ly = Math.sin(t) * g.ry;
+            const x = g.cx + c * lx - s * ly, y = g.cy + s * lx + c * ly;
+            return { x: round(target.x + (x - src.x) * sx), y: round(target.y + (y - src.y) * sy) };
+          }),
+          closed: true,
+        };
+        break;
+      }
       const cx = src.x + src.width / 2;
       const cy = src.y + src.height / 2;
       g.cx = round(target.x + (cx - src.x) * sx);

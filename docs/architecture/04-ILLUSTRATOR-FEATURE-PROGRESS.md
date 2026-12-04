@@ -534,6 +534,7 @@ This is the per-button inventory for the current left toolbar. A visible button 
 ## 5. Core vector capabilities
 
 - [x] Rectangle, rounded rectangle, ellipse, line, polygon, star and polyline path geometry
+- [x] Ellipses keep an exact rotated-ellipse primitive through rotation, reflection, hit testing, bounds, SVG export and Pathfinder flattening; only non-uniform scaling of a rotated ellipse degrades it to a 64-point path
 - [x] Selection, move, resize (live object preview while dragging), delete
 - [x] Direct rotation handle above selection bounds with realtime group preview and one-step undo/redo
 - [x] Fill, stroke, opacity, stroke width, cap, join, dash and blend mode properties

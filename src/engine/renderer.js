@@ -221,8 +221,12 @@ export class SvgRenderer {
     switch (shape.kind) {
       case 'rect':
         return { x: fmt(g.x), y: fmt(g.y), width: fmt(g.width), height: fmt(g.height), rx: fmt(g.rx || 0), ry: fmt(g.ry || 0) };
-      case 'ellipse':
-        return { cx: fmt(g.cx), cy: fmt(g.cy), rx: fmt(g.rx), ry: fmt(g.ry) };
+      case 'ellipse': {
+        const attrs = { cx: fmt(g.cx), cy: fmt(g.cy), rx: fmt(g.rx), ry: fmt(g.ry) };
+        const rotation = Number(g.rotation || 0);
+        if (Math.abs(rotation) > 1e-9) attrs.transform = `rotate(${fmt(rotation, 6)} ${fmt(g.cx)} ${fmt(g.cy)})`;
+        return attrs;
+      }
       case 'line':
         return { x1: fmt(g.points[0].x), y1: fmt(g.points[0].y), x2: fmt(g.points[1].x), y2: fmt(g.points[1].y) };
       case 'path': {
