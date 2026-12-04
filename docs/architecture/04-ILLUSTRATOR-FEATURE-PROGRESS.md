@@ -543,7 +543,8 @@ This is the per-button inventory for the current left toolbar. A visible button 
 - [x] Editable artboard dimensions
 - [x] Cubic Bézier path segments and handles
 - [x] Direct anchor/handle editing
-- [x] Boolean path operations (Unite, Minus Front, Intersect, Exclude)
+- [x] Boolean path operations (Unite, Minus Front, Intersect, Exclude) with actionable guards for group operands (ungroup first; same-parent requirement) and isolation-mode editing inside groups
+- [x] Group/ungroup round trips preserve stacking order, rotation and undo; locking a group locks the group node so its children are skipped
 - [x] Groups, compound paths and clipping paths
 - [ ] Stroke model (caps, joins, dash, width profiles)
 - [~] Linear/radial gradients

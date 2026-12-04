@@ -88,3 +88,38 @@ test('boolean operands spanning a group boundary are rejected safely', () => {
   assert.equal(group.children.length, 2, 'group content untouched after the refusal');
   assertDocumentValid(editor.document);
 });
+
+test('locking a selected group locks the group node and unlockAll releases it', () => {
+  const editor = createEditorTestContext();
+  resetFixtureSequence();
+  editor.addShapes([
+    ellipse({ id: 'lock-body', x: 0, y: 0, width: 300, height: 300 }),
+    ellipse({ id: 'lock-head', x: 200, y: -150, width: 180, height: 180 }),
+  ]);
+  assert.equal(editor.store.groupSelected('Locked logo'), true);
+  const groupId = editor.selection[0];
+  assert.equal(editor.store.lockSelected(), true);
+  assert.equal(editor.selection.length, 0, 'locking clears the selection');
+
+  const group = editor.document.layers[0].shapes.find((shape) => shape.id === groupId);
+  assert.equal(group.locked, true, 'group node itself is marked locked');
+  assert.ok(group.children.every((child) => child.locked !== true), 'children stay unlocked individually');
+  assert.equal(editor.store.isNodeLocked(groupId), true);
+  assert.equal(editor.store.isNodeLocked(group.children[0].id), true, 'children inherit the lock');
+  editor.store.selectAll();
+  assert.equal(editor.selection.length, 0, 'select all skips a locked group');
+
+  editor.store.unlockAll();
+  const unlocked = editor.document.layers[0].shapes.find((shape) => shape.id === groupId);
+  assert.equal(unlocked.locked, false);
+  assert.equal(editor.store.isNodeLocked(unlocked.children[0].id), false);
+  editor.store.selectAll();
+  assert.equal(editor.selection.length, 2, 'group content is selectable again');
+
+  editor.store.clearSelection();
+  assert.equal(editor.store.ungroupSelected(), false, 'ungroup needs the group to be selected');
+  editor.store.select([groupId]);
+  assert.equal(editor.store.ungroupSelected(), true);
+  assertShapeCount(editor.document, 2);
+  assertDocumentValid(editor.document);
+});

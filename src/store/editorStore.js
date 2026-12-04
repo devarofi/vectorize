@@ -28,7 +28,6 @@ import {
 import { HistoryManager, produceCommand } from '../core/history.js';
 import { createViewport, fitViewport, panBy, zoomAt } from '../core/viewport.js';
 import { nextId } from '../core/id.js';
-import { allShapes } from '../core/document.js';
 import { normalizePathPoints, moveAnchor, moveAnchorHandle, insertAnchor, removeAnchor, filletAnchor } from '../core/pathEditing.js';
 import { joinPaths, offsetRing, strokeOutline, flattenPathPoints } from '../core/pathCommands.js';
 import { shapeToRings, combineRings, booleanOp, divideOperands, trimOperands, cropOperands, outlineSegments, interiorProbePoint, pointInRings } from '../core/booleans.js';
@@ -1372,23 +1371,38 @@ export function isolationIdSet() {
   return ids;
 }
 
-/** Undoable: lock every selected shape so hit-testing and selection skip them. */
+/** Every node including groups, bottom-to-top across visible layers. */
+function allNodes(doc) {
+  const out = [];
+  const visit = (nodes) => {
+    for (const node of nodes || []) {
+      out.push(node);
+      if (node.kind === 'group') visit(node.children);
+    }
+  };
+  for (const layer of doc.layers) if (layer.visible) visit(layer.shapes);
+  return out;
+}
+
+/** Undoable: lock every selected node so hit-testing and selection skip it. */
 export function lockSelected() {
   const ids = selection.peek();
   if (!ids.length) return false;
   transact('Lock objects', (draft) => {
     const targets = new Set(ids);
-    for (const shape of allShapes(draft)) if (targets.has(shape.id)) shape.locked = true;
+    // Groups are lockable themselves: descendants inherit the lock through
+    // isNodeLocked(), so a locked group keeps its children untouchable.
+    for (const node of allNodes(draft)) if (targets.has(node.id)) node.locked = true;
   });
   selection.value = [];
   statusText.value = 'Locked selection';
   return true;
 }
 
-/** Undoable: unlock every locked shape in the document. */
+/** Undoable: unlock every locked node in the document. */
 export function unlockAll() {
   transact('Unlock all objects', (draft) => {
-    for (const shape of allShapes(draft)) if (shape.locked) shape.locked = false;
+    for (const node of allNodes(draft)) if (node.locked) node.locked = false;
   });
   statusText.value = 'All objects unlocked';
   return true;
@@ -1473,9 +1487,9 @@ function collectBooleanOperands(minOperands = 2) {
   if (ids.length < minOperands) return { error: `Select ${minOperands === 2 ? 'two or more' : 'an'} object${minOperands === 2 ? 's' : ''} first` };
   const located = ids.map((id) => findShape(doc.peek(), id));
   if (located.some((item) => !item)) return { error: 'Selection contains missing objects' };
-  if (located.some((item) => item.shape.kind === 'group')) return { error: 'Flatten groups before combining shapes' };
+  if (located.some((item) => item.shape.kind === 'group')) return { error: 'Ungroup the selection first (Ctrl+Shift+G)' };
   const parentList = located[0].siblings;
-  if (located.some((item) => item.siblings !== parentList)) return { error: 'Combined objects must share the same parent' };
+  if (located.some((item) => item.siblings !== parentList)) return { error: 'Select shapes that share the same group or layer' };
   const operands = located.map((item) => shapeToRings(item.shape));
   const rejected = operands.find((result) => !result.ok);
   if (rejected) return { error: rejected.reason };
