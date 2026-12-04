@@ -41,11 +41,38 @@ test('flattenPathPoints samples cubic handles deterministically', () => {
     { x: 40, y: 0, inHandle: { x: 30, y: 20 } },
   ];
   const flat = flattenPathPoints(points, 8);
-  assert.equal(flat.length, 9);
+  // The requested step count is a floor: a segment whose handles stray far from
+  // the chord is subdivided further so the polyline stays within tolerance.
+  assert.ok(flat.length > 9, 'adaptive sampling refines a curvy segment');
   assert.deepEqual(flat[0], { x: 0, y: 0 });
   assert.deepEqual(flat.at(-1), { x: 40, y: 0 });
   // The curve must bulge above the straight line.
   assert.ok(flat.some((p) => p.y > 5));
+
+  const gentle = [
+    { x: 0, y: 0, outHandle: { x: 10, y: 0.02 } },
+    { x: 40, y: 0, inHandle: { x: 30, y: 0.02 } },
+  ];
+  assert.equal(flattenPathPoints(gentle, 8).length, 9, 'near-straight segments keep the floor');
+});
+
+test('ellipse flattening tightens with the radius so big circles stay smooth', () => {
+  const small = shapeToRings(createEllipse({ x: 0, y: 0, width: 6, height: 6 }));
+  const large = shapeToRings(createEllipse({ x: 0, y: 0, width: 640, height: 640 }));
+  assert.equal(small.ok, true);
+  assert.equal(large.ok, true);
+  assert.ok(large.rings[0].length > small.rings[0].length, 'larger radius gets more anchors');
+
+  // Every sampled edge must stay close to the true circle (chord sagitta).
+  const r = 320;
+  const rim = large.rings[0];
+  for (let i = 0; i < rim.length; i += 1) {
+    const a = rim[i];
+    const b = rim[(i + 1) % rim.length];
+    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const sagitta = r - Math.hypot(mid.x - 320, mid.y - 320);
+    assert.ok(sagitta <= 0.25, `sagitta ${sagitta} stays within tolerance`);
+  }
 });
 
 test('unite merges two overlapping squares into one octagonal ring', () => {

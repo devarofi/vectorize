@@ -4,6 +4,8 @@
  * the store wraps them in undoable transactions.
  */
 
+import { cubicSegmentSteps } from '../utils/geometry.js';
+
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const round = (n) => Math.round(n * 1000) / 1000;
 
@@ -113,7 +115,7 @@ function cubicSample(p0, c1, c2, p1, steps) {
  */
 export function flattenPathPoints(points, { closed = false, steps = 12 } = {}) {
   if (!Array.isArray(points) || points.length < 2) return null;
-  const sampleCount = Math.max(2, steps);
+  const minSteps = Math.max(2, steps);
   const out = [{ x: points[0].x, y: points[0].y }];
   const segmentCount = closed ? points.length : points.length - 1;
   for (let i = 0; i < segmentCount; i += 1) {
@@ -121,6 +123,7 @@ export function flattenPathPoints(points, { closed = false, steps = 12 } = {}) {
     const to = points[(i + 1) % points.length];
     const c1 = from.outHandle || from;
     const c2 = to.inHandle || to;
+    const sampleCount = from.outHandle || to.inHandle ? cubicSegmentSteps(from, c1, c2, to, minSteps) : minSteps;
     if (from.outHandle || to.inHandle) out.push(...cubicSample(from, c1, c2, to, sampleCount));
     else if (i < segmentCount) out.push({ x: to.x, y: to.y });
   }

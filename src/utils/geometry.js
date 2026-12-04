@@ -111,3 +111,37 @@ export function resizeBox(box, handle, delta, opts = {}) {
   }
   return next;
 }
+
+/** Max chord deviation (px) allowed when flattening a curve into straight segments. */
+export const FLATTEN_TOLERANCE = 0.2;
+
+/**
+ * Straight segments needed so a circle of `radius` stays within `tolerance` px
+ * of its true outline. The count grows with the radius, so large circles stay
+ * smooth (a fixed count turns a big circle into a visibly faceted polygon).
+ */
+export function arcSegmentCount(radius, tolerance = FLATTEN_TOLERANCE) {
+  const r = Math.abs(Number(radius) || 0);
+  if (!(r > 0)) return 24;
+  const tol = Math.min(Math.max(tolerance, 1e-3), r);
+  const half = Math.acos(Math.max(-1, Math.min(1, 1 - tol / r)));
+  if (!(half > 1e-6)) return 2048;
+  return Math.max(24, Math.min(2048, Math.ceil(Math.PI / half)));
+}
+
+/**
+ * Straight segments needed to flatten one cubic segment. Measures how far the
+ * control points sit off the chord, so big or curvy segments get more steps.
+ */
+export function cubicSegmentSteps(p0, c1, c2, p1, minSteps = 8, tolerance = FLATTEN_TOLERANCE) {
+  const dx = p1.x - p0.x;
+  const dy = p1.y - p0.y;
+  const chord = Math.hypot(dx, dy);
+  const off = (pt) => (chord > 1e-9
+    ? Math.abs((pt.x - p0.x) * dy - (pt.y - p0.y) * dx) / chord
+    : Math.hypot(pt.x - p0.x, pt.y - p0.y));
+  const dev = Math.max(off(c1), off(c2));
+  if (dev <= tolerance) return Math.max(2, minSteps);
+  const needed = Math.ceil(Math.sqrt((0.75 * dev) / tolerance));
+  return Math.max(2, Math.min(512, Math.max(minSteps, needed)));
+}

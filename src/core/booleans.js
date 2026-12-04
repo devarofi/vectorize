@@ -21,7 +21,9 @@
  * as unsupported precision cases.
  */
 
-/** Fixed flattening resolution for curved geometry (segments per curve/ellipse). */
+import { cubicSegmentSteps, arcSegmentCount, FLATTEN_TOLERANCE } from '../utils/geometry.js';
+
+/** Minimum flattening resolution for curved geometry (segments per curve/ellipse). */
 export const CURVE_STEPS = 16;
 
 const SNAP = 1e7; // coordinates are snapped to 1e-7 so split points join exactly
@@ -43,7 +45,9 @@ export function shapeToRings(shape, { curveSteps = CURVE_STEPS } = {}) {
       ]] };
     }
     case 'ellipse': {
-      const steps = Math.max(8, curveSteps * 2);
+      // Adaptive tessellation: the bigger the ellipse, the more anchors it gets,
+      // otherwise a large circle flattens into a visibly faceted polygon.
+      const steps = Math.max(Math.max(8, curveSteps * 2), arcSegmentCount(Math.max(Math.abs(g.rx), Math.abs(g.ry))));
       const ring = [];
       const th = (g.rotation || 0) * Math.PI / 180;
       const c = Math.cos(th), s = Math.sin(th);
@@ -77,6 +81,7 @@ export function flattenPathPoints(points, steps = CURVE_STEPS) {
     const last = out[out.length - 1];
     if (!last || Math.abs(last.x - p.x) > 1e-9 || Math.abs(last.y - p.y) > 1e-9) out.push({ x: p.x, y: p.y });
   };
+  const minSteps = Math.max(2, Number(steps) || CURVE_STEPS);
   for (let i = 0; i < points.length; i += 1) {
     const from = points[i];
     const to = points[(i + 1) % points.length];
@@ -84,8 +89,9 @@ export function flattenPathPoints(points, steps = CURVE_STEPS) {
     if (from.outHandle || to.inHandle) {
       const c1 = from.outHandle || from;
       const c2 = to.inHandle || to;
-      for (let s = 1; s < steps; s += 1) {
-        const t = s / steps;
+      const segSteps = cubicSegmentSteps(from, c1, c2, to, minSteps, FLATTEN_TOLERANCE);
+      for (let s = 1; s < segSteps; s += 1) {
+        const t = s / segSteps;
         const u = 1 - t;
         push({
           x: u * u * u * from.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * to.x,
