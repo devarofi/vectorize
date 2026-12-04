@@ -3,8 +3,9 @@
  *
  * Strategy (documented in the testing plan):
  *  - Curved outlines (ellipses, cubic Béziers) are flattened deterministically
- *    with a fixed step count before any Boolean work; results are polyline
- *    paths. No rasterisation is involved at any point.
+ *    with a segment count derived from the shape size and a fixed chord
+ *    tolerance (see utils/geometry.js) before any Boolean work; results are
+ *    polyline paths. No rasterisation is involved at any point.
  *  - Every input outline must be closed. Open paths and degenerate
  *    (self-intersecting or zero-area) inputs are rejected with a reason so the
  *    UI can explain the failure instead of producing corrupt geometry.
@@ -218,7 +219,33 @@ export function booleanOp(op, ringsA, ringsB) {
     else kept.push({ a: piece.b, b: piece.a }); // flip so the result interior is on the left
   }
 
-  return stitchRings(kept);
+  return dedupeRings(stitchRings(dedupePieces(kept)));
+}
+
+/** Drop repeated boundary pieces: coincident operands contribute the same edge twice. */
+function dedupePieces(pieces) {
+  const seen = new Set();
+  const unique = [];
+  for (const piece of pieces) {
+    const key = `${keyOf(piece.a)}>${keyOf(piece.b)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(piece);
+  }
+  return unique;
+}
+
+/** Collapse rings that trace the same closed loop (coincident boundary copies). */
+function dedupeRings(rings) {
+  const seen = new Set();
+  const unique = [];
+  for (const ring of rings) {
+    const signature = ring.map(keyOf).sort().join('|');
+    if (seen.has(signature)) continue;
+    seen.add(signature);
+    unique.push(ring);
+  }
+  return unique;
 }
 
 /** Chain oriented boundary pieces into closed rings (interior on the left). */

@@ -181,7 +181,14 @@ async function activateTool(page, toolId) {
   const item = page.locator(`[data-flyout-item="${toolId}"]`);
   if (await item.count()) {
     const flyout = page.locator('.tool-flyout-container').filter({ has: item });
-    await flyout.locator('.tool-flyout-trigger').click();
+    const trigger = flyout.locator('.tool-flyout-trigger');
+    await trigger.click();
+    // The trigger toggles rather than opens: when the menu was already open (or
+    // a scroll event closed it during the click's actionability check) the item
+    // stays hidden. Reopen deterministically, then fail fast instead of retrying
+    // a hidden item until the test timeout.
+    if (!(await item.isVisible())) await trigger.click();
+    await expect(item).toBeVisible();
     await item.click();
     return;
   }

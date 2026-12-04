@@ -1546,8 +1546,11 @@ export function pathfinderOp(kind) {
     statusText.value = `${spec.label} produced empty geometry — nothing changed`;
     return false;
   }
-  const topmost = stacked[stacked.length - 1];
-  const result = createCompound(resultRings.map((points) => ({ points, closed: true })), { ...topmost.item.shape.style });
+  // Illustrator semantics: Minus Front keeps the back (bottom) artwork's
+  // appearance because the subtracted front object is consumed; every other
+  // Boolean operation adopts the topmost operand's appearance.
+  const styleSource = spec.op === 'minus' ? stacked[0] : stacked[stacked.length - 1];
+  const result = createCompound(resultRings.map((points) => ({ points, closed: true })), { ...styleSource.item.shape.style });
   result.name = spec.label;
   replaceOperandsWith(ready.ids, result, `Pathfinder ${spec.label}`);
   statusText.value = `${spec.label} applied`;

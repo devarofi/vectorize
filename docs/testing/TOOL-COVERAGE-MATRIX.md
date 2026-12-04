@@ -1,6 +1,6 @@
 # Vectorize — Tool Test Coverage Matrix
 
-> Audit baseline: 2026-11-30
+> Audit baseline: 2026-11-30 (last verified update: 2026-12-02)
 > Branch: `main`
 > Purpose: map each enabled user-facing tool/command to its implementation layer and required test coverage. This is an audit map, not a claim that every listed test already exists.
 
@@ -69,8 +69,8 @@ Group Selection, Curvature, Path Eraser, Join, Anchor Point Convert, all Type to
 | Layers | layer methods in `editorStore.js` | add/rename/activate/hide/delete, last-visible guard, drawing target | EXISTING STORE TESTS; expand |
 | Assets | quick primitive creation handlers | object kind, default style, placement, selection | TEST PENDING |
 | Cut / Copy / Paste | no clipboard command implemented | clipboard semantics, new IDs, offsets, layer/style, history | DISABLED / NOT IMPLEMENTED |
-| Pathfinder | buttons disabled; no Boolean geometry engine | Boolean topology, area, holes, fill rule, export | DISABLED / NOT IMPLEMENTED |
-| Divide / Trim / Merge / Crop / Outline | no operation implementation | operation-specific output regions, style and topology | DISABLED / NOT IMPLEMENTED |
+| Pathfinder | `store.pathfinderOp` → polygon clipper in `src/core/booleans.js` | Boolean topology, area, holes, fill rule, export | IMPLEMENTED / VERIFIED (`tests/unit/booleans.test.js`, `tests/integration/pathfinder-matrix.test.js`) |
+| Divide / Trim / Merge / Crop / Outline | operation runners in `src/core/pathCommands.js` | operation-specific output regions, style and topology | IMPLEMENTED / VERIFIED (`tests/integration/pathfinder-ops.test.js`) |
 | Type / Effects | no text/effect model | object model and rendering semantics first | DISABLED / NOT IMPLEMENTED |
 
 ## 3. Test inventory (Node 179/179 and Playwright 38/38 verified locally on 2026-12-01)
@@ -85,6 +85,7 @@ Group Selection, Curvature, Path Eraser, Join, Anchor Point Convert, all Type to
 - Boolean geometry suite: `tests/unit/booleans.test.js` (cubic flattening, Unite/Minus/Intersect/Exclude, even-odd holes, combineRings).
 - SVG transform suite: `tests/unit/svg-transform.test.js` (transform-list parsing, matrix composition, axis-aligned vs rotated shape application).
 - Advanced commands suite: `tests/integration/advanced-commands.test.js` (nine-point anchors, shear, Transform Each/Again, align targets, locks, isolation, moveShapeTo, Pathfinder, compound paths, clipping masks).
+- Pathfinder matrix suite: `tests/integration/pathfinder-matrix.test.js` (coincident/disjoint/containment/touching/hole arrangements, operation style attribution, one-step undo and selection invariants).
 - Pathfinder operations suite: `tests/integration/pathfinder-ops.test.js` (Divide/Trim/Merge/Crop/Outline results, key-object alignment, object renaming with undo).
 - Region detection suite: `tests/unit/regions.test.js` (planar faces, holes, T-vertices, coincident shared edges, region keys).
 - Shape Builder suite: `tests/integration/shape-builder.test.js` (region detection, queue/commit/erase/cancel, tool-switch commit with undo).
@@ -255,6 +256,8 @@ The advanced object-model and productivity slice (Boolean Pathfinder, compound p
 The advanced Pathfinder and key-object slice (Divide/Trim/Merge/Crop/Outline, key-object alignment, object renaming) was executed locally on 2026-12-01 against the latest `main`: `pnpm test` = **166 passed / 0 failed**, `pnpm test:browser` = **36 passed / 0 failed** (editor 16, toolbar 8, productivity 4, object-model 8). Six consecutive full-suite browser runs passed 36/36 after the eight-tool drag matrix test received a 90 s timeout (it repeatedly hit the 30 s default under parallel workers).
 
 The Shape Builder slice (planar region detection, region hover/queue highlighting, merge/erase gestures) was executed locally on 2026-12-01 against the latest `main`: `pnpm test` = **179 passed / 0 failed**, `pnpm test:browser` = **38 passed / 0 failed** (editor 16, toolbar 8, productivity 4, object-model 10), two consecutive clean browser runs. These numbers supersede all earlier counts.
+
+The Boolean/Pathfinder arrangement matrix was executed locally on 2026-12-02 against this checkout: `pnpm test` = **212 passed / 0 failed** (includes the 9 new arrangement/style/history tests in `tests/integration/pathfinder-matrix.test.js`), `pnpm test:browser` = **41 passed / 0 failed** on two consecutive full runs (30.0 s and 29.1 s), including the SVG-backed golden visual baseline and PNG/pixel assertions. Two defects were fixed in this increment: coincident Unite/Intersect produced a compound with duplicate identical rings (which rendered empty under the even-odd export fill rule), and Minus Front adopted the consumed front operand's style instead of keeping the back artwork's appearance. Operation semantics are specified in `docs/testing/TOOL-TESTING-PLAN.md` §6.1. These numbers supersede all earlier counts.
 
 
 ## 3. P2 toolbar and contextual workflow coverage

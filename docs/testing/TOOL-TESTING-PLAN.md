@@ -1,6 +1,6 @@
 # Vectorize — Automated Tool Testing Plan
 
-> Status: **IN PROGRESS — P0/P1 integration slice user-verified (119 Node / 14 browser passed on 2026-12-01). P2 toolbar flyout and contextual-taskbar scope completed and locally verified on 2026-12-01 (129 Node / 24 browser). Advanced object-model and productivity scope completed and locally verified on 2026-12-01 (152 Node / 32 browser). Advanced Pathfinder and key-object scope completed and locally verified on 2026-12-01 (166 Node / 36 browser). Shape Builder scope completed and locally verified on 2026-12-01 (179 Node / 38 browser passed on latest `main`).**
+> Status: **IN PROGRESS — Phases 0–5 complete and locally verified on 2026-12-02 (`pnpm test`: 212 passed / 0 failed; `pnpm test:browser`: 41 passed / 0 failed on two consecutive full runs, 30.0 s and 29.1 s, including the SVG-backed golden visual baseline). Phase 4 Boolean/path semantics are specified in §6.1 and locked by `tests/integration/pathfinder-matrix.test.js`; coincident-operand duplicate-ring and Minus Front style defects are fixed. Phase 6 remains open only for the formal release gate and cross-browser visual diffs.**
 > Scope: a dedicated, repeatable test system for verifying individual tools, combinations of tools, geometry results, rendered output, and end-to-end editing workflows.
 > Guiding principle: tests must verify the resulting document and artwork, not merely that a command was invoked without throwing.
 
@@ -213,6 +213,31 @@ For each case assert:
 
 Document operation-specific semantics before implementing tests. For example, Divide must define how resulting regions are split and styled; Crop must define which object supplies the clipping boundary and how the result is represented.
 
+### 6.1 Operation semantics (specified 2026-12-02)
+
+Operand order is stacking order inside the shared parent (bottom-to-top). Pathfinder requires at least two selected closed shapes (Outline accepts one); groups must be ungrouped first and every operand must share the same parent layer/group.
+
+| Operation | Geometry | Appearance of the result |
+|---|---|---|
+| Unite | Even-odd union of all operands | Topmost operand |
+| Minus Front | Back operand minus the union of the operands above it; front operands are consumed even when disjoint | Bottom/back operand (Illustrator convention) |
+| Intersect | Region shared by every operand; an edge-only touch has no area and is rejected as empty | Topmost operand |
+| Exclude | Even-odd XOR of all operands; coincident overlap cancels to empty | Topmost operand |
+| Divide | Union partitioned into disjoint regions (overlap pieces plus exclusive pieces), one shape per region | Topmost operand covering a probe point inside the region |
+| Trim | Each operand clipped by the operands above it; hidden parts removed | Each surviving operand keeps its own style |
+| Merge | Same as Trim, then regions sharing a style are united into compounds | Operand style, grouped by fill/stroke/stroke-width/opacity |
+| Crop | Bottom artwork clipped by the topmost boundary; the top boundary is consumed | Bottom operand |
+| Outline | Every boundary edge of every operand becomes its own open path | Topmost stroke, or the topmost fill when the stroke is null; fill is cleared |
+
+Shared invariants:
+
+- Results replace the operands at the topmost operand's index inside the same parent, and the selection becomes exactly the result IDs.
+- One operation is exactly one undoable transaction; redo restores the exact result set.
+- Empty results are rejected with a status message such as `nothing changed` and record no history entry and no selection change.
+- Curves are flattened with the adaptive chord tolerance in `src/utils/geometry.js` (0.2 px), so large circles keep smooth arcs after any Boolean or Outline operation.
+- Coincident boundaries are deduplicated, so a shared outline appears once: Unite/Intersect of identical shapes yields a single ring, while Minus Front/Exclude of identical shapes is empty.
+- Open paths, groups, degenerate/self-intersecting outlines, and zero-area results are rejected instead of producing corrupt geometry.
+
 ## 7. Example scenario specification
 
 ### Scenario: subtract a centered circle from a rectangle
@@ -315,33 +340,33 @@ Pure logic, store tests, and controller-level interaction tests use Node's `node
 **Exit criteria:** PARTIALLY MET. Several core document/store workflows are asserted; pointer-driven E2E, export round-trip, and broader artwork scenarios remain.
 
 ### Phase 4 — Boolean and advanced geometry tests
-- [ ] Specify semantics and operand order for each Boolean/path operation.
-- [ ] Implement or integrate a robust closed-path geometry engine.
-- [ ] Test Unite, Subtract, Intersect, Exclude, Divide, Trim, Merge, Crop, and Outline.
-- [ ] Cover overlap, disjoint, containment, touching, coincident, holes, and multiple operands.
-- [ ] Verify area, containment, topology, style, selection, and history.
+- [x] Specify semantics and operand order for each Boolean/path operation (see §6.1).
+- [x] Implement or integrate a robust closed-path geometry engine (`src/core/booleans.js` polygon clipper plus `src/core/pathCommands.js` for Divide/Trim/Merge/Crop/Outline).
+- [x] Test Unite, Subtract, Intersect, Exclude, Divide, Trim, Merge, Crop, and Outline.
+- [x] Cover overlap, disjoint, containment, touching, coincident, holes, and multiple operands.
+- [x] Verify area, containment, topology, style, selection, and history.
 
-**Exit criteria:** each implemented geometry operation passes its complete geometry matrix and exports valid SVG.
+**Exit criteria:** each implemented geometry operation passes its complete geometry matrix and exports valid SVG. Suites: `tests/unit/booleans.test.js`, `tests/integration/pathfinder-ops.test.js`, and `tests/integration/pathfinder-matrix.test.js` (9 arrangement/style/history tests).
 
 ### Phase 5 — Visual regression and browser workflows
-- [ ] Establish deterministic SVG snapshots.
+- [x] Establish deterministic SVG snapshots — the SVG-backed golden baseline fixture is deterministic (fixed viewport, device scale 1, artboard-only crop), see §4.4 and the §6.1/§10 baseline notes.
 - [x] Add browser tests for pointer/keyboard interactions, SVG preview DOM, and browser file workflows (8/8 passing, user-reported 2026-12-01).
 - [x] Add an independent SVG-backed golden visual baseline (artboard-only comparison; workspace CSS backdrop excluded) with controlled Chromium viewport/device scale.
 - [x] Define pixel-diff tolerance (10 channel levels; max 0.2% differing pixels) and attach actual/reference PNGs on failure.
 - [x] Add pixel assertions for browser-rendered canvas screenshots and exported PNG output.
 - [x] Execute the expanded PNG/pixel browser suite locally; user reported 8/8 passing on 2026-12-01.
-- [ ] Execute the new golden visual baseline comparison locally (current suite: 9 tests).
+- [x] Execute the new golden visual baseline comparison locally — verified 2026-12-02: the full browser suite ran 41/41 green twice (~29–30 s each) including the golden visual baseline and the PNG/pixel assertions.
 
-**Exit criteria:** PARTIALLY MET. The 8 existing browser scenarios are verified; an SVG-backed golden visual baseline and explicit pixel-diff threshold are now committed, pending local execution. Cross-browser visual diffs remain future work.
+**Exit criteria:** MET for Chromium browser workflows: pointer/keyboard interactions, SVG preview DOM, file workflows, PNG/pixel output and the SVG-backed golden visual baseline all pass in the local suite. Cross-browser visual diffs remain future work.
 
 ### Phase 6 — Continuous quality gate
-- [ ] Add a documented local command for unit/integration tests.
+- [x] Add a documented local command for unit/integration tests — `pnpm test` (Node `node --test`) and `pnpm test:browser` (Playwright) are documented in §9 and were both executed locally on 2026-12-02.
 - [x] Add an optional browser test command separately (`pnpm test:browser`).
-- [ ] Report blocked/unimplemented features distinctly.
+- [x] Report blocked/unimplemented features distinctly — `docs/testing/TOOL-COVERAGE-MATRIX.md` separates IMPLEMENTED / VERIFIED from DISABLED / NOT IMPLEMENTED and TEST PENDING, and rejected geometry operations report `nothing changed` instead of silently succeeding.
 - [ ] Define release gate: no regression in implemented critical workflows.
-- [ ] Keep test suite deterministic and reasonably fast.
+- [x] Keep test suite deterministic and reasonably fast — 212 Node tests run in about a second; the 41 browser tests completed in 29–30 s on two consecutive full runs after removing the flyout toggle race (`activateTool` now reopens a toggled-closed menu and fails fast instead of retrying a hidden item to the test timeout).
 
-**Exit criteria:** developers can run the required test suites locally and interpret failures without external services.
+**Exit criteria:** PARTIALLY MET. Both suites are runnable locally without external services; the formal release gate is still outstanding.
 
 ## 11. Quality gates
 
@@ -530,3 +555,19 @@ Fixes committed:
 | Latest main after P2 completion | Both commands executed against the current checkout on 2026-12-01 | VERIFIED |
 
 The earlier green result must not be reused as proof that later P2 tests pass; the 2026-12-01 latest-main run (179 Node / 38 browser) supersedes all earlier counts for current coverage.
+
+
+## Boolean semantics, arrangement matrix, and browser stabilization — 2026-12-02
+
+- **Operation semantics are specified** in §6.1: operand order by stacking bottom-to-top, one compound/ring result per operation, and an appearance table (Unite/Intersect/Exclude adopt the topmost style; Minus Front and Crop keep the back/bottom style; Divide probes the topmost operand covering each region; Trim keeps each survivor's own style; Merge groups by style key; Outline strokes with the topmost appearance and clears fill).
+- **Defect fixed — coincident operands left duplicate rings:** Unite/Intersect of two identical shapes produced a compound with two identical subpaths, which rendered empty under the export's even-odd fill rule. `combineRings` now deduplicates repeated boundary pieces and coincident result rings while preserving genuinely nested holes.
+- **Defect fixed — Minus Front appearance:** the subtract result now keeps the back (bottom) operand's style, matching Illustrator, instead of the consumed front operand's style.
+- **New arrangement matrix suite:** `tests/integration/pathfinder-matrix.test.js` (9 tests) covers coincident Unite/Intersect collapse to one ring; coincident Minus/Exclude no-op with `nothing changed`, untouched operands and no history entry; edge-touching Intersect with no area; disjoint Unite/Merge/Minor/Trim behavior including style-driven Merge grouping; containment Unite/Intersect/hole; curved subtraction whose hole edges stay within the 0.25 px flattening sagitta (adaptive arc tessellation); three-operand Unite/Divide partitioning (4×5000 covering 20000); the §6.1 style table; and one-undo/redo plus selection-of-results invariants for every applied operation.
+- **Browser flake removed:** `activateTool` used to click a toggle-style flyout trigger once; a scroll event or an already-open menu could close it, leaving the target item hidden until the 90 s test timeout. It now reopens the menu when the item is still hidden and fails fast with a clear `toBeVisible` assertion instead of retrying.
+
+**Verification (executed locally, this checkout):**
+- `pnpm test`: **212 passed, 0 failed** (includes the 9 new matrix tests).
+- `pnpm test:browser`: **41 passed, 0 failed** — two consecutive full runs, 30.0 s and 29.1 s. The earlier failure of "shape tools share profile-driven path ghosts and live dimension feedback" was reproduced and resolved by the flyout fix, not by a timeout bump.
+- Gold PNG/pixel baselines and PNG export assertions ran inside those 41 browser tests.
+
+Remaining plan work: the formal release gate (Phase 6) and cross-browser visual diffs; the cut/copy/paste and Type/Effects rows stay documented as DISABLED / NOT IMPLEMENTED because no clipboard or text/effect model exists yet.
