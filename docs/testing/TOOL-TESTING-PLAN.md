@@ -363,10 +363,10 @@ Pure logic, store tests, and controller-level interaction tests use Node's `node
 - [x] Add a documented local command for unit/integration tests — `pnpm test` (Node `node --test`) and `pnpm test:browser` (Playwright) are documented in §9 and were both executed locally on 2026-12-02.
 - [x] Add an optional browser test command separately (`pnpm test:browser`).
 - [x] Report blocked/unimplemented features distinctly — `docs/testing/TOOL-COVERAGE-MATRIX.md` separates IMPLEMENTED / VERIFIED from DISABLED / NOT IMPLEMENTED and TEST PENDING, and rejected geometry operations report `nothing changed` instead of silently succeeding.
-- [ ] Define release gate: no regression in implemented critical workflows.
+- [x] Define release gate: no regression in implemented critical workflows — see "Release gate (defined 2026-12-02)" in §11: both suites green with zero failed/cancelled/skipped/todo, all implemented critical workflows still IMPLEMENTED / VERIFIED in the coverage matrix, unimplemented features still disabled, and the exact release-run commands and counts recorded in the snapshot.
 - [x] Keep test suite deterministic and reasonably fast — 212 Node tests run in about a second; the 41 browser tests completed in 29–30 s on two consecutive full runs after removing the flyout toggle race (`activateTool` now reopens a toggled-closed menu and fails fast instead of retrying a hidden item to the test timeout).
 
-**Exit criteria:** PARTIALLY MET. Both suites are runnable locally without external services; the formal release gate is still outstanding.
+**Exit criteria:** MET. Both suites run locally without external services (212 Node / 41 browser passed on 2026-12-02), the reporting distinguishes implemented from blocked/unimplemented features, the suite is deterministic and fast, and §11 now defines the release gate that every change must satisfy before shipping. Cross-browser visual diffs remain future work outside this gate.
 
 ## 11. Quality gates
 
@@ -387,6 +387,19 @@ A feature must not be marked complete solely because:
 - No exception was thrown.
 - A screenshot looks plausible without structural assertions.
 - A test is skipped or marked TODO.
+
+### Release gate (defined 2026-12-02)
+
+A change may be released only when all of the following hold on the exact checkout being released:
+
+1. `pnpm test` exits 0 with **0 failed, 0 cancelled, 0 skipped, 0 todo**.
+2. `pnpm test:browser` exits 0 with **0 failed** for the Chromium suite (pointer/keyboard workflows, SVG preview DOM, PNG/pixel assertions and the SVG-backed golden visual baseline).
+3. No implemented critical workflow regressed: create/edit/transform, style and gradient editing, grouping/isolation/locking, Pathfinder and Shape Builder, layer reorder, import/export (SVG/JSON/PNG), undo/redo. `docs/testing/TOOL-COVERAGE-MATRIX.md` reports those rows as IMPLEMENTED / VERIFIED.
+4. Features the matrix marks DISABLED / NOT IMPLEMENTED (Cut/Copy/Paste, Type/Effects) stay disabled and are not silently half-enabled.
+5. The verification snapshot in this plan records the actual commands and counts from the release run; earlier green runs are not reused as evidence.
+6. A flaky test is fixed at its cause (race, timeout, unstable locator), never by raising a timeout or skipping; a temporarily quarantined test must be named in the snapshot.
+
+**Defect found after the gate was last run:** reopen the gate rather than shipping on the stale result.
 
 ## 12. Current baseline and constraints
 
