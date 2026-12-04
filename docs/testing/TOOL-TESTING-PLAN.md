@@ -582,5 +582,6 @@ The earlier green result must not be reused as proof that later P2 tests pass; t
 - `pnpm test`: **212 passed, 0 failed** (includes the 9 new matrix tests).
 - `pnpm test:browser`: **41 passed, 0 failed** — two consecutive full runs, 30.0 s and 29.1 s. The earlier failure of "shape tools share profile-driven path ghosts and live dimension feedback" was reproduced and resolved by the flyout fix, not by a timeout bump.
 - Gold PNG/pixel baselines and PNG export assertions ran inside those 41 browser tests.
+- In-app check (built-in preview browser, 2026-12-02): two identical coincident squares united with the Pathfinder panel button produce one `Compound` object whose path has a single `M` subpath and renders as a solid filled square — the pre-fix result had two identical subpaths and rendered empty.
 
 Remaining plan work: the formal release gate (Phase 6) and cross-browser visual diffs; the cut/copy/paste and Type/Effects rows stay documented as DISABLED / NOT IMPLEMENTED because no clipboard or text/effect model exists yet.
