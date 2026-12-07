@@ -38,12 +38,13 @@ The Playwright config starts the Vite dev server at `http://127.0.0.1:4173`. Bro
 - `foundation.test.js`: initial helper checks and a multi-command create/fill/stroke/transform/history scenario.
 - `unit/geometry.test.js`: pure geometry math and primitive geometry transforms.
 - `unit/hit-testing.test.js`: hit tests, visibility, stacking order, marquee and handles.
+- `unit/constraints.test.js`: Shift constraint math — 45° angle snapping (ties, wraparound, custom steps), length-preserving direction constraint, square deltas and zero-vector handling.
 - `unit/viewport.test.js`: coordinate mapping, pan and zoom math.
 - `unit/tool-profiles.test.js`: per-tool gesture, preview, anchor/handle, snapping and commit policies.
 - `unit/interaction-feedback.test.js`: shared overlay routing, optional feedback gating, cursor and cleanup lifecycle.
 - `integration/editor-workflows.test.js`: multi-command document workflows and history assertions.
 - `integration/toolbar-interactions.test.js`: synthetic pointer/keyboard events routed through the real InteractionController, covering active toolbar tools, selection gestures, previews, cancellation, pan/zoom, and history.
-- `browser/editor.spec.js`: Playwright/Chromium tests for app boot, native mouse drawing and move, geometry-specific ghost previews, live dimension labels, selection handles, keyboard undo/redo, pointer cancellation, SVG import/export, PNG download/encoding failures, rendered pixel colors, and golden visual comparison.
+- `browser/editor.spec.js`: Playwright/Chromium tests for app boot, native mouse drawing and move, geometry-specific ghost previews, live dimension labels, selection handles, keyboard undo/redo, pointer cancellation, SVG import/export, PNG download/encoding failures, rendered pixel colors, golden visual comparison, and the Shift modifier gestures (45° rotation snap, square/circle/45° drawing, constrained move, Bézier handle direction, and the Shift-click versus Shift-drag boundary).
 - `visual/baselines/imported-artwork.svg`: approved independent SVG reference for renderer screenshot regression.
 - `visual/README.md`: baseline contract, pixel tolerance, failure artifacts, and intentional update procedure.
 
@@ -74,7 +75,7 @@ A test that does not exist is not passing. An unavailable feature is tracked as 
 
 ## Selection and transform handles
 
-The Selection Tool now has eight resize handles and a separate rotation grip above the aggregate selection bounds. Rotation is previewed as a transient SVG transform, Shift snaps to 15-degree increments, pointer-up creates one history entry, and pointer cancellation discards the preview. Integration tests cover snapped rotation, geometry bounds, undo/redo and cancellation; the browser test covers the visible grip, drag rotation and undo. Run both `pnpm test` and `pnpm test:browser` locally after pulling the latest `main`.
+The Selection Tool now has eight resize handles and a separate rotation grip above the aggregate selection bounds. Rotation is previewed as a transient SVG transform, Shift snaps to 45-degree increments, pointer-up creates one history entry, and pointer cancellation discards the preview. Integration tests cover snapped rotation, geometry bounds, undo/redo and cancellation; the browser test covers the visible grip, drag rotation and undo. Run both `pnpm test` and `pnpm test:browser` locally after pulling the latest `main`.
 
 
 ## P0/P1 integration coverage

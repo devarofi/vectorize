@@ -810,3 +810,312 @@ test('contextual taskbar exposes actions based on selection and performs duplica
   await page.locator('[data-context-command="ungroup"]').click();
   await expect(page.locator('#editor-canvas g[data-id]')).toHaveCount(0);
 });
+
+/* ---------------------------------------------------------------- */
+/* Shift modifier gestures (docs/architecture/05-SHIFT-MODIFIER-PLAN) */
+/* ---------------------------------------------------------------- */
+
+/**
+ * Overlay coordinates (selection handles, rotation grip) are CSS pixels inside
+ * the canvas element, not world units, so they must not go through the scene
+ * transform used by worldPoint().
+ */
+async function overlayPoint(page, x, y) {
+  return page.locator('#editor-canvas').evaluate((svg, point) => {
+    const rect = svg.getBoundingClientRect();
+    return { x: rect.left + point.x, y: rect.top + point.y };
+  }, { x, y });
+}
+
+/** Deep clone of the first selected shape, read from the live store. */
+async function readSelectedShape(page) {
+  return page.evaluate(() => {
+    const { doc, selection } = window.vectorizeEditor.store;
+    const id = selection.peek()[0];
+    const walk = (nodes) => {
+      for (const node of nodes || []) {
+        if (!node) continue;
+        if (node.id === id) return node;
+        if (node.children) {
+          const found = walk(node.children);
+          if (found) return found;
+        }
+      }
+      return null;
+    };
+    const shape = walk(doc.peek().layers.flatMap((layer) => layer.shapes));
+    return shape ? JSON.parse(JSON.stringify(shape)) : null;
+  });
+}
+
+/** Angle (degrees) currently shown by the rotation preview, or null. */
+async function readRotationPreview(page) {
+  return page.evaluate(() => window.vectorizeEditor.store.rotationPreview.value?.angle ?? null);
+}
+
+/** Screen-space move preview delta, or null when no move gesture is active. */
+async function readMovePreview(page) {
+  return page.evaluate(() => {
+    const preview = window.vectorizeEditor.store.dragPreview.value;
+    return preview ? { dx: preview.dx, dy: preview.dy } : null;
+  });
+}
+
+async function dragBetween(page, from, to, { steps = 4 } = {}) {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps });
+  await page.mouse.up();
+}
+
+test('Shift rotation snaps to 45 degree steps in the preview and the committed geometry', async ({ page }) => {
+  const start = await worldPoint(page, 200, 180);
+  const end = await worldPoint(page, 320, 240);
+  await activateTool(page, 'rect');
+  await dragBetween(page, start, end, { steps: 3 });
+
+  await activateTool(page, 'select');
+  const pivot = await worldPoint(page, 260, 210);
+  await page.mouse.click(pivot.x, pivot.y);
+  const gripWorld = await page.locator('#editor-canvas .rotation-handle').evaluate((node) => ({
+    x: Number(node.getAttribute('cx')),
+    y: Number(node.getAttribute('cy')),
+  }));
+  const grip = await overlayPoint(page, gripWorld.x, gripWorld.y);
+  const radius = Math.hypot(grip.x - pivot.x, grip.y - pivot.y);
+  const handleAngle = Math.atan2(grip.y - pivot.y, grip.x - pivot.x);
+  const at = (degrees) => {
+    const radians = handleAngle + degrees * Math.PI / 180;
+    return { x: pivot.x + radius * Math.cos(radians), y: pivot.y + radius * Math.sin(radians) };
+  };
+
+  await page.mouse.move(grip.x, grip.y);
+  await page.mouse.down();
+  const free = at(40);
+  await page.mouse.move(free.x, free.y, { steps: 6 });
+  const continuous = await readRotationPreview(page);
+  expect(continuous).toBeGreaterThan(35);
+  expect(continuous).toBeLessThan(45);
+
+  // Holding Shift mid-gesture re-snaps the same drag to the nearest 45 degrees.
+  await page.keyboard.down('Shift');
+  const nudged = at(41);
+  await page.mouse.move(nudged.x, nudged.y, { steps: 2 });
+  await expect.poll(() => readRotationPreview(page)).toBe(45);
+  const previewed = await readRotationPreview(page);
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+
+  const shape = await readSelectedShape(page);
+  expect(shape).not.toBeNull();
+  expect(shape.rotation).toBe(previewed);
+  expect(shape.rotation % 45).toBe(0);
+
+  // One undo restores the unrotated rectangle: the gesture is a single entry.
+  await page.keyboard.press('Control+z');
+  await expect(page.locator('#editor-canvas [data-id]').first()).toHaveJSProperty('tagName', 'rect');
+  await page.keyboard.press('Control+y');
+  await expect(page.locator('#editor-canvas [data-id]').first()).toHaveJSProperty('tagName', 'path');
+
+  // Without Shift rotation stays continuous, so the same 40 degree drag is kept.
+  await page.keyboard.press('Control+z');
+  await page.mouse.click(pivot.x, pivot.y);
+  await expect(page.locator('#contextual-summary')).toContainText('1 object selected');
+  const gripAgain = await page.locator('#editor-canvas .rotation-handle').evaluate((node) => ({
+    x: Number(node.getAttribute('cx')),
+    y: Number(node.getAttribute('cy')),
+  }));
+  const gripPoint = await overlayPoint(page, gripAgain.x, gripAgain.y);
+  const freePoint = {
+    x: pivot.x + radius * Math.cos(handleAngle + 40 * Math.PI / 180),
+    y: pivot.y + radius * Math.sin(handleAngle + 40 * Math.PI / 180),
+  };
+  await page.mouse.move(gripPoint.x, gripPoint.y);
+  await page.mouse.down();
+  await page.mouse.move(freePoint.x, freePoint.y, { steps: 6 });
+  await page.mouse.up();
+  const unconstrained = await readSelectedShape(page);
+  expect(unconstrained.rotation).toBeGreaterThan(35);
+  expect(unconstrained.rotation).toBeLessThan(45);
+});
+
+test('Shift draws a square rectangle, a circular ellipse and a 45 degree line', async ({ page }) => {
+  await activateTool(page, 'rect');
+  await page.keyboard.down('Shift');
+  await dragBetween(page, await worldPoint(page, 120, 110), await worldPoint(page, 260, 220), { steps: 3 });
+  await page.keyboard.up('Shift');
+  const square = page.locator('#editor-canvas [data-id]').first();
+  await expect(square).toHaveAttribute('x', '120');
+  await expect(square).toHaveAttribute('y', '110');
+  await expect(square).toHaveAttribute('width', '140');
+  await expect(square).toHaveAttribute('height', '140');
+
+  // Dragging up-left must produce a square in that quadrant too.
+  await page.keyboard.down('Shift');
+  await dragBetween(page, await worldPoint(page, 300, 400), await worldPoint(page, 200, 320), { steps: 3 });
+  await page.keyboard.up('Shift');
+  const negativeSquare = page.locator('#editor-canvas [data-id]').nth(1);
+  await expect(negativeSquare).toHaveAttribute('x', '200');
+  await expect(negativeSquare).toHaveAttribute('y', '300');
+  await expect(negativeSquare).toHaveAttribute('width', '100');
+  await expect(negativeSquare).toHaveAttribute('height', '100');
+
+  await activateTool(page, 'ellipse');
+  await page.keyboard.down('Shift');
+  await dragBetween(page, await worldPoint(page, 400, 110), await worldPoint(page, 520, 180), { steps: 3 });
+  await page.keyboard.up('Shift');
+  const circle = page.locator('#editor-canvas [data-id]').nth(2);
+  await expect(circle).toHaveAttribute('rx', '60');
+  await expect(circle).toHaveAttribute('ry', '60');
+
+  await activateTool(page, 'line');
+  await page.keyboard.down('Shift');
+  await dragBetween(page, await worldPoint(page, 600, 300), await worldPoint(page, 700, 320), { steps: 4 });
+  await page.keyboard.up('Shift');
+  const line = await readSelectedShape(page);
+  expect(line.kind).toBe('line');
+  const [lineStart, lineEnd] = line.geometry.points;
+  expect(lineEnd.y).toBeCloseTo(lineStart.y, 6);
+  expect(lineEnd.x - lineStart.x).toBeCloseTo(Math.hypot(100, 20), 0);
+
+  // Four constrained creations are four single-step history entries.
+  await expect(page.locator('#object-count')).toHaveText('4 objects');
+  await page.keyboard.press('Control+z');
+  await expect(page.locator('#object-count')).toHaveText('3 objects');
+});
+
+test('Shift move keeps the drag length on the nearest 45 degree direction', async ({ page }) => {
+  await activateTool(page, 'rect');
+  await dragBetween(page, await worldPoint(page, 100, 100), await worldPoint(page, 200, 160), { steps: 3 });
+
+  await activateTool(page, 'select');
+  const from = await worldPoint(page, 150, 130);
+  await page.mouse.click(from.x, from.y);
+  const freeTarget = await worldPoint(page, 250, 155);
+  // Shift+click alone toggles selection, so grab without Shift first and turn
+  // Shift on during the drag.
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 4, from.y + 2, { steps: 2 });
+  await page.mouse.move(freeTarget.x, freeTarget.y, { steps: 4 });
+  const free = await readMovePreview(page);
+  expect(free.dy).toBeGreaterThan(0);
+
+  await page.keyboard.down('Shift');
+  const snappedTarget = await worldPoint(page, 251, 156);
+  await page.mouse.move(snappedTarget.x, snappedTarget.y, { steps: 2 });
+  await expect.poll(async () => Math.abs((await readMovePreview(page)).dy)).toBeLessThan(1e-6);
+  const snapped = await readMovePreview(page);
+  expect(snapped.dx).toBeGreaterThan(0);
+
+  // Releasing Shift mid-gesture restores the free pointer delta immediately.
+  await page.keyboard.up('Shift');
+  await page.mouse.move(snappedTarget.x, snappedTarget.y - 20, { steps: 2 });
+  await expect.poll(async () => (await readMovePreview(page)).dy).toBeLessThan(0);
+  await page.keyboard.down('Shift');
+  await page.mouse.move(snappedTarget.x, snappedTarget.y, { steps: 2 });
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+
+  // The constraint re-derives from the origin, so the small 4px lead-in is
+  // ignored and the selection lands on y = 100 exactly.
+  const moved = await readSelectedShape(page);
+  expect(moved.geometry.y).toBeCloseTo(100, 6);
+  expect(moved.geometry.x).toBeGreaterThan(200);
+  expect(moved.geometry.x).toBeLessThan(210);
+  await page.keyboard.press('Control+z');
+  const restored = await readSelectedShape(page);
+  expect(restored.geometry.x).toBeCloseTo(100, 6);
+  expect(restored.geometry.y).toBeCloseTo(100, 6);
+});
+
+test('Shift-drag constrains a selected object and Shift-click still toggles the selection', async ({ page }) => {
+  await activateTool(page, 'rect');
+  await dragBetween(page, await worldPoint(page, 100, 100), await worldPoint(page, 200, 160), { steps: 3 });
+  await activateTool(page, 'select');
+
+  // Shift is pressed before pointer-down on an already selected object: this
+  // must start a constrained move instead of removing it from the selection.
+  const from = await worldPoint(page, 150, 130);
+  const target = await worldPoint(page, 250, 155);
+  await page.keyboard.down('Shift');
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(target.x, target.y, { steps: 5 });
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+
+  const moved = await readSelectedShape(page);
+  expect(moved).not.toBeNull();
+  expect(moved.geometry.y).toBeCloseTo(100, 6);
+  expect(moved.geometry.x).toBeGreaterThan(200);
+
+  await page.keyboard.press('Control+z');
+  await page.mouse.click(from.x, from.y);
+
+  // A Shift-click that never drags keeps its selection meaning.
+  const before = await page.evaluate(() => window.vectorizeEditor.store.selection.peek().length);
+  expect(before).toBe(1);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(from.x, from.y);
+  await page.keyboard.up('Shift');
+  const after = await page.evaluate(() => window.vectorizeEditor.store.selection.peek().length);
+  expect(after).toBe(0);
+  await expect(page.locator('#editor-canvas .sel-outline')).toBeHidden();
+});
+
+test('Shift constrains a Bezier handle direction while keeping its length', async ({ page }) => {
+  const document = {
+    id: 'shift-handle-document',
+    name: 'Shift handle editing',
+    width: 640,
+    height: 480,
+    layers: [{
+      id: 'shift-handle-layer',
+      name: 'Layer 1',
+      visible: true,
+      shapes: [{
+        id: 'shift-handle-path',
+        kind: 'path',
+        name: 'Shift handle path',
+        visible: true,
+        style: { fill: null, stroke: '#1e3a8a', strokeWidth: 3, opacity: 1 },
+        geometry: { closed: false, points: [{ x: 100, y: 150 }, { x: 250, y: 150 }, { x: 400, y: 150 }] },
+      }],
+    }],
+  };
+  await page.locator('#open-document-input').setInputFiles({
+    name: 'shift-handle.vectorize.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(document)),
+  });
+
+  await activateTool(page, 'anchor');
+  const anchor = await worldPoint(page, 250, 150);
+  const freeHandle = await worldPoint(page, 300, 130);
+  await page.mouse.move(anchor.x, anchor.y);
+  await page.mouse.down();
+  await page.mouse.move(freeHandle.x, freeHandle.y, { steps: 3 });
+  const curved = await page.locator('#editor-canvas [data-id="shift-handle-path"]').getAttribute('d');
+  expect(curved).toContain(' C ');
+
+  await page.keyboard.down('Shift');
+  const snappedHandle = await worldPoint(page, 301, 131);
+  await page.mouse.move(snappedHandle.x, snappedHandle.y, { steps: 2 });
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+
+  const shape = await readSelectedShape(page);
+  const edited = shape.geometry.points[1];
+  // The last drag delta (51, 19) sets the length while the direction snaps to 0.
+  expect(edited.outHandle.y).toBeCloseTo(edited.y, 6);
+  expect(edited.outHandle.x - edited.x).toBeCloseTo(Math.hypot(51, 19), 0);
+  // The mirrored partner stays opposite and also axis aligned.
+  expect(edited.inHandle.y).toBeCloseTo(edited.y, 6);
+  expect(edited.inHandle.x).toBeLessThan(edited.x);
+
+  await page.keyboard.press('Control+z');
+  const restored = await page.locator('#editor-canvas [data-id="shift-handle-path"]').getAttribute('d');
+  expect(restored).not.toContain(' C ');
+});
+

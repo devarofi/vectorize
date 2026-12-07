@@ -730,7 +730,7 @@ The interaction UX contract is now centralized instead of being reimplemented in
 - [x] Rotate one or multiple selected objects around the aggregate selection center.
 - [x] Render a realtime SVG transform preview without mutating document geometry during pointer movement.
 - [x] Commit the final rotation once on pointer-up; undo/redo treats the complete gesture as one operation.
-- [x] Hold Shift during rotation to snap to 15-degree increments.
+- [x] Hold Shift during rotation to snap to 45-degree increments (superseded the original 15-degree rule in the Shift modifier release).
 - [x] Escape / pointer cancellation discards the preview and leaves the document unchanged.
 - [x] Show a grab cursor when hovering the rotation grip.
 - [ ] Browser and Node tests are added in this commit; awaiting the user's local test run.
@@ -740,6 +740,20 @@ The interaction UX contract is now centralized instead of being reimplemented in
 
 - [x] When a shape changes its SVG element type (for example, `rect` to editable `path` during rotation), remove the old SVG node before registering the replacement.
 - [x] Browser regression asserts exactly one canvas node remains for the object after rotation and after undo, preventing stale duplicate `data-id` nodes.
+
+
+## 16. Shift modifier gestures — 2026-12-02
+
+- [x] Add one pure constraint module (`src/core/constraints.js`) shared by every Shift gesture, so preview and commit always compute the same result.
+- [x] Rotate: Shift snaps the gesture to 45° increments with symmetric ties; preview and committed geometry are identical.
+- [x] Draw: Shift produces a square Rectangle, a circular Ellipse and a 45° Line, in every drag quadrant.
+- [x] Move: Shift snaps the selection displacement to the nearest 45° while preserving its length; toggling Shift mid-drag never accumulates deltas.
+- [x] Shift-click resolution: the add/remove toggle now resolves on pointer-up, so a Shift-drag that starts on an already selected object moves it along a 45° axis instead of deselecting it.
+- [x] Bézier handles: Shift snaps the dragged handle direction to 45° and keeps its length; Alt still mirrors the snapped handle.
+- [x] Keep the existing Shift-click/Shift-marquee additive selection, Shift+Arrow ×10 nudge and Shift-resize aspect lock.
+- [x] Document the behavior in the Help ▸ Keyboard shortcuts dialog and in the tool coverage matrix.
+- [x] Tests: `tests/unit/constraints.test.js` (11 tests) plus five Playwright gesture tests; full run **233 Node / 47 browser** green.
+- [ ] Deferred: Shift-click color swatch → stroke, user-configurable increments, and Shift rules for tools without a defined rule.
 
 
 ## 15. P0/P1 implementation foundations — 2026-12-01

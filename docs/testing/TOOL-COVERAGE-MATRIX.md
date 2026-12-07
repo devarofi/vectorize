@@ -225,8 +225,28 @@ New tests added:
 
 - Rotation grip is offset 28 screen pixels above the selection bounds and its hit target remains zoom-invariant.
 - Realtime preview rotates all selected SVG nodes around the aggregate selection center; the document remains unchanged until pointer-up.
-- Shift snaps the total gesture angle to 15° increments. Pointer cancellation discards the preview.
+- Shift snaps the total gesture angle to 45° increments (changed from 15° by the Shift modifier release). Pointer cancellation discards the preview.
 - Unit/integration and browser regression tests are present and verified green on 2026-12-01.
+
+
+### Shift modifier gestures — 2026-12-02
+
+All Shift behavior shares one pure helper module (`src/core/constraints.js`) so the realtime preview and the committed geometry can never disagree. See [Shift Modifier implementation plan](../architecture/05-SHIFT-MODIFIER-PLAN.md).
+
+| Gesture | Shift behavior | Evidence |
+|---|---|---|
+| Rotate a selection (rotation grip) | Gesture angle snaps to the nearest 45°; ties go away from zero; preview angle equals the committed angle | `tests/unit/constraints.test.js`; browser *Shift rotation snaps to 45 degree steps in the preview and the committed geometry* |
+| Rectangle / rounded rectangle | Drag becomes a square in every quadrant | browser *Shift draws a square rectangle, a circular ellipse and a 45 degree line* |
+| Ellipse | Drag becomes a circle | same browser test |
+| Line | Direction snaps to the nearest 45° from the start point, length preserved | same browser test |
+| Move selection | Displacement from the pointer-down origin snaps to the nearest 45° with its length preserved; toggling Shift mid-drag re-derives the delta. A Shift-drag starting on an already selected object moves it instead of deselecting, because the toggle only resolves on pointer-up | browser *Shift move keeps the drag length on the nearest 45 degree direction* and *Shift-drag constrains a selected object and Shift-click still toggles the selection* |
+| Bézier handle drag | Handle direction snaps to 45° with its length preserved; Alt still mirrors the snapped handle | browser *Shift constrains a Bezier handle direction while keeping its length* |
+| Click / marquee | Adds to the selection instead of replacing it | group/ungroup and contextual-taskbar browser tests |
+| Arrow keys | Nudges 10 document units instead of 1 | keyboard nudge path; documented in the Help ▸ Keyboard shortcuts dialog |
+| Transform-handle resize | Keeps the aspect ratio (Vectorize's chosen behavior, unchanged) | resize gesture tests |
+
+Explicitly not covered: Shift-clicking a color swatch to target stroke, configurable increments, and Shift constraints for tools that have no defined rule. Those remain deferred in the plan document.
+
 
 
 ## 5. P0/P1 hierarchy and path-editing coverage — 2026-12-01

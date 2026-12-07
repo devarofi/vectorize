@@ -19,6 +19,7 @@ import { createRect, createEllipse, createLine, createPath, createText, rectFrom
 import { boxFromCorners, resizeBox, snapToGrid } from '../utils/geometry.js';
 import { hitTest, shapesInMarquee, pickHandle, pickRotationHandle, HANDLE_CURSORS } from '../core/hitTest.js';
 import { screenToWorld, wheelZoomFactor } from '../core/viewport.js';
+import { snapAngle, constrainDirection, squareDelta, SHIFT_ROTATE_STEP } from '../core/constraints.js';
 import * as store from '../store/editorStore.js';
 import { getToolProfile } from './toolProfiles.js';
 import { InteractionFeedback } from './interactionFeedback.js';
@@ -91,6 +92,48 @@ export class InteractionController {
     if (!profile.snapping) return p;
     const g = store.gridSize.peek();
     return { x: snapToGrid(p.x, g), y: snapToGrid(p.y, g) };
+  }
+
+  /**
+   * Apply the Shift constraint of a drawing gesture.
+   *
+   * rect/roundRect -> square, ellipse -> circle, line -> 45 degree direction.
+   * Everything else (polygon, star, grids, ...) keeps the free drag. The same
+   * helper runs for the live preview and for the commit, so the shape that is
+   * previewed is exactly the shape that is added.
+   */
+  #constrainDraw(gesture, point, shiftKey) {
+    if (!shiftKey) return point;
+    const delta = { x: point.x - gesture.start.x, y: point.y - gesture.start.y };
+    if (gesture.kind === 'line') {
+      const direction = constrainDirection(delta);
+      return { x: gesture.start.x + direction.x, y: gesture.start.y + direction.y };
+    }
+    if (gesture.kind === 'rect' || gesture.kind === 'roundRect' || gesture.kind === 'ellipse') {
+      const square = squareDelta(delta);
+      return { x: gesture.start.x + square.x, y: gesture.start.y + square.y };
+    }
+    return point;
+  }
+
+  /**
+   * Apply the Shift constraint of a move gesture: the selection travels along
+   * the nearest 45 degree direction by the length of the pointer displacement
+   * (distance preserving, like Illustrator).
+   */
+  #constrainMove(gesture, point, shiftKey) {
+    const delta = { x: point.x - gesture.origin.x, y: point.y - gesture.origin.y };
+    return shiftKey ? constrainDirection(delta) : delta;
+  }
+
+  /**
+   * Apply the Shift constraint to a Bézier handle drag: the handle keeps its
+   * distance from the anchor while its direction snaps to 45 degree steps.
+   */
+  #constrainHandle(gesture, anchor, point, shiftKey) {
+    if (!shiftKey || !gesture.handle) return point;
+    const direction = constrainDirection({ x: point.x - anchor.x, y: point.y - anchor.y });
+    return { x: anchor.x + direction.x, y: anchor.y + direction.y };
   }
 
   /* ---------------------------------------------------------------- */
@@ -425,8 +468,15 @@ export class InteractionController {
       const hitPath = findShape(doc, hit.id)?.path || [];
       const hitBelongsToSelectedGroup = selIds.some((id) => hitPath.includes(id));
       if (additive) {
-        ids = ids.includes(hit.id) ? ids.filter((i) => i !== hit.id) : [...ids, hit.id];
-        store.select(ids);
+        if (ids.includes(hit.id)) {
+          // Shift-click removes the object from the selection, but Shift-drag
+          // moves it along a 45 degree axis. Keep it selected for now and let
+          // pointer-up decide (see g.shiftSelect / g.wasSelected / g.nowSelected).
+          ids = ids.slice();
+        } else {
+          ids = [...ids, hit.id];
+          store.select(ids);
+        }
       } else if (hitBelongsToSelectedGroup) {
         ids = selIds.slice();
       } else if (!ids.includes(hit.id)) {
@@ -435,7 +485,14 @@ export class InteractionController {
       }
       if (ids.length) {
         store.beginTransformGesture();
-        this.gesture = { mode: 'move', profile: this.activeProfile, ids, origin: point, moved: false };
+        // Shift+click toggles selection, but Shift+drag constrains the move.
+        // Which one it is can only be known on pointer-up, so remember the
+        // toggle candidate and apply it only when no drag happened.
+        this.gesture = {
+          mode: 'move', profile: this.activeProfile, ids, origin: point, moved: false,
+          shiftSelect: additive, wasSelected: selIds.includes(hit.id), nowSelected: store.selection.peek().includes(hit.id),
+          toggledId: hit.id,
+        };
       }
       return;
     }
@@ -548,7 +605,8 @@ export class InteractionController {
         break;
       }
       case 'anchor-edit': {
-        const position = this.#world(e);
+        const anchor = g.originalPoints[g.index];
+        const position = this.#constrainHandle(g, anchor, this.#world(e), e.shiftKey);
         g.points = g.handle
           ? moveAnchorHandle(g.originalPoints, g.index, g.handle, position, { mirrored: g.mirrored || e.altKey })
           : moveAnchor(g.originalPoints, g.index, position);
@@ -558,8 +616,7 @@ export class InteractionController {
       }
       case 'move': {
         const p = this.#snap(this.#world(e), g.profile);
-        const dx = p.x - g.origin.x;
-        const dy = p.y - g.origin.y;
+        const { x: dx, y: dy } = this.#constrainMove(g, p, e.shiftKey);
         if (Math.abs(dx) + Math.abs(dy) > 1e-9) g.moved = true;
         const vp = store.viewport.peek();
         this.#queuePreview(g.ids, dx * vp.scale, dy * vp.scale);
@@ -569,7 +626,9 @@ export class InteractionController {
         const p = this.#world(e);
         const current = Math.atan2(p.y - g.center.y, p.x - g.center.x);
         let degrees = (current - g.startAngle) * 180 / Math.PI;
-        if (e.shiftKey) degrees = Math.round(degrees / 15) * 15;
+        // Shift snaps to 45 degree steps (Illustrator behaviour); the committed
+        // angle uses the very same helper so preview and result always agree.
+        if (e.shiftKey) degrees = snapAngle(degrees, SHIFT_ROTATE_STEP);
         g.angle = degrees;
         store.previewRotation(g.ids, g.center, degrees);
         this.renderer.render();
@@ -607,7 +666,7 @@ export class InteractionController {
         break;
       }
       case 'create': {
-        g.current = this.#snap(this.#world(e), g.profile);
+        g.current = this.#constrainDraw(g, this.#snap(this.#world(e), g.profile), e.shiftKey);
         const box = boxFromCorners(g.start, g.current);
         this.feedback.showGeometry(g.kind, box, g.start, g.current, g.profile);
         break;
@@ -710,9 +769,17 @@ export class InteractionController {
         break;
 
       case 'move': {
+        if (g.shiftSelect && g.wasSelected && g.nowSelected && !g.moved) {
+          // A Shift-click that never turned into a drag keeps its selection
+          // meaning: remove the object instead of moving it.
+          this._pendingPreview = null;
+          store.endTransformGesture(null);
+          store.select(g.ids.filter((id) => id !== g.toggledId));
+          this.renderer.render();
+          break;
+        }
         const p = this.#snap(this.#world(e), g.profile);
-        const dx = p.x - g.origin.x;
-        const dy = p.y - g.origin.y;
+        const { x: dx, y: dy } = this.#constrainMove(g, p, e.shiftKey);
         this._pendingPreview = null; // drop queued frames; commit is final
         store.endTransformGesture((draft, markChanged) => {
           if (!g.moved || (dx === 0 && dy === 0)) return;
@@ -730,7 +797,7 @@ export class InteractionController {
         const p = this.#world(e);
         const current = Math.atan2(p.y - g.center.y, p.x - g.center.x);
         let finalAngle = (current - g.startAngle) * 180 / Math.PI;
-        if (e.shiftKey) finalAngle = Math.round(finalAngle / 15) * 15;
+        if (e.shiftKey) finalAngle = snapAngle(finalAngle, SHIFT_ROTATE_STEP);
         g.angle = finalAngle;
         store.endTransformGesture((draft, markChanged) => {
           if (Math.abs(g.angle) < 1e-6) return;
@@ -786,6 +853,7 @@ export class InteractionController {
       }
       case 'create': {
         this.feedback.hideGeometry();
+        g.current = this.#constrainDraw(g, g.current, e.shiftKey);
         const b = boxFromCorners(g.start, g.current);
         let shape = null;
         if (b.width >= MIN_CREATE_SIZE && b.height >= MIN_CREATE_SIZE) {

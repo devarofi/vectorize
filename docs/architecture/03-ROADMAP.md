@@ -83,7 +83,7 @@ Tasks:
 - [ ] Add align and distribute.
 - [ ] Add robust object ordering and layer operations.
 - [ ] Add stroke caps, joins, dash arrays, fill rules.
-- [ ] Add transform controls and modifier-key behavior.
+- [x] Add transform controls and modifier-key behavior; see [Shift Modifier implementation plan](./05-SHIFT-MODIFIER-PLAN.md).
 - [ ] Add snapping to grid, guides, artboard, and object geometry.
 
 Acceptance:
