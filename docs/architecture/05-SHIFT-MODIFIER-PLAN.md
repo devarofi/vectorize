@@ -127,6 +127,28 @@
 
 **Exit criteria:** all implemented Shift behaviors have automated coverage, exact test output is recorded, docs distinguish supported behavior from deferred work, and the app builds.
 
+**Recorded results — browser re-verification (2026-12-03, built-in preview browser):**
+
+Re-ran the Shift behaviour checklist live in the preview browser (`http://127.0.0.1:5173/editor`, 1280×800 viewport, fit zoom 55–61.6%) with real pointer/key events plus a fresh reload per batch so a stale viewport could not skew coordinates. **19/19 checks passed:**
+
+| Behaviour | Live evidence |
+|---|---|
+| Rectangle + Shift | `180×180` square starting exactly at the pointer-down corner (`x=150, y=150`); ghost preview in world units equals the commit; negative-quadrant drag stays `80×80` |
+| Ellipse + Shift | `rx = ry = 70`, same drag without Shift stays `140×60` |
+| Line + Shift | `dy = 0`, length `123.69` = drag length (`123.693`) |
+| Rotation + Shift | free drag previews/commits `≈48°`; Shift drag previews `45°` and commits `rotation: 45` with the shape converted to a path; one Ctrl+Z restores the plain rectangle |
+| Group rotation + Shift | two-object selection rotates `[45, 45]`, a single Ctrl+Z clears both |
+| Move + Shift | preview `|dx| = |dy|`, commit `92.04/92.04` on the 45° axis with the drag length kept; one undo restores exactly; the same drag without Shift stays proportional (`70/39` px → world) |
+| Shift-click | selected object `1 → 0`, plain click re-selects; Shift-drag keeps the selection |
+| Marquee / empty canvas + Shift | selection preserved (`1 → 1`) |
+| Escape | cancels a Shift move and a Shift rotation with no artwork and no history entry |
+| Bézier handle + Shift | free handle `-18.2°`, Shift handle lands on a 45° multiple with its length kept |
+| Resize handle + Shift | drag `150×100` box by `+60/+80` px keeps the aspect ratio |
+| Nudge | `Arrow` = 1 unit, `Shift+Arrow` = 10 units |
+| Toolbar path | drawing through the real toolbar button shows `x=250 y=180 w=180 h=180` in the Transform panel and `180×180` on the SVG node |
+
+Console during the whole pass: no JS errors, only the pre-existing `The specified value "—" cannot be parsed` warnings from the empty transform inputs. `npx playwright test` (headless) → **47 passed**; `npx playwright test --headed --workers=1` → **22 passed**.
+
 **Recorded results (2026-12-02, final run after the Shift-click/Shift-drag fix):** `npm test` → **233 pass / 0 fail** (222 baseline + 11 new constraint tests). `npm run test:browser` → **47 passed** (42 baseline + 5 new Shift tests). `npm run build` → succeeds. Manual check in the built-in preview browser at the fit zoom (61.6% of the 1280×800 artboard) using real pointer events: a Shift drag on the rotation grip previews `40°` freely and `45°` once Shift is held (committed `rotation: 45`, one undo back to the plain rectangle), rectangle/ellipse draw square/circular, the line snaps horizontal with its length preserved, a Shift move on an already selected object previews an equal `dx`/`dy` and commits along the 45° axis, and a Shift Bézier handle drag commits a 45° handle (`atan2 = 45.0°`) while Alt keeps mirroring. Shift-click on an already selected object still removes it from the selection and Escape mid-drag leaves no artwork. Not re-measured at 100% zoom in this session.
 
 ## Acceptance test matrix
