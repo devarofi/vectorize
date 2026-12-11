@@ -16,6 +16,8 @@ import { worldHandleAnchors } from '../core/hitTest.js';
 import { regionKeyOf } from '../core/regions.js';
 import { fmt } from '../utils/format.js';
 import { screenToWorld, worldToScreen } from '../core/viewport.js';
+import { chromeHaloAttrs, haloClassFor, syncOverlayHalos } from './overlayContrast.js';
+import { isHighChromeContrast } from '../ui/chromeContrast.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const HANDLE_SIZE = 8; // screen px
@@ -51,22 +53,27 @@ export class SvgRenderer {
     this.svg.append(this.defs, this.artboardRect, this.sceneRoot, this.overlayRoot);
 
     this.overlay = {
-      outline: el('rect', { class: 'sel-outline', fill: 'none', stroke: '#7dd3fc', 'stroke-width': 1, visibility: 'hidden' }),
+      // Every glyph below is two-tone: a live colour with a dark halo painted
+      // under it (paint-order: stroke), so it survives white art and dark canvas.
+      outline: el('rect', { class: haloClassFor('sel-outline'), fill: 'none', stroke: '#7dd3fc', 'stroke-width': 1, visibility: 'hidden', ...chromeHaloAttrs() }),
       handles: {},
       rotationControls: el('g', { class: 'rotation-controls', 'pointer-events': 'none', display: 'none' }),
       rotationStem: el('line', { class: 'rotation-stem' }),
       rotationHandle: el('circle', { class: 'rotation-handle', r: 5, visibility: 'visible' }),
-      ghost: el('rect', { class: 'ghost ghost-rect', visibility: 'hidden' }),
-      ghostEllipse: el('ellipse', { class: 'ghost ghost-ellipse', visibility: 'hidden' }),
-      ghostLine: el('line', { class: 'ghost ghost-line', visibility: 'hidden' }),
-      ghostPath: el('path', { class: 'ghost ghost-path ghost-path-open', visibility: 'hidden' }),
-      marquee: el('rect', { class: 'marquee', fill: 'rgba(125,211,252,.12)', stroke: '#7dd3fc', 'stroke-width': 1, 'stroke-dasharray': '3 3', visibility: 'hidden' }),
+      ghost: el('rect', { class: haloClassFor('ghost ghost-rect'), visibility: 'hidden', ...chromeHaloAttrs() }),
+      ghostEllipse: el('ellipse', { class: haloClassFor('ghost ghost-ellipse'), visibility: 'hidden', ...chromeHaloAttrs() }),
+      ghostLine: el('line', { class: haloClassFor('ghost ghost-line'), visibility: 'hidden', ...chromeHaloAttrs() }),
+      ghostPath: el('path', { class: haloClassFor('ghost ghost-path ghost-path-open'), visibility: 'hidden', ...chromeHaloAttrs() }),
+      marquee: el('rect', { class: haloClassFor('marquee'), fill: 'rgba(125,211,252,.12)', stroke: '#7dd3fc', 'stroke-width': 1, 'stroke-dasharray': '3 3', visibility: 'hidden', ...chromeHaloAttrs() }),
       penPath: el('polyline', { class: 'pen-preview', visibility: 'hidden' }),
       penAnchors: el('g', { class: 'pen-anchors' }),
       penCursor: el('circle', { class: 'pen-cursor', r: 4, visibility: 'hidden' }),
       anchors: el('g', { class: 'interaction-anchors', 'pointer-events': 'none' }),
       guides: el('g', { class: 'interaction-guides', 'pointer-events': 'none' }),
-      brushCursor: el('circle', { class: 'brush-cursor', fill: 'rgba(59,130,246,.08)', stroke: '#3b82f6', 'stroke-width': 1, visibility: 'hidden', 'pointer-events': 'none' }),
+      // Raster-brush footprint: blue core + mid-grey halo so the ring is visible
+      // on white, dark and coloured artwork (same two-tone scheme as chrome).
+      brushCursor: el('circle', { class: 'brush-cursor', fill: 'rgba(59,130,246,.08)', stroke: '#3b82f6', 'stroke-width': 1, visibility: 'hidden', 'pointer-events': 'none', ...chromeHaloAttrs() }),
+      brushCursorRing: el('circle', { class: 'brush-cursor-ring', visibility: 'hidden', 'pointer-events': 'none' }),
       dimensions: el('text', { class: 'interaction-dimensions', 'text-anchor': 'middle', visibility: 'hidden', 'pointer-events': 'none' }),
       regions: el('g', { class: 'region-previews', 'pointer-events': 'none' }),
     };
@@ -78,12 +85,13 @@ export class SvgRenderer {
         class: `handle handle-${name}`,
         width: HANDLE_SIZE, height: HANDLE_SIZE,
         fill: '#ffffff', stroke: '#0284c7', 'stroke-width': 1,
-        'data-handle': name,
+        'data-handle': name, ...chromeHaloAttrs(),
       });
       this.overlay.handles[name] = h;
       this.handleGroup.append(h);
     }
     this.pathEditingRoot = el('g', { class: 'path-editing-anchors', 'pointer-events': 'none' });
+    this.overlayRoot.prepend(this.overlay.brushCursorRing);
     this.overlayRoot.append(this.overlay.outline, this.handleGroup, this.overlay.rotationControls, this.overlay.ghost, this.overlay.ghostEllipse, this.overlay.ghostLine, this.overlay.ghostPath, this.overlay.marquee, this.overlay.penPath, this.overlay.penAnchors, this.overlay.penCursor, this.overlay.guides, this.overlay.anchors, this.overlay.brushCursor, this.overlay.dimensions, this.overlay.regions, this.pathEditingRoot);
   }
 
@@ -108,7 +116,9 @@ export class SvgRenderer {
     );
     this.svg.setAttribute('viewBox', `0 0 ${vp.width} ${vp.height}`);
 
-    // Artboard backdrop.
+    // Artboard backdrop: a user preference (never artwork), applied inline so a
+    // dark or coloured backdrop can make light artwork visible again.
+    this.artboardRect.style.fill = this.store.artboardBackground?.peek?.() || '#ffffff';
     this.artboardRect.setAttribute('width', doc.width);
     this.artboardRect.setAttribute('height', doc.height);
     this.artboardRect.setAttribute('transform',
@@ -141,6 +151,9 @@ export class SvgRenderer {
     const overlayOffset = preview && preview.ids.length ? { x: preview.dx, y: preview.dy } : null;
     this.#renderOverlay(doc, vp, selected, overlayOffset, resizePreview, rotationPreview);
     this.#renderPathEditing(doc, vp, selected, pathEditPreview);
+
+    // Chrome contrast: every halo above is repainted from the live preference.
+    syncOverlayHalos(this.overlayRoot, { high: isHighChromeContrast() });
   }
 
   /* ---------------------------------------------------------------- */
@@ -497,7 +510,7 @@ export class SvgRenderer {
   showCornerWidget(knob, corner) {
     if (!this._cornerWidget) {
       const stem = el('line', { class: 'corner-widget-stem', stroke: '#0284c7', 'stroke-width': 1.25, 'stroke-dasharray': '3 2' });
-      const knobNode = el('circle', { class: 'corner-widget', r: 6, fill: '#ffffff', stroke: '#0284c7', 'stroke-width': 1.5 });
+      const knobNode = el('circle', { class: haloClassFor('corner-widget'), r: 6, fill: '#ffffff', stroke: '#0284c7', 'stroke-width': 1.5, ...chromeHaloAttrs() });
       const group = el('g', { class: 'corner-widget-group', 'pointer-events': 'none' });
       group.append(stem, knobNode);
       this.overlayRoot.append(group);
@@ -589,7 +602,7 @@ export class SvgRenderer {
         }
       }
       path.setAttribute('d', d.trim());
-      path.setAttribute('class', closed ? 'ghost ghost-path' : 'ghost ghost-path ghost-path-open');
+      path.setAttribute('class', haloClassFor(closed ? 'ghost ghost-path' : 'ghost ghost-path ghost-path-open'));
       path.setAttribute('visibility', 'visible');
       return;
     }
@@ -662,7 +675,7 @@ export class SvgRenderer {
       for (const point of pointsWorld) {
         const p = toScreen(point);
         this.overlay.penAnchors.append(el('circle', {
-          class: 'pen-anchor', cx: fmt(p.x), cy: fmt(p.y), r: 3.5,
+          class: haloClassFor('pen-anchor'), cx: fmt(p.x), cy: fmt(p.y), r: 3.5, ...chromeHaloAttrs(),
         }));
       }
     }
@@ -692,13 +705,13 @@ export class SvgRenderer {
           if (!point[key]) continue;
           const h = worldToScreen(vp, point[key]);
           nodes.push(el('line', { x1: fmt(p.x), y1: fmt(p.y), x2: fmt(h.x), y2: fmt(h.y), class: 'anchor-handle-line' }));
-          nodes.push(el('circle', { cx: fmt(h.x), cy: fmt(h.y), r: 3, class: 'anchor-handle' }));
+          nodes.push(el('circle', { cx: fmt(h.x), cy: fmt(h.y), r: 3, class: haloClassFor('anchor-handle'), ...chromeHaloAttrs() }));
         }
       }
       nodes.push(el('circle', {
         cx: fmt(p.x), cy: fmt(p.y), r: index === activeIndex ? 5 : 3.5,
         class: index === activeIndex ? 'anchor-point anchor-point-active' : 'anchor-point',
-        'data-anchor-index': index,
+        'data-anchor-index': index, ...chromeHaloAttrs(),
       }));
     });
     this.overlay.anchors.replaceChildren(...nodes);
@@ -733,14 +746,24 @@ export class SvgRenderer {
   showBrushCursor(worldPoint, worldRadius) {
     const vp = this.store.viewport.peek();
     const point = worldToScreen(vp, worldPoint);
+    // `non-scaling-stroke` keeps the stroke 1 CSS px, so the radius is screen px.
+    const radius = fmt(Math.max(6, worldRadius * vp.scale));
     this.overlay.brushCursor.setAttribute('cx', fmt(point.x));
     this.overlay.brushCursor.setAttribute('cy', fmt(point.y));
-    this.overlay.brushCursor.setAttribute('r', fmt(Math.max(1, worldRadius * vp.scale)));
+    this.overlay.brushCursor.setAttribute('r', radius);
     this.overlay.brushCursor.setAttribute('visibility', 'visible');
+    // Opaque twin of the ring, drawn underneath by paint-order: stroke; it
+    // keeps the footprint visible when the blue core lands on blue artwork.
+    const ring = this.overlay.brushCursorRing;
+    ring.setAttribute('cx', fmt(point.x));
+    ring.setAttribute('cy', fmt(point.y));
+    ring.setAttribute('r', radius);
+    ring.setAttribute('visibility', 'visible');
   }
 
   hideBrushCursor() {
     this.overlay.brushCursor.setAttribute('visibility', 'hidden');
+    this.overlay.brushCursorRing.setAttribute('visibility', 'hidden');
   }
 
   /**

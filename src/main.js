@@ -9,6 +9,15 @@ import { toolFamilies, findTool, currentToolOfFamily, toolFamilyOf } from './eng
 import { buildContextualActions, selectionDescriptor } from './engine/contextualActions.js';
 import { escapeHtml } from './utils/html.js';
 import { exportSvg } from './core/svgExport.js';
+import {
+  getChromeContrast,
+  setChromeContrast,
+  isHighChromeContrast,
+  systemPrefersHighContrast,
+} from './ui/chromeContrast.js';
+// Late HMR of a module imported only for its side effects re-executes the whole
+// import graph (duplicating module state such as the contrast preference), so
+// keep this side-effect import first: it is in place before any edit lands.
 import './styles.css';
 
 const app = document.querySelector('#app');
@@ -126,6 +135,34 @@ function toolRailHtml() {
   ).join('');
 }
 
+/* ------------------------------------------------------------------ */
+/* View preferences shared by the View menu and the command palette.     */
+/* ------------------------------------------------------------------ */
+
+/** 'auto' → 'high' → 'normal' → 'auto' … */
+function nextChromeContrast() {
+  const mode = getChromeContrast();
+  return mode === 'auto' ? 'high' : mode === 'high' ? 'normal' : 'auto';
+}
+
+/** Apply a contrast mode and repaint right away (no other render is pending). */
+function applyChromeContrast(mode) {
+  const applied = setChromeContrast(mode);
+  renderer?.render();
+  updatePanels?.();
+  return applied;
+}
+
+/** Ask for an artboard colour; empty input keeps the current one. */
+function promptArtboardBackground() {
+  const current = store.artboardBackground.peek();
+  const answer = window.prompt(
+    'Artboard background (any CSS colour, or "none" for a transparent artboard):',
+    current,
+  );
+  return answer === null ? current : answer.trim();
+}
+
 /** Command palette entries: runnable commands with human labels (Ctrl+K). */
 const COMMAND_LIST = [
   ['select-all', 'Select all'],
@@ -181,6 +218,10 @@ const COMMAND_LIST = [
   ['fit', 'Fit canvas in window'],
   ['zoom-in', 'Zoom in'],
   ['zoom-out', 'Zoom out'],
+  ['contrast-high', 'View: high-contrast chrome (on)'],
+  ['contrast-normal', 'View: high-contrast chrome (off)'],
+  ['contrast-auto', 'View: high-contrast chrome (follow system)'],
+  ['artboard-background', 'View: artboard background…'],
   ['new', 'New document'],
   ['open', 'Open Vectorize document'],
   ['open-svg', 'Import SVG'],
@@ -387,7 +428,6 @@ function renderEditor() {
   interactions = new InteractionController({ svg, renderer });
 
   // Integration hook for scripts, tests and automation (stable API):
-  // window.vectorizeEditor = { store, exportSvg, runCommand }
   window.vectorizeEditor = { store, exportSvg, runCommand: (command) => runCommand(command) };
 
   /* ---------------------------------------------------------------- */
@@ -529,7 +569,8 @@ function renderEditor() {
     Type: [['Create text', 'unsupported-type']],
     Select: [['Select all', 'select-all'], ['Deselect', 'deselect']],
     Effect: [['Effects are not available for current geometry model', 'noop']],
-    View: [['Fit artboard', 'fit'], ['Zoom in', 'zoom-in'], ['Zoom out', 'zoom-out']],
+    // A '---*' command paints a separator instead of an item.
+    View: [['Fit artboard', 'fit'], ['Zoom in', 'zoom-in'], ['Zoom out', 'zoom-out'], ['---1', '---'], ['High-contrast chrome', 'contrast-cycle'], ['Artboard background…', 'artboard-background']],
     Window: [['Properties panel', 'panel-properties'], ['Layers panel', 'panel-layers'], ['Assets panel', 'panel-assets']],
     Help: [['Keyboard shortcuts', 'shortcuts'], ['Feature support', 'support']],
   };
@@ -596,11 +637,19 @@ function renderEditor() {
       case 'fit': store.resetView(); break;
       case 'zoom-in': store.zoom(1.25); break;
       case 'zoom-out': store.zoom(0.8); break;
+      case 'contrast-cycle': applyChromeContrast(nextChromeContrast()); break;
+      case 'contrast-auto': applyChromeContrast('auto'); break;
+      case 'contrast-high': applyChromeContrast('high'); break;
+      case 'contrast-normal': applyChromeContrast('normal'); break;
+      case 'artboard-background':
+        store.setArtboardBackground(promptArtboardBackground());
+        renderer?.render();
+        break;
       case 'panel-properties': switchPanel('properties'); break;
       case 'panel-layers': switchPanel('layers'); break;
       case 'panel-assets': switchPanel('assets'); break;
-      case 'shortcuts': alert('V Select · A Direct Selection · R Rectangle · O Ellipse · L Line · P Pen · Ctrl/Cmd+K Command palette · Enter Isolate group · Esc Exit isolation / deselect · Arrows Nudge · Ctrl/Cmd+G Group · Ctrl/Cmd+Shift+G Ungroup · Ctrl/Cmd+D Duplicate · Ctrl/Cmd+Shift+D Transform Again · Ctrl/Cmd+Shift+] Front · Ctrl/Cmd+Shift+[ Back · Ctrl/Cmd+8 Compound path · Ctrl/Cmd+Alt+7 Clipping mask · Ctrl/Cmd+2 Lock · Ctrl/Cmd+Z Undo · Ctrl/Cmd+Y Redo · Delete Remove\n\nShift: click or marquee adds to the selection · drag a rotation handle snaps to 45° · drag a rectangle/ellipse draws a square/circle · drag a line snaps to 45° · move keeps the drag length on the nearest 45° direction · drag a Bézier handle snaps its direction to 45° · drag a transform handle keeps the aspect ratio · Arrow nudges 10 units instead of 1'); break;
-      case 'support': alert('Implemented: selection, primitive drawing, transform (9 reference points, shear, repeat), appearance, layers with locking and reordering, group isolation, arrange, alignment, Boolean Pathfinder, compound paths, clipping masks and JSON/SVG export. Tools and features still marked planned are listed in the feature progress document.'); break;
+      case 'shortcuts': alert('V Select · A Direct Selection · R Rectangle · O Ellipse · L Line · P Pen · Ctrl/Cmd+K Command palette · Enter Isolate group · Esc Exit isolation / deselect · Arrows Nudge · Ctrl/Cmd+G Group · Ctrl/Cmd+Shift+G Ungroup · Ctrl/Cmd+D Duplicate · Ctrl/Cmd+Shift+D Transform Again · Ctrl/Cmd+Shift+] Front · Ctrl/Cmd+Shift+[ Back · Ctrl/Cmd+8 Compound path · Ctrl/Cmd+Alt+7 Clipping mask · Ctrl/Cmd+2 Lock · Ctrl/Cmd+Z Undo · Ctrl/Cmd+Y Redo · Delete Remove\n\nShift: click or marquee adds to the selection · drag a rotation handle snaps to 45° · drag a rectangle/ellipse draws a square/circle · drag a line snaps to 45° · move keeps the drag length on the nearest 45° direction · drag a Bézier handle snaps its direction to 45° · drag a transform handle keeps the aspect ratio · Arrow nudges 10 units instead of 1\n\nView: View menu → High-contrast chrome cycles Auto → High → Normal (os prefers-contrast is honored in Auto) · View → Artboard background paints the artboard any colour; a darker backdrop makes light artwork visible.'); break;
+      case 'support': alert('Implemented: selection, primitive drawing, transform (9 reference points, shear, repeat), appearance, layers with locking and reordering, group isolation, arrange, alignment, Boolean Pathfinder, compound paths, clipping masks, View preferences (high-contrast chrome, artboard background) and JSON/SVG export. Tools and features still marked planned are listed in the feature progress document.');; break;
       case 'unsupported-type': alert('Text layout is not implemented yet.'); break;
     }
     menuPopover.hidden = true;
@@ -681,13 +730,22 @@ function renderEditor() {
     button.addEventListener('click', () => {
       const name = button.dataset.menu;
       const items = menuItems[name] || [];
-      menuPopover.innerHTML = items.map(([label, command]) =>
-        `<button type="button" class="menu-item" data-command="${command}" ${command === 'noop' || command === 'unsupported-type' ? 'disabled' : ''}>${escapeHtml(label)}</button>`
-      ).join('');
+      menuPopover.innerHTML = items.map(([label, command]) => {
+        // Entries are [label, command]; a '---*' command paints a separator.
+        if (typeof command === 'string' && command.startsWith('---')) return '<div class="menu-separator" role="separator"></div>';
+        const disabled = command === 'noop' || command === 'unsupported-type';
+        return `<button type="button" class="menu-item" data-command="${command}" ${disabled ? 'disabled' : ''}>${escapeHtml(label)}</button>`;
+      }).join('');
       menuPopover.hidden = false;
       menuPopover.style.left = `${button.offsetLeft}px`;
       menuPopover.style.top = `${button.offsetTop + button.offsetHeight}px`;
-      menuPopover.querySelectorAll('[data-command]').forEach((item) => item.addEventListener('click', () => runCommand(item.dataset.command)));
+      // Stateful entries show their current value instead of a checkmark.
+      const contrastOn = getChromeContrast() === 'high' || (getChromeContrast() === 'auto' && isHighChromeContrast());
+      menuPopover.querySelector('[data-command="contrast-cycle"]')?.setAttribute('aria-checked', String(contrastOn));
+      menuPopover.querySelector('[data-command="artboard-background"]')?.setAttribute('aria-checked', String(store.artboardBackground.peek() !== '#ffffff'));
+      for (const item of menuPopover.querySelectorAll('[data-command]')) {
+        item.addEventListener('click', () => runCommand(item.dataset.command));
+      }
     });
   });
   addRenderListener(document, 'pointerdown', (event) => {
@@ -932,6 +990,16 @@ function renderEditor() {
   store.resetView();
   renderer.render();
   updatePanels();
+
+  // Debug/automation bridge; declared last so every command above is initialised.
+  window.vectorizeEditor = {
+    store,
+    renderer,
+    exportSvg,
+    runCommand: (command) => runCommand(command),
+    // Automation helpers reading the SAME module instance the app uses.
+    contrast: { get: getChromeContrast, set: setChromeContrast, isHigh: isHighChromeContrast, system: systemPrefersHighContrast },
+  };
 }
 
 function updatePanels() {

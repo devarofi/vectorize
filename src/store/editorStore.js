@@ -89,6 +89,38 @@ export const shapeBuilderPending = snapshotState(/** @type {{key:string,rings:{x
 /** Isolation mode target (group id). UI state — not serialised. */
 export const isolationId = stateOf(null);
 
+const ARTBOARD_BACKGROUND_KEY = 'vectorize.artboardBackground';
+const ARTBOARD_BACKGROUND_DEFAULT = '#ffffff';
+
+function loadArtboardBackground() {
+  try {
+    const saved = window.localStorage?.getItem(ARTBOARD_BACKGROUND_KEY);
+    return saved && saved.trim() ? saved.trim() : ARTBOARD_BACKGROUND_DEFAULT;
+  } catch {
+    return ARTBOARD_BACKGROUND_DEFAULT;
+  }
+}
+
+/**
+ * Artboard backdrop (CSS colour or 'transparent'). A view preference, not
+ * artwork: never serialised and never in history — but a backdrop close to the
+ * artwork colour would erase it, so this stays user-controlled.
+ */
+export const artboardBackground = stateOf(loadArtboardBackground());
+
+/** Paint the artboard; empty input restores the default white. */
+export function setArtboardBackground(color) {
+  const next = typeof color === 'string' && color.trim() ? color.trim() : ARTBOARD_BACKGROUND_DEFAULT;
+  if (artboardBackground.peek?.() === next) return next;
+  artboardBackground.setState(next);
+  try {
+    window.localStorage?.setItem(ARTBOARD_BACKGROUND_KEY, next);
+  } catch {
+    /* private mode: preference simply does not persist */
+  }
+  return next;
+}
+
 /** Reactive revision counter so computed history availability observes stack changes. */
 const historyRevision = stateOf(0);
 
