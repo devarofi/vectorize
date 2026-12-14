@@ -123,7 +123,7 @@ export const toolFamilies = [
       tool('symbolSpinner', 'Symbol Spinner Tool', '⟳', ''),
       tool('symbolStainer', 'Symbol Stainer Tool', '◒', ''),
       tool('symbolScreener', 'Symbol Screener Tool', '◐', ''),
-      tool('symbolStyler', 'Symbol Styler Tool', '✧', '', 'planned'),
+      tool('symbolStyler', 'Symbol Styler Tool', '✧', ''),
       tool('columnGraph', 'Column Graph Tool', '▥', '', 'planned'),
       tool('stackedColumnGraph', 'Stacked Column Graph Tool', '▤', '', 'planned'),
       tool('barGraph', 'Bar Graph Tool', '▤', '', 'planned'),
