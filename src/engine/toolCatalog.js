@@ -105,7 +105,7 @@ export const toolFamilies = [
       tool('reshape', 'Reshape Tool', '⌁', ''),
       tool('warp', 'Warp Tool', '〰', ''),
       tool('twirl', 'Twirl Tool', '↝', ''),
-      tool('pucker', 'Pucker Tool', '⊙', '', 'planned'),
+      tool('pucker', 'Pucker Tool', '⊙', ''),
       tool('bloat', 'Bloat Tool', '⊚', '', 'planned'),
       tool('scallop', 'Scallop Tool', '✺', '', 'planned'),
       tool('crystallize', 'Crystallize Tool', '✣', '', 'planned'),
