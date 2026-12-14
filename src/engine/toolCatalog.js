@@ -81,7 +81,7 @@ export const toolFamilies = [
     tools: [
       tool('brush', 'Paintbrush Tool', '🖉', 'B'),
       tool('blobBrush', 'Blob Brush Tool', '◩', 'Shift+B'),
-      tool('mesh', 'Mesh Tool', '▨', 'U', 'planned'),
+      tool('mesh', 'Mesh Tool', '▨', 'U'),
       tool('gradient', 'Gradient Tool', '◒', 'G'),
       tool('eyedropper', 'Eyedropper Tool', '⌾', 'I'),
       tool('livePaintBucket', 'Live Paint Bucket Tool', '▣', 'K', 'planned'),
