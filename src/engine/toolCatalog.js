@@ -54,7 +54,7 @@ export const toolFamilies = [
       tool('type', 'Type Tool', 'T', 'T'),
       tool('areaType', 'Area Type Tool', '▤', ''),
       tool('typeOnPath', 'Type on a Path Tool', 'T↝', ''),
-      tool('verticalType', 'Vertical Type Tool', 'T↕', '', 'planned'),
+      tool('verticalType', 'Vertical Type Tool', 'T↕', ''),
       tool('touchType', 'Touch Type Tool', 'T✥', '', 'planned'),
     ],
   },
