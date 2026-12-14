@@ -9,7 +9,9 @@ import { transformTools } from './transformTools.js';
 import { liquifyTools } from './liquifyTools.js';
 import { paintTools } from './paintTools.js';
 import { typeTools } from './typeTools.js';
+import { symbolTools } from './symbolTools.js';
+import { graphTools } from './graphTools.js';
 
-const families = [pathTools, transformTools, liquifyTools, paintTools, typeTools];
+const families = [pathTools, transformTools, liquifyTools, paintTools, typeTools, symbolTools, graphTools];
 
 export const EXTENSION_TOOLS = Object.assign({}, ...families);
