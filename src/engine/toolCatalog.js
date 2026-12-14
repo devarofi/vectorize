@@ -142,7 +142,7 @@ export const toolFamilies = [
     tools: [
       tool('hand', 'Hand Tool', '✋', 'H'),
       tool('zoom', 'Zoom Tool', '⌕', 'Z'),
-      tool('slice', 'Slice Tool', '▤', '', 'planned'),
+      tool('slice', 'Slice Tool', '▤', ''),
       tool('sliceSelection', 'Slice Selection Tool', '▥', '', 'planned'),
       tool('measure', 'Measure Tool', '⊹', '', 'planned'),
       tool('perspectiveGrid', 'Perspective Grid Tool', '▦', '', 'planned'),
