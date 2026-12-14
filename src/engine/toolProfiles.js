@@ -106,7 +106,7 @@ export const TOOL_PROFILES = Object.freeze({
   symbolSprayer: active('symbol', 'drag', { kind: 'brush', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
   symbolShifter: active('symbol', 'drag', { kind: 'brush', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
   symbolScruncher: active('symbol', 'drag', { kind: 'brush', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
-  symbolSizer: profile('symbol', 'drag', { kind: 'brush', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
+  symbolSizer: active('symbol', 'drag', { kind: 'brush', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
   symbolSpinner: profile('symbol', 'drag', { kind: 'brush', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
   symbolStainer: profile('symbol', 'drag', { kind: 'brush', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
   symbolScreener: profile('symbol', 'drag', { kind: 'brush', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
