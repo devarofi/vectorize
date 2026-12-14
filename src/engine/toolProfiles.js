@@ -116,7 +116,7 @@ export const TOOL_PROFILES = Object.freeze({
   barGraph: active('graph', 'click-drag', { kind: 'geometry', realtime: true, dimensions: true }, { commit: 'pointerup' }),
   stackedBarGraph: active('graph', 'click-drag', { kind: 'geometry', realtime: true, dimensions: true }, { commit: 'pointerup' }),
   lineGraph: active('graph', 'click-drag', { kind: 'geometry', realtime: true, dimensions: true }, { commit: 'pointerup' }),
-  areaGraph: profile('graph', 'click-drag', { kind: 'geometry', realtime: true, dimensions: true }, { commit: 'pointerup' }),
+  areaGraph: active('graph', 'click-drag', { kind: 'geometry', realtime: true, dimensions: true }, { commit: 'pointerup' }),
   scatterGraph: profile('graph', 'click-drag', { kind: 'geometry', realtime: true, dimensions: true }, { commit: 'pointerup' }),
   pieGraph: profile('graph', 'click-drag', { kind: 'geometry', realtime: true, dimensions: true }, { commit: 'pointerup' }),
   radarGraph: profile('graph', 'click-drag', { kind: 'geometry', realtime: true, dimensions: true }, { commit: 'pointerup' }),
