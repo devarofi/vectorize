@@ -117,7 +117,7 @@ export const toolFamilies = [
     label: 'Symbol and graph',
     tools: [
       tool('symbolSprayer', 'Symbol Sprayer Tool', '✺', ''),
-      tool('symbolShifter', 'Symbol Shifter Tool', '⇢', '', 'planned'),
+      tool('symbolShifter', 'Symbol Shifter Tool', '⇢', ''),
       tool('symbolScruncher', 'Symbol Scruncher Tool', '≋', '', 'planned'),
       tool('symbolSizer', 'Symbol Sizer Tool', '⊕', '', 'planned'),
       tool('symbolSpinner', 'Symbol Spinner Tool', '⟳', '', 'planned'),
