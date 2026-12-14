@@ -121,7 +121,7 @@ export const toolFamilies = [
       tool('symbolScruncher', 'Symbol Scruncher Tool', '≋', ''),
       tool('symbolSizer', 'Symbol Sizer Tool', '⊕', ''),
       tool('symbolSpinner', 'Symbol Spinner Tool', '⟳', ''),
-      tool('symbolStainer', 'Symbol Stainer Tool', '◒', '', 'planned'),
+      tool('symbolStainer', 'Symbol Stainer Tool', '◒', ''),
       tool('symbolScreener', 'Symbol Screener Tool', '◐', '', 'planned'),
       tool('symbolStyler', 'Symbol Styler Tool', '✧', '', 'planned'),
       tool('columnGraph', 'Column Graph Tool', '▥', '', 'planned'),
