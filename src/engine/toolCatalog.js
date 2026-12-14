@@ -125,7 +125,7 @@ export const toolFamilies = [
       tool('symbolScreener', 'Symbol Screener Tool', '◐', ''),
       tool('symbolStyler', 'Symbol Styler Tool', '✧', ''),
       tool('columnGraph', 'Column Graph Tool', '▥', ''),
-      tool('stackedColumnGraph', 'Stacked Column Graph Tool', '▤', '', 'planned'),
+      tool('stackedColumnGraph', 'Stacked Column Graph Tool', '▤', ''),
       tool('barGraph', 'Bar Graph Tool', '▤', '', 'planned'),
       tool('stackedBarGraph', 'Stacked Bar Graph Tool', '▥', '', 'planned'),
       tool('lineGraph', 'Line Graph Tool', '⌁', '', 'planned'),
