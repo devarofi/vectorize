@@ -105,7 +105,7 @@ export const TOOL_PROFILES = Object.freeze({
   perspectiveSelection: profile('perspective', 'click-drag', { kind: 'perspective-transform', realtime: true, handles: 'perspective' }, { snapping: true, commit: 'pointerup' }),
   symbolSprayer: active('symbol', 'drag', { kind: 'brush', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
   symbolShifter: active('symbol', 'drag', { kind: 'brush', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
-  symbolScruncher: profile('symbol', 'drag', { kind: 'brush', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
+  symbolScruncher: active('symbol', 'drag', { kind: 'brush', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
   symbolSizer: profile('symbol', 'drag', { kind: 'brush', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
   symbolSpinner: profile('symbol', 'drag', { kind: 'brush', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
   symbolStainer: profile('symbol', 'drag', { kind: 'brush', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
