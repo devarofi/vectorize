@@ -127,7 +127,7 @@ export const toolFamilies = [
       tool('columnGraph', 'Column Graph Tool', '▥', ''),
       tool('stackedColumnGraph', 'Stacked Column Graph Tool', '▤', ''),
       tool('barGraph', 'Bar Graph Tool', '▤', ''),
-      tool('stackedBarGraph', 'Stacked Bar Graph Tool', '▥', '', 'planned'),
+      tool('stackedBarGraph', 'Stacked Bar Graph Tool', '▥', ''),
       tool('lineGraph', 'Line Graph Tool', '⌁', '', 'planned'),
       tool('areaGraph', 'Area Graph Tool', '▧', '', 'planned'),
       tool('scatterGraph', 'Scatter Graph Tool', '⁙', '', 'planned'),
