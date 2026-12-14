@@ -767,6 +767,8 @@ test('tool flyouts support keyboard navigation, selection and Escape dismissal',
   await expect(directSelect).toBeFocused();
 
   await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('menuitemradio', { name: 'Group Selection Tool' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
   await expect(menu.getByRole('menuitemradio', { name: 'Magic Wand Tool' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(menu).toBeHidden();

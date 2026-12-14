@@ -2,9 +2,8 @@
  * Declarative inventory of every Illustrator-style toolbar tool.
  *
  * The compact rail renders one "current tool" button per family plus an
- * accessible flyout that lists the remaining tools. Planned tools (document
- * model not ready) are exposed as disabled flyout entries with an explanation
- * so they stay discoverable without cluttering the rail.
+ * accessible flyout that lists the remaining tools. A tool marked 'planned'
+ * would appear there as a disabled entry; every tool is currently ready.
  */
 
 /**
@@ -36,7 +35,7 @@ export const toolFamilies = [
     label: 'Path',
     tools: [
       tool('pen', 'Pen Tool', '✒', 'P'),
-      tool('curvature', 'Curvature Tool', '⌁', 'Shift+~', 'ready'),
+      tool('curvature', 'Curvature Tool', '⌁', 'Shift+~'),
       tool('pencil', 'Pencil Tool', '✎', 'N'),
       tool('smooth', 'Smooth Tool', '〰'),
       tool('pathEraser', 'Path Eraser Tool', '⌫', ''),
@@ -55,7 +54,7 @@ export const toolFamilies = [
       tool('areaType', 'Area Type Tool', '▤', ''),
       tool('typeOnPath', 'Type on a Path Tool', 'T↝', ''),
       tool('verticalType', 'Vertical Type Tool', 'T↕', ''),
-      tool('touchType', 'Touch Type Tool', 'T✥', ''),
+      tool('touchType', 'Touch Type Tool', 'T✥', 'Shift+T'),
     ],
   },
   {
@@ -99,11 +98,11 @@ export const toolFamilies = [
       tool('shapeBuilder', 'Shape Builder Tool', '⬡', 'Shift+M'),
       tool('freeTransform', 'Free Transform Tool', '⤢', 'E'),
       tool('rotate', 'Rotate Tool', '⟳', 'R'),
-      tool('reflect', 'Reflect Tool', '⇱', ''),
-      tool('scale', 'Scale Tool', '⤡', ''),
+      tool('reflect', 'Reflect Tool', '⇱', 'O'),
+      tool('scale', 'Scale Tool', '⤡', 'S'),
       tool('shear', 'Shear Tool', '⤧', ''),
       tool('reshape', 'Reshape Tool', '⌁', ''),
-      tool('warp', 'Warp Tool', '〰', ''),
+      tool('warp', 'Warp Tool', '〰', 'Shift+R'),
       tool('twirl', 'Twirl Tool', '↝', ''),
       tool('pucker', 'Pucker Tool', '⊙', ''),
       tool('bloat', 'Bloat Tool', '⊚', ''),
@@ -116,7 +115,7 @@ export const toolFamilies = [
     id: 'symbolGraph',
     label: 'Symbol and graph',
     tools: [
-      tool('symbolSprayer', 'Symbol Sprayer Tool', '✺', ''),
+      tool('symbolSprayer', 'Symbol Sprayer Tool', '✺', 'Shift+S'),
       tool('symbolShifter', 'Symbol Shifter Tool', '⇢', ''),
       tool('symbolScruncher', 'Symbol Scruncher Tool', '≋', ''),
       tool('symbolSizer', 'Symbol Sizer Tool', '⊕', ''),
@@ -124,7 +123,7 @@ export const toolFamilies = [
       tool('symbolStainer', 'Symbol Stainer Tool', '◒', ''),
       tool('symbolScreener', 'Symbol Screener Tool', '◐', ''),
       tool('symbolStyler', 'Symbol Styler Tool', '✧', ''),
-      tool('columnGraph', 'Column Graph Tool', '▥', ''),
+      tool('columnGraph', 'Column Graph Tool', '▥', 'J'),
       tool('stackedColumnGraph', 'Stacked Column Graph Tool', '▤', ''),
       tool('barGraph', 'Bar Graph Tool', '▤', ''),
       tool('stackedBarGraph', 'Stacked Bar Graph Tool', '▥', ''),
@@ -133,7 +132,7 @@ export const toolFamilies = [
       tool('scatterGraph', 'Scatter Graph Tool', '⁙', ''),
       tool('pieGraph', 'Pie Graph Tool', '◔', ''),
       tool('radarGraph', 'Radar Graph Tool', '◎', ''),
-      tool('artboard', 'Artboard Tool', '⌖', ''),
+      tool('artboard', 'Artboard Tool', '⌖', 'Shift+O'),
     ],
   },
   {
@@ -142,11 +141,11 @@ export const toolFamilies = [
     tools: [
       tool('hand', 'Hand Tool', '✋', 'H'),
       tool('zoom', 'Zoom Tool', '⌕', 'Z'),
-      tool('slice', 'Slice Tool', '▤', ''),
+      tool('slice', 'Slice Tool', '▤', 'Shift+K'),
       tool('sliceSelection', 'Slice Selection Tool', '▥', ''),
       tool('measure', 'Measure Tool', '⊹', ''),
-      tool('perspectiveGrid', 'Perspective Grid Tool', '▦', ''),
-      tool('perspectiveSelection', 'Perspective Selection Tool', '⌖', ''),
+      tool('perspectiveGrid', 'Perspective Grid Tool', '▦', 'Shift+P'),
+      tool('perspectiveSelection', 'Perspective Selection Tool', '⌖', 'Shift+V'),
     ],
   },
 ];

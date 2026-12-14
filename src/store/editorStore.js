@@ -25,8 +25,10 @@ import {
   translateShape,
   validateDocument,
   DEFAULT_STYLE,
+  resizeShapeToBox,
 } from '../core/document.js';
 import { HistoryManager, produceCommand } from '../core/history.js';
+import { IDENTITY, multiply } from '../core/shapeMap.js';
 import { createViewport, fitViewport, panBy, zoomAt } from '../core/viewport.js';
 import { nextId } from '../core/id.js';
 import { normalizePathPoints, moveAnchor, moveAnchorHandle, insertAnchor, removeAnchor, filletAnchor } from '../core/pathEditing.js';
@@ -412,6 +414,22 @@ function shapePointsForTransform(shape) {
 }
 function transformShapePoints(shape, transformPoint) {
   if (shape.kind === 'group') { (shape.children || []).forEach((child) => transformShapePoints(child, transformPoint)); return; }
+  if (shape.kind === 'text') {
+    // Live text stays editable: record the affine mapping as its matrix.
+    const o = transformPoint({ x: 0, y: 0 }), x = transformPoint({ x: 1, y: 0 }), y = transformPoint({ x: 0, y: 1 });
+    shape.geometry.matrix = multiply([x.x - o.x, x.y - o.y, y.x - o.x, y.y - o.y, o.x, o.y], shape.geometry.matrix || IDENTITY);
+    return;
+  }
+  if (shape.kind === 'mesh') {
+    const move = (point) => ({
+      ...transformPoint(point),
+      ...(point.inHandle ? { inHandle: transformPoint(point.inHandle) } : {}),
+      ...(point.outHandle ? { outHandle: transformPoint(point.outHandle) } : {}),
+    });
+    shape.geometry.points = shape.geometry.points.map(move);
+    shape.geometry.clip = shape.geometry.clip.map(move);
+    return;
+  }
   if (shape.kind === 'compound') {
     shape.geometry.subpaths = shape.geometry.subpaths.map((ring) => ({
       ...ring,
@@ -607,6 +625,10 @@ export function applyBoxToShape(shape, box) {
     return;
   }
   const g = shape.geometry;
+  if (shape.kind === 'mesh' || (shape.kind === 'text' && (g.matrix || g.flow))) {
+    resizeShapeToBox(shape, box);
+    return;
+  }
   switch (shape.kind) {
     case 'text': {
       const src = shapeBounds(shape);
