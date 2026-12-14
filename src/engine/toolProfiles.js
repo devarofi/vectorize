@@ -82,7 +82,7 @@ export const TOOL_PROFILES = Object.freeze({
   reflect: active('transform', 'click-drag', { kind: 'axis', realtime: true, anchors: 'pivot', guides: true }, { snapping: true, commit: 'pointerup' }),
   scale: active('transform', 'click-drag', { kind: 'transform', realtime: true, handles: 'corners', dimensions: true, guides: true }, { snapping: true, commit: 'pointerup' }),
   shear: active('transform', 'click-drag', { kind: 'transform', realtime: true, handles: 'edges', dimensions: true, guides: true }, { snapping: true, commit: 'pointerup' }),
-  reshape: profile('transform', 'click-drag', { kind: 'path-edit', realtime: true, anchors: 'selected', handles: 'bezier' }, { snapping: true, commit: 'pointerup' }),
+  reshape: active('transform', 'click-drag', { kind: 'path-edit', realtime: true, anchors: 'selected', handles: 'bezier' }, { snapping: true, commit: 'pointerup' }),
   warp: profile('deform', 'drag', { kind: 'deform', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
   twirl: profile('deform', 'drag', { kind: 'deform', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
   pucker: profile('deform', 'drag', { kind: 'deform', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
