@@ -101,7 +101,7 @@ export const toolFamilies = [
       tool('rotate', 'Rotate Tool', '⟳', 'R'),
       tool('reflect', 'Reflect Tool', '⇱', ''),
       tool('scale', 'Scale Tool', '⤡', ''),
-      tool('shear', 'Shear Tool', '⤧', '', 'planned'),
+      tool('shear', 'Shear Tool', '⤧', ''),
       tool('reshape', 'Reshape Tool', '⌁', '', 'planned'),
       tool('warp', 'Warp Tool', '〰', '', 'planned'),
       tool('twirl', 'Twirl Tool', '↝', '', 'planned'),
