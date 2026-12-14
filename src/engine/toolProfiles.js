@@ -68,7 +68,7 @@ export const TOOL_PROFILES = Object.freeze({
   gradient: active('paint', 'click-drag', { kind: 'annotator', realtime: true, anchors: 'gradient-stops', handles: 'gradient-midpoints' }, { snapping: true, commit: 'pointerup' }),
   blobBrush: active('paint', 'drag', { kind: 'stroke', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
   mesh: active('paint', 'click-drag', { kind: 'mesh', realtime: true, anchors: 'mesh-points', handles: 'mesh-handles' }, { commit: 'pointerup' }),
-  livePaintBucket: profile('paint', 'click', { kind: 'region-highlight' }, { commit: 'immediate' }),
+  livePaintBucket: active('paint', 'click', { kind: 'region-highlight' }, { commit: 'immediate' }),
   livePaintSelection: profile('paint', 'click', { kind: 'region-highlight' }, { commit: 'immediate' }),
 
   // Transform, deformation and cutting.
