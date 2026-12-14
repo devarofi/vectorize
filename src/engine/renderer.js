@@ -12,6 +12,7 @@
  */
 
 import { findShape, shapeBounds } from '../core/document.js';
+import { shapeToPath } from '../core/freeform.js';
 import { worldHandleAnchors } from '../core/hitTest.js';
 import { regionKeyOf } from '../core/regions.js';
 import { fmt } from '../utils/format.js';
@@ -286,8 +287,9 @@ export class SvgRenderer {
   }
 
   #syncShape(group, shape, vp, isSelected, preview, resizePreview, rotationPreview, liveIds = new Set(), pathEditPreview = null, selectedIds = new Set()) {
-    if (pathEditPreview?.shapeId === shape.id && shape.kind === 'path') {
-      shape = { ...shape, geometry: { ...shape.geometry, points: pathEditPreview.points } };
+    if (pathEditPreview?.shapeId === shape.id) {
+      const closed = pathEditPreview.closed ?? shape.geometry.closed;
+      shape = { ...shape, kind: 'path', geometry: { closed, points: pathEditPreview.points } };
     }
     liveIds.add(shape.id);
     let entry = this.nodes.get(shape.id);
@@ -416,8 +418,9 @@ export class SvgRenderer {
     if (!['directSelect', 'anchor', 'addAnchor', 'deleteAnchor'].includes(this.store.activeTool.peek())) return;
     for (const id of selected) {
       const shape = findShape(doc, id)?.shape;
-      if (shape?.kind !== 'path') continue;
-      const points = pathEditPreview?.shapeId === id ? pathEditPreview.points : shape.geometry.points;
+      const outline = shapeToPath(shape);
+      if (!outline) continue;
+      const points = pathEditPreview?.shapeId === id ? pathEditPreview.points : outline.points;
       points.forEach((point, index) => {
         const anchor = worldToScreen(vp, point);
         for (const handleName of ['inHandle', 'outHandle']) {
@@ -619,6 +622,19 @@ export class SvgRenderer {
     rect.setAttribute('visibility', 'visible');
   }
 
+  /** Replace the path ghost with the exact outlines about to be created. */
+  setGhostOutlines(outlines) {
+    const vp = this.store.viewport.peek();
+    const d = outlines.map(({ points, closed }) => points.map((point, index) => {
+      const p = worldToScreen(vp, point);
+      return `${index ? 'L' : 'M'} ${fmt(p.x)} ${fmt(p.y)}`;
+    }).join(' ') + (closed ? ' Z' : '')).join(' ');
+    const path = this.overlay.ghostPath;
+    const closed = outlines.every((outline) => outline.closed);
+    path.setAttribute('d', d);
+    path.setAttribute('class', haloClassFor(closed ? 'ghost ghost-path' : 'ghost ghost-path ghost-path-open'));
+  }
+
   /** Draw a true line preview between the drag start and current pointer. */
   showLineGhost(startWorld, endWorld) {
     this.overlay.ghost.setAttribute('visibility', 'hidden');
@@ -659,7 +675,7 @@ export class SvgRenderer {
   }
 
   /** Live path, fixed anchor markers, and cursor marker for the Pen tool. */
-  showPenPreview(pointsWorld, cursorWorld, { showAnchors = true, showCursor = true } = {}) {
+  showPenPreview(pointsWorld, cursorWorld, { showAnchors = true, showCursor = true, anchors = null } = {}) {
     const vp = this.store.viewport.peek();
     const toScreen = (p) => worldToScreen(vp, p);
     const pts = [...pointsWorld, cursorWorld].map((p) => {
@@ -672,7 +688,7 @@ export class SvgRenderer {
     // Rebuild the small anchor markers; these are only present during a pen gesture.
     this.overlay.penAnchors.replaceChildren();
     if (showAnchors) {
-      for (const point of pointsWorld) {
+      for (const point of anchors || pointsWorld) {
         const p = toScreen(point);
         this.overlay.penAnchors.append(el('circle', {
           class: haloClassFor('pen-anchor'), cx: fmt(p.x), cy: fmt(p.y), r: 3.5, ...chromeHaloAttrs(),

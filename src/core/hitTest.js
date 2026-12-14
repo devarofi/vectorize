@@ -6,6 +6,7 @@
  */
 
 import { shapeBounds } from './document.js';
+import { flattenPathPoints } from './booleans.js';
 import { pointInBox, distanceToSegment } from '../utils/geometry.js';
 
 const DEFAULT_TOLERANCE_PX = 6; // screen pixels, converted to world by caller
@@ -77,7 +78,7 @@ export function hitShape(shape, point, tol) {
       }
       if (g.closed && distanceToPathSegment(point, pts[pts.length - 1], pts[0]) <= strokeTol) return true;
       if (shape.style.fill && g.closed) {
-        return pointInBox(point, shapeBounds(shape), tol) && pointInPolygon(point, pts);
+        return pointInBox(point, shapeBounds(shape), tol) && pointInPolygon(point, flattenPathPoints(pts));
       }
       return false;
     }

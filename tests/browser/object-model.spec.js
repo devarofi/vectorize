@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 async function drawRect(page, x, y, w, h) {
   const box = await page.locator('#editor-canvas').boundingBox();
-  await page.keyboard.press('r');
+  await page.keyboard.press('m');
   await page.mouse.move(box.x + x, box.y + y);
   await page.mouse.down();
   await page.mouse.move(box.x + x + w, box.y + y + h);
@@ -140,9 +140,11 @@ test('Shape Builder merges clicked regions into one shape on Enter', async ({ pa
   await expect(page.locator('#status-text')).toContainText('2 region(s) queued');
   await page.keyboard.press('Enter');
   await expect(page.locator('#status-text')).toContainText('merged 2 region(s)');
-  await expect(page.locator('#layer-list .layer-object-row')).toHaveCount(1);
-  await page.keyboard.press('Control+z');
+  // The merged shape plus the untouched rest of the second rectangle.
   await expect(page.locator('#layer-list .layer-object-row')).toHaveCount(2);
+  await expect(page.locator('#editor-canvas rect[data-id]')).toHaveCount(0);
+  await page.keyboard.press('Control+z');
+  await expect(page.locator('#editor-canvas rect[data-id]')).toHaveCount(2);
 });
 
 test('Shape Builder Alt-click removes a region and Escape cancels the queue', async ({ page }) => {
@@ -165,5 +167,7 @@ test('Shape Builder Alt-click removes a region and Escape cancels the queue', as
   await page.mouse.click(box.x + 290, box.y + 250);
   await page.keyboard.up('Alt');
   await expect(page.locator('#status-text')).toContainText('region removed');
-  await expect(page.locator('#layer-list .layer-object-row')).toHaveCount(1);
+  // Both rectangles keep what is left of them.
+  await expect(page.locator('#layer-list .layer-object-row')).toHaveCount(2);
+  await expect(page.locator('#editor-canvas rect[data-id]')).toHaveCount(0);
 });

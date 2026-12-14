@@ -367,7 +367,8 @@ test('shape tools share profile-driven path ghosts and live dimension feedback',
     await expect(page.locator('#editor-canvas .ghost-path')).toHaveAttribute('d', /M/);
     await page.mouse.up();
   }
-  await expect(page.locator('#editor-canvas [data-id]')).toHaveCount(32);
+  // Each grid is one group, so it adds a wrapper node around its parts.
+  await expect(page.locator('#editor-canvas [data-id]')).toHaveCount(34);
 });
 
 test('pointer cancellation clears an in-progress shape preview without creating artwork', async ({ page }) => {

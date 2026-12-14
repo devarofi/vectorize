@@ -53,8 +53,9 @@ test('queued regions merge into one shape as a single undoable step', () => {
 
   assert.equal(store.shapeBuilderCommit(), true);
   assert.equal(store.shapeBuilderPending.peek().length, 0, 'queue is cleared after commit');
-  assert.equal(editor.document.layers[0].shapes.length, 1);
-  assert.equal(Math.round(faceArea([editor.document.layers[0].shapes[0].geometry.points])), 7500);
+  const result = editor.document.layers[0].shapes;
+  assert.equal(result.length, 3, 'the two regions that were not queued survive');
+  assert.equal(Math.round(faceArea([result.at(-1).geometry.points])), 7500);
 
   store.undo();
   assert.equal(editor.document.layers[0].shapes.length, 2, 'one undo restores both operands');
@@ -74,11 +75,8 @@ test('subtracting an unqueued region erases it from the artwork', () => {
   const overlap = faceWithArea(store.shapeBuilderRegions(), 2500);
   assert.equal(store.shapeBuilderSubtract(overlap), true);
   const shapes = editor.document.layers[0].shapes;
-  assert.equal(shapes.length, 1, 'the remaining artwork stays one shape with a hole');
-  const rings = shapes[0].kind === 'compound'
-    ? shapes[0].geometry.subpaths.map((entry) => entry.points)
-    : [shapes[0].geometry.points];
-  assert.equal(rings.length, 2, 'outer boundary plus the removed region hole');
+  assert.equal(shapes.length, 2, 'each operand keeps what is left of it');
+  assert.deepEqual(shapes.map((shape) => Math.round(faceArea([shape.geometry.points]))), [7500, 7500]);
   store.undo();
   assert.equal(editor.document.layers[0].shapes.length, 2);
 });
@@ -100,5 +98,5 @@ test('switching tools commits queued Shape Builder regions', () => {
   store.setActiveTool('select');
   assert.equal(store.activeTool.peek(), 'select');
   assert.equal(store.shapeBuilderPending.peek().length, 0);
-  assert.equal(editor.document.layers[0].shapes.length, 1, 'the queued merge committed on tool switch');
+  assert.equal(editor.document.layers[0].shapes.length, 3, 'the queued region committed and nothing else was lost');
 });

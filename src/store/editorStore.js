@@ -24,13 +24,15 @@ import {
   boundsOf,
   translateShape,
   validateDocument,
+  DEFAULT_STYLE,
 } from '../core/document.js';
 import { HistoryManager, produceCommand } from '../core/history.js';
 import { createViewport, fitViewport, panBy, zoomAt } from '../core/viewport.js';
 import { nextId } from '../core/id.js';
 import { normalizePathPoints, moveAnchor, moveAnchorHandle, insertAnchor, removeAnchor, filletAnchor } from '../core/pathEditing.js';
 import { joinPaths, offsetRing, strokeOutline, flattenPathPoints } from '../core/pathCommands.js';
-import { shapeToRings, combineRings, booleanOp, divideOperands, trimOperands, cropOperands, outlineSegments, interiorProbePoint, pointInRings } from '../core/booleans.js';
+import { shapeToRings, combineRings, booleanOp, divideOperands, trimOperands, cropOperands, outlineSegments, interiorProbePoint, pointInRings, ringComponents } from '../core/booleans.js';
+import { autoSmooth, simplifyPoints, shapeToPath, flattenOutline, dissolveFaces, capsule, distanceToTrail, resample, trailTouchesRings } from '../core/freeform.js';
 import { detectRegions, regionKeyOf } from '../core/regions.js';
 
 /* ------------------------------------------------------------------ */
@@ -66,6 +68,31 @@ export const resizePreview = stateOf(/** @type {null|{ids:string[],startBox:Obje
 /** Live rotation preview in world coordinates; never enters document history. */
 export const rotationPreview = stateOf(/** @type {null|{ids:string[],center:{x:number,y:number},angle:number}} */ (null));
 export const pathEditPreview = stateOf(null);
+
+/** Appearance applied to newly drawn artwork (the toolbar fill/stroke proxy). */
+export const currentStyle = snapshotState({
+  fill: DEFAULT_STYLE.fill, stroke: DEFAULT_STYLE.stroke, strokeWidth: DEFAULT_STYLE.strokeWidth, fillChosen: false,
+});
+
+export function setCurrentStyle(patch) {
+  const next = { ...currentStyle.peek() };
+  for (const key of ['fill', 'stroke', 'strokeWidth']) if (key in patch) next[key] = patch[key];
+  if ('fill' in patch) next.fillChosen = true;
+  currentStyle.value = next;
+}
+
+/**
+ * Style for a new object. Open artwork stays unfilled until the user picks a
+ * fill, so pencil and pen strokes do not fill in unexpectedly.
+ */
+export function newStyle({ open = false, strokeWidth } = {}) {
+  const current = currentStyle.peek();
+  return {
+    fill: open && !current.fillChosen ? null : current.fill,
+    stroke: current.stroke,
+    strokeWidth: strokeWidth ?? current.strokeWidth,
+  };
+}
 
 /** True while a pan/zoom gesture is running so panels can skip updates. */
 export const isGesturing = stateOf(false);
@@ -232,8 +259,8 @@ export function deleteSelected() {
 }
 
 /** Set transient Bézier anchor geometry without entering document history. */
-export function previewPathEdit(shapeId, points) {
-  pathEditPreview.value = { shapeId, points: normalizePathPoints(points) };
+export function previewPathEdit(shapeId, points, closed) {
+  pathEditPreview.value = { shapeId, points: normalizePathPoints(points), closed };
 }
 
 /** Commit a Direct Selection anchor/handle gesture as one undoable command. */
@@ -241,26 +268,37 @@ export function commitPathEdit(shapeId, points, label = 'Edit path anchors') {
   const normalized = normalizePathPoints(points);
   pathEditPreview.value = null;
   const current = findShape(doc.peek(), shapeId)?.shape;
-  if (current?.kind !== 'path' || JSON.stringify(current.geometry.points) === JSON.stringify(normalized)) return false;
+  const outline = shapeToPath(current);
+  if (!outline || JSON.stringify(normalizePathPoints(outline.points)) === JSON.stringify(normalized)) return false;
   transact(label, (draft) => {
     const shape = findShape(draft, shapeId)?.shape;
-    if (shape?.kind === 'path') shape.geometry.points = normalized;
+    if (!shape) return;
+    // Editing an anchor of a rectangle, ellipse or line turns it into a path.
+    if (shape.kind !== 'path') {
+      shape.kind = 'path';
+      shape.geometry = { closed: outline.closed };
+    }
+    shape.geometry.points = normalized;
   });
   return true;
 }
 
 /** Convenience commands for non-gesture path editing operations. */
+/** Editable outline of any primitive the anchor tools can work on. */
+export function pathOf(shapeId) {
+  return shapeToPath(findShape(doc.peek(), shapeId)?.shape);
+}
+
 export function insertSelectedPathAnchor(shapeId, segmentIndex, t = 0.5) {
-  const shape = findShape(doc.peek(), shapeId)?.shape;
-  if (shape?.kind !== 'path') return false;
-  commitPathEdit(shapeId, insertAnchor(shape.geometry.points, segmentIndex, t, { closed: shape.geometry.closed }), 'Add path anchor');
-  return true;
+  const outline = pathOf(shapeId);
+  if (!outline) return false;
+  return commitPathEdit(shapeId, insertAnchor(outline.points, segmentIndex, t, { closed: outline.closed }), 'Add path anchor');
 }
 export function removeSelectedPathAnchor(shapeId, index) {
-  const shape = findShape(doc.peek(), shapeId)?.shape;
-  if (shape?.kind !== 'path') return false;
-  const points = removeAnchor(shape.geometry.points, index, { closed: shape.geometry.closed });
-  if (points.length === shape.geometry.points.length) return false;
+  const outline = pathOf(shapeId);
+  if (!outline) return false;
+  const points = removeAnchor(outline.points, index, { closed: outline.closed });
+  if (points.length === outline.points.length) return false;
   commitPathEdit(shapeId, points, 'Delete path anchor');
   return true;
 }
@@ -292,6 +330,7 @@ export function movePathHandle(shapeId, index, handle, position, options) {
 
 /** Patch the style of every selected shape (one undo step). */
 export function patchSelectedStyle(patch) {
+  setCurrentStyle(patch);
   const ids = selection.peek();
   if (!ids.length) return;
   transact('Update style', (draft) => {
@@ -525,6 +564,8 @@ export function setSelectedCornerRadius(radius) {
 
 /** Swap fill and stroke independently for every selected shape. */
 export function swapSelectedFillStroke() {
+  const { fill, stroke } = currentStyle.peek();
+  setCurrentStyle({ fill: stroke, stroke: fill });
   const ids = selection.peek();
   if (!ids.length) return;
   transact('Swap fill and stroke', (draft) => {
@@ -569,13 +610,14 @@ export function applyBoxToShape(shape, box) {
       const src = shapeBounds(shape);
       const sx = src.width === 0 ? 1 : box.width / src.width;
       const sy = src.height === 0 ? 1 : box.height / src.height;
-      g.fontSize = Math.round(g.fontSize * sx);
-      if (Number.isFinite(g.letterSpacing)) g.letterSpacing = Math.round(g.letterSpacing * sx);
-      if (Number.isFinite(g.measuredWidth)) g.measuredWidth = Math.round(g.measuredWidth * sx);
+      // Point text has one size: follow whichever axis was actually dragged.
+      const scale = Math.abs(sx - 1) < 1e-6 ? sy : Math.abs(sy - 1) < 1e-6 ? sx : Math.sqrt(Math.abs(sx * sy));
+      g.fontSize = Math.max(1, Math.round(g.fontSize * scale));
+      if (Number.isFinite(g.letterSpacing)) g.letterSpacing = Math.round(g.letterSpacing * scale);
+      if (Number.isFinite(g.measuredWidth)) g.measuredWidth = Math.round(g.measuredWidth * scale);
       const width = shapeBounds({ ...shape, geometry: g }).width;
       g.x = Math.round(box.x + (g.anchor === 'middle' ? width / 2 : g.anchor === 'end' ? width : 0));
       g.y = Math.round(box.y + g.fontSize * 0.8);
-      void sy;
       break;
     }
     case 'rect': {
@@ -586,10 +628,33 @@ export function applyBoxToShape(shape, box) {
       if (Number.isFinite(g.ry)) g.ry *= Math.abs(sy);
       break;
     }
-    case 'ellipse':
-      g.cx = box.x + box.width / 2; g.cy = box.y + box.height / 2;
-      g.rx = box.width / 2; g.ry = box.height / 2;
+    case 'ellipse': {
+      const th = (g.rotation || 0) * Math.PI / 180;
+      const src = shapeBounds(shape);
+      const sx = src.width === 0 ? 1 : box.width / src.width;
+      const sy = src.height === 0 ? 1 : box.height / src.height;
+      const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+      if (Math.abs(Math.sin(th)) < 1e-9) {
+        g.rx = box.width / 2; g.ry = box.height / 2;
+      } else if (Math.abs(Math.cos(th)) < 1e-9) {
+        g.rx = box.height / 2; g.ry = box.width / 2;
+      } else if (Math.abs(sx - sy) < 1e-6) {
+        g.rx *= sx; g.ry *= sx;
+      } else {
+        // Stretching a tilted ellipse cannot be stored as cx/cy/rx/ry, so
+        // keep the exact outline as a Bézier path (affine maps are exact).
+        const outline = shapeToPath(shape);
+        const map = (p) => ({ x: box.x + (p.x - src.x) * sx, y: box.y + (p.y - src.y) * sy });
+        shape.kind = 'path';
+        shape.geometry = {
+          closed: true,
+          points: outline.points.map((p) => ({ ...map(p), inHandle: map(p.inHandle), outHandle: map(p.outHandle) })),
+        };
+        break;
+      }
+      g.cx = cx; g.cy = cy;
       break;
+    }
     case 'line': {
       const src = shapeBounds(shape);
       const sx = src.width === 0 ? 1 : box.width / src.width;
@@ -756,30 +821,37 @@ export function moveShapeZ(shapeId, dir) {
 
 
 /** Apply one Chaikin smoothing pass to selected open/closed polyline paths. */
-export function smoothSelectedPaths() {
+export function smoothSelectedPaths(options = {}) {
   const ids = selection.peek();
-  if (!ids.some((id) => {
+  const smoothable = (shape) => shape?.kind === 'path' && shape.geometry.points.length >= 3;
+  if (!ids.some((id) => smoothable(findShape(doc.peek(), id)?.shape))) return;
+  const changes = new Map();
+  for (const id of ids) {
     const shape = findShape(doc.peek(), id)?.shape;
-    return shape?.kind === 'path' && shape.geometry.points.length >= 3;
-  })) return;
+    if (!smoothable(shape)) continue;
+    const next = smoothedPoints(shape.geometry, options);
+    if (JSON.stringify(next) !== JSON.stringify(shape.geometry.points)) changes.set(id, next);
+  }
+  if (!changes.size) return;
   transact('Smooth paths', (draft) => {
-    for (const id of ids) {
-      const found = findShape(draft, id);
-      const shape = found?.shape;
-      if (shape?.kind !== 'path' || shape.geometry.points.length < 3) continue;
-      const points = shape.geometry.points;
-      const next = [];
-      if (!shape.geometry.closed) next.push(points[0]);
-      const count = shape.geometry.closed ? points.length : points.length - 1;
-      for (let i = 0; i < count; i++) {
-        const a = points[i], b = points[(i + 1) % points.length];
-        next.push({ x: a.x * 0.75 + b.x * 0.25, y: a.y * 0.75 + b.y * 0.25 });
-        next.push({ x: a.x * 0.25 + b.x * 0.75, y: a.y * 0.25 + b.y * 0.75 });
-      }
-      if (!shape.geometry.closed) next.push(points[points.length - 1]);
-      shape.geometry.points = next;
-    }
+    for (const [id, points] of changes) findShape(draft, id).shape.geometry.points = points;
   });
+}
+
+/**
+ * Smooth a whole path, or only the anchors near a brush trail. Jittery
+ * anchors are thinned first; the remaining ones gain curve handles.
+ */
+function smoothedPoints({ points, closed }, { trail = null, radius = 12, tolerance = 2.5 } = {}) {
+  const hasHandles = points.some((p) => p.inHandle || p.outHandle);
+  const near = (p) => !trail || distanceToTrail(p, trail) <= radius;
+  let next = points;
+  if (!hasHandles && !closed) {
+    const keep = new Set(simplifyPoints(points, tolerance));
+    next = points.filter((p) => keep.has(p) || !near(p));
+  }
+  const only = trail ? new Set(next.map((p, i) => (near(p) ? i : -1)).filter((i) => i >= 0)) : null;
+  return autoSmooth(next, closed, only);
 }
 
 /** Select every visible, unlocked object in the document. */
@@ -1198,6 +1270,10 @@ export function pan(dx, dy) {
 export function zoom(factor, anchorScreen) {
   const vp = viewport.peek();
   viewport.value = zoomAt(vp, anchorScreen ?? { x: vp.width / 2, y: vp.height / 2 }, factor);
+}
+
+export function zoomToBox(box) {
+  viewport.value = fitViewport(viewport.peek(), box, 24);
 }
 
 export function resetView() {
@@ -1867,20 +1943,41 @@ export function shapeBuilderCommit() {
     statusText.value = `Shape Builder: ${ready.error}`;
     return false;
   }
-  let rings = pending[0].rings;
-  for (const entry of pending.slice(1)) rings = booleanOp('unite', rings, entry.rings);
+  const consumed = pending.map((entry) => entry.rings);
+  const rings = dissolveFaces(consumed);
   if (!rings.length) {
     shapeBuilderPending.value = [];
     statusText.value = 'Shape Builder: queued regions collapse to nothing';
     return false;
   }
-  const style = styleAtPoint(ready.stacked, interiorProbePoint(rings));
+  const style = styleAtPoint(ready.stacked, interiorProbePoint(consumed[0]));
   const result = ringsToShape(rings, style, 'Shape Builder');
   result.name = 'Shape Builder';
-  replaceOperandsWith(ready.ids, result, 'Shape Builder merge');
+  replaceOperandsWithMany(ready.ids, [...operandRemainders(ready, consumed), result], 'Shape Builder merge');
   shapeBuilderPending.value = [];
   statusText.value = `Shape Builder: merged ${pending.length} region(s)`;
   return true;
+}
+
+/**
+ * What is left of each operand once `consumed` faces are taken away. Operands
+ * that lose nothing are returned untouched, so their curves stay exact.
+ */
+function operandRemainders(ready, consumed) {
+  const taken = new Set(consumed.map(regionKeyOf));
+  const faces = shapeBuilderRegions().map((rings) => ({ rings, key: regionKeyOf(rings), probe: interiorProbePoint(rings) }));
+  const results = [];
+  for (const { item, rings } of ready.stacked) {
+    const inside = faces.filter((face) => face.probe && pointInRings(face.probe, rings));
+    const left = inside.filter((face) => !taken.has(face.key));
+    if (left.length === inside.length) { results.push(item.shape); continue; }
+    const remainder = dissolveFaces(left.map((face) => face.rings));
+    if (!remainder.length) continue;
+    const shape = ringsToShape(remainder, item.shape.style, item.shape.name);
+    shape.name = item.shape.name;
+    results.push(shape);
+  }
+  return results;
 }
 
 /**
@@ -1897,23 +1994,24 @@ export function shapeBuilderSubtract(rings) {
   }
   const ready = collectBooleanOperands(2);
   if (ready.error) { statusText.value = `Shape Builder: ${ready.error}`; return false; }
-  const combined = combineRings('unite', ready.stacked.map((entry) => entry.rings));
-  const result = booleanOp('minus', combined, rings);
-  if (!result.length) {
-    replaceOperandsWithMany(ready.ids, [], 'Shape Builder erase');
-    statusText.value = 'Shape Builder: region removed (nothing left)';
-    return true;
-  }
-  const style = styleAtPoint(ready.stacked, interiorProbePoint(result));
-  const shape = ringsToShape(result, style, 'Shape Builder');
-  shape.name = 'Shape Builder';
-  replaceOperandsWith(ready.ids, shape, 'Shape Builder erase');
-  statusText.value = 'Shape Builder: region removed';
+  const results = operandRemainders(ready, [rings]);
+  replaceOperandsWithMany(ready.ids, results, 'Shape Builder erase');
+  statusText.value = results.length ? 'Shape Builder: region removed' : 'Shape Builder: region removed (nothing left)';
   return true;
+}
+
+const toolExitHandlers = new Set();
+
+/** Let the interaction layer finish an unfinished gesture before a tool change. */
+export function onToolExit(handler) {
+  toolExitHandlers.add(handler);
+  return () => toolExitHandlers.delete(handler);
 }
 
 /** Switch the active tool, committing queued Shape Builder regions first. */
 export function setActiveTool(id) {
+  const previous = activeTool.peek();
+  if (previous !== id) for (const handler of toolExitHandlers) handler(previous, id);
   if (activeTool.peek() === 'shapeBuilder' && id !== 'shapeBuilder') {
     if (shapeBuilderPending.peek().length) shapeBuilderCommit();
     shapeBuilderDiscard(); // clean leftovers if the commit could not run
@@ -2012,4 +2110,90 @@ export function releaseClippingMask() {
   selection.value = childIds;
   statusText.value = 'Clipping mask released';
   return true;
+}
+
+/* ------------------------------------------------------------------ */
+/* Eraser and duplication                                              */
+/* ------------------------------------------------------------------ */
+
+/** Erase the area swept by a round eraser from the selection, or from all art. */
+export function eraseAlong(trail, radius) {
+  if (!trail.length) return false;
+  const chosen = new Set(getSelectedShapes().map((shape) => shape.id));
+  const targets = selectableShapes().filter((shape) =>
+    shape.kind !== 'text' && (!chosen.size || chosen.has(shape.id) || [...chosen].some((id) => findShape(doc.peek(), shape.id)?.path.includes(id))));
+  const path = simplifyPoints(trail, radius / 6);
+  const changes = new Map();
+  for (const shape of targets) {
+    const pieces = erasedPieces(shape, path, radius);
+    if (pieces) changes.set(shape.id, pieces);
+  }
+  if (!changes.size) return false;
+  const added = [];
+  const removed = new Set();
+  transact('Erase', (draft) => {
+    for (const [id, pieces] of changes) {
+      const found = findShape(draft, id);
+      if (!found) continue;
+      found.siblings.splice(found.shapeIndex, 1, ...pieces);
+      removed.add(id);
+      added.push(...pieces.map((piece) => piece.id));
+    }
+  });
+  if (chosen.size) selection.value = [...selection.peek().filter((id) => !removed.has(id) && findShape(doc.peek(), id)), ...added];
+  statusText.value = 'Erased';
+  return true;
+}
+
+/** Replacement shapes for one erased object, or null when it was not touched. */
+function erasedPieces(shape, trail, radius) {
+  const boolean = shapeToRings(shape);
+  const finish = (piece) => Object.assign(piece, { name: shape.name });
+  if (boolean.ok) {
+    if (!trailTouchesRings(trail, boolean.rings, radius)) return null;
+    let rings = boolean.rings;
+    const ends = trail.length === 1 ? [[trail[0], trail[0]]] : trail.slice(1).map((p, i) => [trail[i], p]);
+    ends.forEach(([a, b], index) => {
+      if (rings.length) rings = booleanOp('minus', rings, [capsule(a, b, radius, index)]);
+    });
+    if (!rings.length) return [];
+    return ringComponents(rings).map((part) => finish(ringsToShape(part, shape.style, shape.name)));
+  }
+  const outline = shapeToPath(shape);
+  if (!outline) return null;
+  const samples = resample(flattenOutline(outline.points, false), Math.max(radius / 4, 0.5));
+  const runs = [[]];
+  let hit = false;
+  for (const point of samples) {
+    if (distanceToTrail(point, trail) <= radius) { hit = true; runs.push([]); }
+    else runs[runs.length - 1].push(point);
+  }
+  if (!hit) return null;
+  return runs.filter((run) => run.length >= 2)
+    .map((run) => finish(createPath(simplifyPoints(run, 0.5), { closed: false }, { ...shape.style })));
+}
+
+/** Deep copy with fresh ids, for Alt-drag duplication. */
+function freshCopy(node) {
+  const copy = cloneDocument(node);
+  const renumber = (item) => {
+    item.id = nextId(item.kind);
+    if (item.kind === 'group') item.children.forEach(renumber);
+  };
+  renumber(copy);
+  return copy;
+}
+
+/** Add moved copies of `ids` to a draft; returns the new ids. */
+export function duplicateInDraft(draft, ids, dx, dy) {
+  const made = [];
+  for (const id of ids) {
+    const found = findShape(draft, id);
+    if (!found) continue;
+    const copy = freshCopy(found.shape);
+    translateShape(copy, dx, dy);
+    found.siblings.splice(found.shapeIndex + 1, 0, copy);
+    made.push(copy.id);
+  }
+  return made;
 }

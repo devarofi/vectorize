@@ -6,25 +6,30 @@
  *  - keep per-frame work OUT of the reactive store (rAF-coalesced preview),
  *  - commit final results to the store exactly once per gesture.
  *
- * Tools implemented: select/move/resize/marquee, rect, ellipse, line,
- * pen (click-to-add, double-click/Enter to finish), space/middle pan, wheel
- * zoom. The store never sees PointerEvent objects.
+ * The store never sees PointerEvent objects.
  */
 
-import { findShape } from '../core/document.js';
-import { pointInRings } from '../core/booleans.js';
+import { findShape, shapeBounds, translateShape } from '../core/document.js';
+import { createRect, createEllipse, createLine, createPath, createText, rectFromDrag } from '../core/document.js';
+import { pointInRings, shapeToRings } from '../core/booleans.js';
 import { regionKeyOf } from '../core/regions.js';
 import { cubicPoint, moveAnchor, moveAnchorHandle, filletAnchor, cornerWidgetGeometry } from '../core/pathEditing.js';
-import { createRect, createEllipse, createLine, createPath, createText, rectFromDrag } from '../core/document.js';
+import { autoSmooth, simplifyPoints, flattenOutline, resample, shapeToPath, radialPoints, quarterArc } from '../core/freeform.js';
 import { boxFromCorners, resizeBox, snapToGrid } from '../utils/geometry.js';
 import { hitTest, shapesInMarquee, pickHandle, pickRotationHandle, HANDLE_CURSORS } from '../core/hitTest.js';
-import { screenToWorld, wheelZoomFactor } from '../core/viewport.js';
+import { screenToWorld, worldToScreen, wheelZoomFactor } from '../core/viewport.js';
 import { snapAngle, constrainDirection, squareDelta, SHIFT_ROTATE_STEP } from '../core/constraints.js';
+import { nextId } from '../core/id.js';
 import * as store from '../store/editorStore.js';
 import { getToolProfile } from './toolProfiles.js';
 import { InteractionFeedback } from './interactionFeedback.js';
 
 const MIN_CREATE_SIZE = 2; // world units — ignore accidental micro-drags
+const DRAG_THRESHOLD = 3; // screen px before a press counts as a drag
+const CREATE_TOOLS = ['rect', 'roundRect', 'ellipse', 'line', 'polygon', 'star', 'arc', 'spiral', 'rectGrid', 'polarGrid'];
+const ANCHOR_TOOLS = ['directSelect', 'anchor', 'addAnchor', 'deleteAnchor'];
+const DRAWING_TOOLS = ['pen', 'curvature'];
+const HOTKEYS = { v: 'select', a: 'directSelect', m: 'rect', l: 'ellipse', '\\': 'line', p: 'pen', b: 'brush', n: 'pencil', i: 'eyedropper', t: 'type', h: 'hand', z: 'zoom', y: 'magicWand', q: 'lasso', '=': 'addAnchor', '+': 'addAnchor', '-': 'deleteAnchor' };
 
 export class InteractionController {
   /**
@@ -42,11 +47,21 @@ export class InteractionController {
     this.spaceDown = false;
     this.lastScreen = { x: 0, y: 0 };
     this.penPoints = [];
+    this.penDocId = null;
+    this.penTool = 'pen';
+    this.textEditor = null;
+    this.brushWidth = 5;
+    this.eraserRadius = 10;
     this._frameQueued = false;
     this._pendingPreview = null;
     this._disposers = [];
 
     this.#bind();
+    // Changing tools keeps unfinished work, as Illustrator does.
+    this._disposers.push(store.onToolExit(() => {
+      this.#closeTextEditor(true);
+      if (this.penPoints.length) this.#finishPen(true);
+    }));
   }
 
   /* ---------------------------------------------------------------- */
@@ -64,15 +79,13 @@ export class InteractionController {
     on(window, 'pointerup', (e) => this.#onPointerUp(e));
     on(window, 'pointercancel', () => this.#onPointerCancel());
     on(this.svg, 'wheel', (e) => this.#onWheel(e), { passive: false });
-    on(this.svg, 'dblclick', (e) => {
-      if (store.activeTool.peek() === 'pen') this.#finishPen(true);
-      this.#onDoubleClick(e);
-    });
+    on(this.svg, 'dblclick', (e) => this.#onDoubleClick(e));
     on(window, 'keydown', (e) => this.#onKeyDown(e));
     on(window, 'keyup', (e) => this.#onKeyUp(e));
   }
 
   dispose() {
+    this.#closeTextEditor(false);
     this.feedback.clearTransient();
     this._disposers.forEach((d) => d());
     this._disposers.length = 0;
@@ -159,7 +172,7 @@ export class InteractionController {
 
   /** Double-click with a selection tool enters/exits group isolation mode. */
   #onDoubleClick(e) {
-    if (store.activeTool.peek() === 'pen') {
+    if (DRAWING_TOOLS.includes(store.activeTool.peek())) {
       this.#finishPen(true);
       this.renderer.render();
       return;
@@ -185,6 +198,11 @@ export class InteractionController {
 
   #onPointerDown(e) {
     const initialTool = store.activeTool.peek();
+    if (this.textEditor) {
+      this.#closeTextEditor(true);
+      e.preventDefault();
+      return;
+    }
     if (e.button === 1 || (e.button === 0 && (this.spaceDown || initialTool === 'hand'))) {
       this.gesture = { mode: 'pan', profile: getToolProfile(initialTool), last: this.#toCanvasPoint(e) };
       this.#setCursor('grabbing');
@@ -196,16 +214,17 @@ export class InteractionController {
     const point = this.#world(e);
     const tool = store.activeTool.peek();
     this.activeProfile = getToolProfile(tool);
+    const scale = store.viewport.peek().scale;
+    const hitAt = (tolerance = 8) => hitTest(store.selectableShapes(), point, tolerance, scale);
 
     if (tool === 'magicWand') {
-      const hit = hitTest(store.selectableShapes(), point, 8, store.viewport.peek().scale);
+      const hit = hitAt();
       if (hit) {
-        const sample = store.selectableShapes().find((shape) => shape.id === hit.id);
         const matches = store.selectableShapes().filter((shape) =>
-          shape.style.fill === sample.style.fill &&
-          shape.style.stroke === sample.style.stroke &&
-          shape.style.strokeWidth === sample.style.strokeWidth &&
-          shape.style.opacity === sample.style.opacity
+          shape.style.fill === hit.style.fill &&
+          shape.style.stroke === hit.style.stroke &&
+          shape.style.strokeWidth === hit.style.strokeWidth &&
+          shape.style.opacity === hit.style.opacity
         ).map((shape) => shape.id);
         store.select(matches, { additive: e.shiftKey });
         this.renderer.render();
@@ -217,205 +236,93 @@ export class InteractionController {
       return;
     }
     if (tool === 'zoom') {
-      store.zoom(e.shiftKey ? 0.8 : 1.25, this.#toCanvasPoint(e));
-      this.renderer.render();
+      this.gesture = { mode: 'zoom', profile: this.activeProfile, start: point, screen: this.#toCanvasPoint(e) };
       return;
     }
     if (tool === 'type') {
-      const content = typeof window !== 'undefined' && window.prompt
-        ? window.prompt('Text content', 'RABBIT LOGO') : 'RABBIT LOGO';
-      if (content == null || !content.trim()) return;
-      const fontSize = 48, fontWeight = 400;
-      const fontFamily = 'Arial, Helvetica, sans-serif';
-      let measuredWidth = null;
-      const ctx = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
-      if (ctx) {
-        ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
-        const m = ctx.measureText(content.trim());
-        if (Number.isFinite(m.width)) measuredWidth = m.width;
-      }
-      const shape = createText(this.#snap(point), { content: content.trim(), fontSize, fontWeight, fontFamily, measuredWidth });
-      store.addShape(shape);
-      store.select([shape.id]);
-      this.renderer.render();
+      const hit = hitAt(4);
+      e.preventDefault();
+      this.#editText(hit?.kind === 'text' ? hit : null, hit?.kind === 'text' ? null : this.#snap(point));
       return;
     }
     if (tool === 'eyedropper') {
-      const hit = hitTest(store.selectableShapes(), point, 8, store.viewport.peek().scale);
+      const hit = hitAt();
       if (hit) {
-        const sampled = store.selectableShapes().find((shape) => shape.id === hit.id);
-        if (sampled) {
-          if (!store.selection.peek().length) store.select([sampled.id]);
-          else store.patchSelectedStyle({ ...sampled.style });
-          store.statusText.value = `Sampled appearance from ${sampled.name}`;
-          this.renderer.render();
-        }
-      }
-      return;
-    }
-    if (tool === 'eraser') {
-      const hit = hitTest(store.selectableShapes(), point, 8, store.viewport.peek().scale);
-      if (hit) {
-        store.select([hit.id]);
-        store.deleteSelected();
+        store.setCurrentStyle(hit.style);
+        if (!store.selection.peek().length) store.select([hit.id]);
+        else store.patchSelectedStyle({ ...hit.style });
+        store.statusText.value = `Sampled appearance from ${hit.name}`;
         this.renderer.render();
       }
       return;
     }
+    if (tool === 'eraser') {
+      this.gesture = { mode: 'erase', profile: this.activeProfile, points: [point] };
+      this.feedback.showBrushCursor(point, this.eraserRadius, this.activeProfile);
+      return;
+    }
     if (tool === 'smooth') {
-      store.smoothSelectedPaths();
+      const hit = hitAt();
+      if (hit?.kind !== 'path') {
+        store.statusText.value = 'Smooth: click or drag on a path';
+        return;
+      }
+      if (!store.selection.peek().includes(hit.id)) store.select([hit.id]);
+      this.gesture = { mode: 'smooth', profile: this.activeProfile, points: [point] };
       this.renderer.render();
       return;
     }
     if (tool === 'shapeBuilder') {
       const faces = store.shapeBuilderRegions();
       const face = faces.find((rings) => pointInRings(point, rings));
-      if (face) {
-        if (e.altKey) store.shapeBuilderSubtract(face);
-        else store.shapeBuilderToggle(face);
-        this.#updateShapeBuilderHover(e);
-        this.renderer.render();
+      if (e.altKey) {
+        if (face) store.shapeBuilderSubtract(face);
+      } else {
+        if (face) store.shapeBuilderToggle(face);
+        this.gesture = { mode: 'shape-builder', profile: this.activeProfile, faces, screen: this.#toCanvasPoint(e), dragged: false, last: point };
       }
+      this.#updateShapeBuilderHover(e);
+      this.renderer.render();
       return;
     }
     if (tool === 'pencil' || tool === 'brush') {
       this.gesture = { mode: 'freehand', profile: this.activeProfile, points: [this.#snap(point)], last: point, kind: tool };
       return;
     }
-    if (['rect', 'roundRect', 'ellipse', 'line', 'polygon', 'star', 'arc', 'spiral', 'rectGrid', 'polarGrid'].includes(tool)) {
-      this.gesture = { mode: 'create', kind: tool, profile: this.activeProfile, start: this.#snap(point), current: this.#snap(point) };
+    if (CREATE_TOOLS.includes(tool)) {
+      this.gesture = {
+        mode: 'create', kind: tool, profile: this.activeProfile, start: this.#snap(point), current: this.#snap(point),
+        screen: this.#toCanvasPoint(e), sides: 6, tips: 5, turns: 3, rows: 4, columns: 4, corner: null,
+      };
       return;
     }
     if (tool === 'pen') {
-      const snapped = this.#snap(point);
-      // Double-point close on clicking the first anchor again.
-      if (this.penPoints.length > 1) {
-        const first = this.penPoints[0];
-        if (Math.hypot(first.x - snapped.x, first.y - snapped.y) < 8 / store.viewport.peek().scale) {
-          this.#finishPen(true, { closed: true });
-          return;
-        }
-      }
-      // A double-click ends the current path. Handle it here (before the
-      // browser's dblclick event) so the second click is not stored twice.
-      if (e.detail >= 2) {
-        this.#finishPen(true);
-        return;
-      }
-      this.penPoints.push(snapped);
-      this.feedback.showPath(this.penPoints, snapped, this.activeProfile);
-      store.statusText.value = 'Pen: click to add points · double-click or Enter to finish · Esc to cancel';
+      this.#penDown(e, point);
       return;
     }
     if (tool === 'curvature') {
-      // Bend the nearest anchor of a SELECTED path: preview in realtime while
-      // dragging, commit as one undoable Bézier step on release.
-      const candidates = store.getSelectedShapes().filter((shape) => shape.kind === 'path');
-      let best = 12 / store.viewport.peek().scale;
+      // Drag an anchor of a selected path to reshape it; anywhere else draws.
       let picked = null;
-      for (const shape of candidates) {
-        shape.geometry.points.forEach((anchor, index) => {
-          const distance = Math.hypot(point.x - anchor.x, point.y - anchor.y);
-          if (distance < best) { best = distance; picked = { shapeId: shape.id, index, anchor: { x: anchor.x, y: anchor.y } }; }
-        });
+      if (!this.penPoints.length) {
+        let best = 12 / scale;
+        for (const shape of store.getSelectedShapes().filter((item) => item.kind === 'path')) {
+          shape.geometry.points.forEach((anchor, index) => {
+            const distance = Math.hypot(point.x - anchor.x, point.y - anchor.y);
+            if (distance < best) {
+              best = distance;
+              picked = { shapeId: shape.id, index, originalPoints: structuredClone(shape.geometry.points), closed: shape.geometry.closed };
+            }
+          });
+        }
       }
-      if (!picked) {
-        store.statusText.value = 'Curvature: select a path, then drag an anchor to bend it';
-        this.renderer.render();
-        return;
-      }
-      this.gesture = { mode: 'curvature-bend', ...picked, original: point };
+      if (picked) this.gesture = { mode: 'curvature-bend', profile: this.activeProfile, ...picked, screen: this.#toCanvasPoint(e), points: null };
+      else this.#penDown(e, point);
       return;
     }
 
     // --- Direct Selection / anchor editing ---------------------------
-    if (['directSelect', 'anchor', 'addAnchor', 'deleteAnchor'].includes(tool)) {
-      const doc = store.doc.peek();
-      const tolerance = 10 / Math.max(store.viewport.peek().scale, 1e-6);
-      let pathShape = store.selection.peek().map((id) => findShape(doc, id)?.shape).find((shape) => shape?.kind === 'path');
-      const hit = hitTest(store.selectableShapes(), point, 6, store.viewport.peek().scale);
-      if (!pathShape || (hit && hit.id !== pathShape.id)) {
-        if (hit) {
-          store.select([hit.id]);
-          this.renderer.render();
-          pathShape = hit.kind === 'path' ? hit : null;
-        } else if (!pathShape) {
-          store.clearSelection();
-        }
-      }
-      if (!pathShape) {
-        this.renderer.render();
-        return;
-      }
-      if (tool === 'addAnchor') {
-        const points = pathShape.geometry.points;
-        let segment = null;
-        let nearest = tolerance;
-        const segmentCount = pathShape.geometry.closed ? points.length : points.length - 1;
-        for (let index = 0; index < segmentCount; index += 1) {
-          const from = points[index], to = points[(index + 1) % points.length];
-          const c1 = from.outHandle || from, c2 = to.inHandle || to;
-          for (let step = 1; step <= 40; step += 1) {
-            const t = step / 40;
-            const sample = from.outHandle || to.inHandle ? cubicPoint(from, c1, c2, to, t) : {
-              x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t,
-            };
-            const distance = Math.hypot(point.x - sample.x, point.y - sample.y);
-            if (distance < nearest) { nearest = distance; segment = { index, t }; }
-          }
-        }
-        if (segment) store.insertSelectedPathAnchor(pathShape.id, segment.index, segment.t);
-        this.renderer.render();
-        return;
-      }
-      if (tool === 'deleteAnchor') {
-        let anchorIndex = -1;
-        let nearest = tolerance;
-        pathShape.geometry.points.forEach((anchor, index) => {
-          const distance = Math.hypot(point.x - anchor.x, point.y - anchor.y);
-          if (distance < nearest) { nearest = distance; anchorIndex = index; }
-        });
-        if (anchorIndex >= 0) store.removeSelectedPathAnchor(pathShape.id, anchorIndex);
-        this.renderer.render();
-        return;
-      }
-      if (this._cornerTarget && tool !== 'deleteAnchor' && tool !== 'addAnchor') {
-        const vp0 = store.viewport.peek();
-        const knobScreenDistance = Math.hypot(point.x - this._cornerTarget.knob.x, point.y - this._cornerTarget.knob.y) * vp0.scale;
-        const anchorScreenDistance = Math.hypot(point.x - this._cornerTarget.corner.x, point.y - this._cornerTarget.corner.y) * vp0.scale;
-        // Grab only the knob itself: the vertex (15px away by construction)
-        // must keep its ordinary anchor-edit behavior.
-        if (knobScreenDistance <= 9 && anchorScreenDistance >= 12) {
-          this.gesture = {
-            mode: 'corner-fillet', shapeId: this._cornerTarget.shapeId, index: this._cornerTarget.index,
-            closed: this._cornerTarget.closed, bisector: this._cornerTarget.bisector, origin: point,
-          };
-          return;
-        }
-      }
-      let target = null;
-      let best = tolerance;
-      pathShape.geometry.points.forEach((anchor, index) => {
-        for (const handle of ['inHandle', 'outHandle']) {
-          if (!anchor[handle]) continue;
-          const distance = Math.hypot(point.x - anchor[handle].x, point.y - anchor[handle].y);
-          if (distance < best) { best = distance; target = { index, handle }; }
-        }
-        const distance = Math.hypot(point.x - anchor.x, point.y - anchor.y);
-        if (distance < best) { best = distance; target = { index, handle: null }; }
-      });
-      if (target) {
-        const originalPoints = pathShape.geometry.points;
-        const createHandle = tool === 'anchor' && !target.handle;
-        this.gesture = {
-          mode: 'anchor-edit', shapeId: pathShape.id, index: target.index,
-          handle: target.handle || (createHandle ? 'outHandle' : null),
-          mirrored: createHandle || e.altKey,
-          originalPoints: structuredClone(originalPoints),
-          points: structuredClone(originalPoints),
-        };
-      }
-      this.renderer.render();
+    if (ANCHOR_TOOLS.includes(tool)) {
+      this.#anchorDown(e, tool, point);
       return;
     }
 
@@ -446,9 +353,12 @@ export class InteractionController {
       }
     }
 
-    // 2. Shape hit?
-    const hit = hitTest(shapes, point, 6, vp.scale);
-    if (hit) {
+    // 2. Shape hit? Selection picks the whole group, not the leaf inside it.
+    const leaf = hitTest(shapes, point, 6, vp.scale);
+    if (leaf) {
+      const chain = [...(findShape(doc, leaf.id)?.path || []), leaf.id];
+      const isolated = chain.indexOf(store.isolationId.peek());
+      const hit = { id: chain[isolated + 1] ?? leaf.id };
       // Ctrl/Cmd+click behaves additively: an unselected object joins the
       // selection, an already-selected object becomes the key object.
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey) {
@@ -549,7 +459,8 @@ export class InteractionController {
       const hoverTool = store.activeTool.peek();
       const hoverProfile = getToolProfile(hoverTool);
       if (hoverProfile.preview.brushCursor) {
-        this.feedback.showBrushCursor(this.#world(e), hoverTool === 'brush' ? 2.5 : 12, hoverProfile);
+        const radius = hoverTool === 'brush' ? this.brushWidth / 2 : hoverTool === 'eraser' ? this.eraserRadius : 12;
+        this.feedback.showBrushCursor(this.#world(e), radius, hoverProfile);
       } else {
         this.feedback.hideBrushCursor();
       }
@@ -560,36 +471,68 @@ export class InteractionController {
       }
       this.#updateHoverCursor(e);
       this.#updateCornerWidget(e);
-      if (store.activeTool.peek() === 'pen' && this.penPoints.length) {
-        this.feedback.showPath(this.penPoints, this.#snap(this.#world(e)), this.activeProfile);
+      if (DRAWING_TOOLS.includes(hoverTool) && this.penPoints.length) {
+        this.#previewPen(this.#snap(this.#world(e)));
       }
       return;
     }
 
     switch (g.mode) {
       case 'curvature-bend': {
-        const found = findShape(store.doc.peek(), g.shapeId)?.shape;
-        if (found?.kind === 'path') {
-          const points = found.geometry.points.map((pt) => ({ ...pt }));
-          const anchor = points[g.index];
-          // Handles mirror the drag, biased by the local tangent so the bend
-          // reads as a smooth arc rather than a spike.
-          const dx = this.#world(e).x - anchor.x;
-          const dy = this.#world(e).y - anchor.y;
-          anchor.inHandle = { x: anchor.x - dx * 0.45, y: anchor.y - dy * 0.45 };
-          anchor.outHandle = { x: anchor.x + dx * 0.45, y: anchor.y + dy * 0.45 };
-          store.previewPathEdit(g.shapeId, points);
-          this.renderer.render();
-        }
+        if (!g.points && !this.#dragged(g, screen)) break;
+        const moved = moveAnchor(g.originalPoints, g.index, this.#snap(this.#world(e)));
+        const n = moved.length;
+        g.points = autoSmooth(moved, g.closed, new Set([(g.index + n - 1) % n, g.index, (g.index + 1) % n]));
+        store.previewPathEdit(g.shapeId, g.points, g.closed);
+        this.renderer.render();
         break;
       }
-
+      case 'pen-handle': {
+        if (!g.moved && !this.#dragged(g, screen)) break;
+        g.moved = true;
+        const anchor = this.penPoints[g.index];
+        if (!anchor) break;
+        const to = this.#constrainHandle({ handle: true }, anchor, this.#world(e), e.shiftKey);
+        anchor.outHandle = { x: to.x, y: to.y };
+        anchor.inHandle = { x: anchor.x * 2 - to.x, y: anchor.y * 2 - to.y };
+        this.#previewPen(anchor);
+        break;
+      }
+      case 'erase': {
+        const p = this.#world(e);
+        g.points.push(p);
+        if (g.points.length > 1) this.feedback.showPath(g.points, p, { preview: { realtime: true, anchors: false } });
+        this.feedback.showBrushCursor(p, this.eraserRadius, g.profile);
+        break;
+      }
+      case 'smooth':
+        g.points.push(this.#world(e));
+        this.feedback.showPath(g.points, this.#world(e), { preview: { realtime: true, anchors: false } });
+        break;
+      case 'shape-builder': {
+        if (!g.dragged && !this.#dragged(g, screen)) break;
+        g.dragged = true;
+        const p = this.#world(e);
+        // Sample between events so a fast drag cannot jump over a region.
+        for (const sample of resample([g.last, p], 4 / store.viewport.peek().scale)) {
+          const face = g.faces.find((rings) => pointInRings(sample, rings));
+          if (face && !store.shapeBuilderPending.peek().some((entry) => entry.key === regionKeyOf(face))) {
+            store.shapeBuilderToggle(face);
+          }
+        }
+        g.last = p;
+        this.#updateShapeBuilderHover(e);
+        break;
+      }
+      case 'zoom':
+        this.feedback.showMarquee(boxFromCorners(g.start, this.#world(e)));
+        break;
       case 'corner-fillet': {
         const p = this.#world(e);
         const along = Math.max(0, (p.x - g.origin.x) * g.bisector.x + (p.y - g.origin.y) * g.bisector.y);
         const found = findShape(store.doc.peek(), g.shapeId)?.shape;
         if (found?.kind === 'path') {
-          store.previewPathEdit(g.shapeId, filletAnchor(found.shape.geometry.points, g.index, along, { closed: g.closed }));
+          store.previewPathEdit(g.shapeId, filletAnchor(found.geometry.points, g.index, along, { closed: g.closed }));
           this.renderer.render();
         }
         break;
@@ -605,12 +548,14 @@ export class InteractionController {
         break;
       }
       case 'anchor-edit': {
+        if (!g.moved && !this.#dragged(g, screen)) break;
+        g.moved = true;
         const anchor = g.originalPoints[g.index];
         const position = this.#constrainHandle(g, anchor, this.#world(e), e.shiftKey);
         g.points = g.handle
           ? moveAnchorHandle(g.originalPoints, g.index, g.handle, position, { mirrored: g.mirrored || e.altKey })
           : moveAnchor(g.originalPoints, g.index, position);
-        store.previewPathEdit(g.shapeId, g.points);
+        store.previewPathEdit(g.shapeId, g.points, g.closed);
         this.renderer.render();
         break;
       }
@@ -637,7 +582,7 @@ export class InteractionController {
       case 'resize': {
         const p = this.#snap(this.#world(e), g.profile);
         const delta = { x: p.x - g.origin.x, y: p.y - g.origin.y };
-        const next = resizeBox(g.startBox, g.handle, delta, { keepAspect: e.shiftKey || g.keepAspect });
+        const next = this.#resizedBox(g, delta, e);
         g.nextBox = next;
         // Transform the actual selected SVG nodes every frame; document data
         // remains untouched until pointer-up commits the single history entry.
@@ -666,9 +611,10 @@ export class InteractionController {
         break;
       }
       case 'create': {
-        g.current = this.#constrainDraw(g, this.#snap(this.#world(e), g.profile), e.shiftKey);
-        const box = boxFromCorners(g.start, g.current);
-        this.feedback.showGeometry(g.kind, box, g.start, g.current, g.profile);
+        g.current = this.#snap(this.#world(e), g.profile);
+        g.shift = e.shiftKey;
+        g.alt = e.altKey;
+        this.#previewCreate(g);
         break;
       }
       case 'marquee': {
@@ -730,17 +676,40 @@ export class InteractionController {
 
     switch (g.mode) {
       case 'curvature-bend': {
-        const found = findShape(store.doc.peek(), g.shapeId)?.shape;
         store.pathEditPreview.value = null;
-        if (found?.kind === 'path') {
-          const points = found.geometry.points.map((pt) => ({ ...pt }));
-          const anchor = points[g.index];
-          const dx = this.#world(e).x - anchor.x;
-          const dy = this.#world(e).y - anchor.y;
-          anchor.inHandle = { x: anchor.x - dx * 0.45, y: anchor.y - dy * 0.45 };
-          anchor.outHandle = { x: anchor.x + dx * 0.45, y: anchor.y + dy * 0.45 };
-          store.commitPathEdit(g.shapeId, points, 'Bend anchor (Curvature)');
+        if (g.points) store.commitPathEdit(g.shapeId, g.points, 'Reshape curve');
+        this.renderer.render();
+        break;
+      }
+      case 'pen-handle':
+        if (g.closing) this.#finishPen(true, { closed: true });
+        break;
+      case 'erase':
+        this.feedback.hidePath();
+        store.eraseAlong(g.points, this.eraserRadius);
+        this.renderer.render();
+        break;
+      case 'smooth': {
+        this.feedback.hidePath();
+        const scale = store.viewport.peek().scale;
+        const [first] = g.points;
+        const clicked = g.points.every((p) => Math.hypot(p.x - first.x, p.y - first.y) * scale <= DRAG_THRESHOLD);
+        store.smoothSelectedPaths(clicked ? {} : { trail: resample(g.points, 4 / scale), radius: 16 / scale });
+        this.renderer.render();
+        break;
+      }
+      case 'shape-builder':
+        if (g.dragged) {
+          store.shapeBuilderCommit();
+          this.feedback.clearTransient();
+          this.renderer.render();
         }
+        break;
+      case 'zoom': {
+        this.feedback.hideMarquee();
+        const screen = this.#toCanvasPoint(e);
+        if (Math.hypot(screen.x - g.screen.x, screen.y - g.screen.y) > 6) store.zoomToBox(boxFromCorners(g.start, this.#world(e)));
+        else store.zoom(e.altKey ? 0.8 : 1.25, g.screen);
         this.renderer.render();
         break;
       }
@@ -755,10 +724,16 @@ export class InteractionController {
       }
 
       case 'anchor-edit': {
-        if (g.points) {
+        if (g.moved) {
           store.commitPathEdit(g.shapeId, g.points, g.handle ? 'Edit Bézier handle' : 'Move path anchor');
         } else {
           store.pathEditPreview.value = null;
+          const anchor = g.originalPoints[g.index];
+          // Anchor Point tool: a click turns a smooth point into a corner.
+          if (g.tool === 'anchor' && !g.hitHandle && (anchor.inHandle || anchor.outHandle)) {
+            const points = g.originalPoints.map((point, i) => (i === g.index ? { x: point.x, y: point.y } : point));
+            store.commitPathEdit(g.shapeId, points, 'Convert to corner');
+          }
         }
         this.renderer.render();
         break;
@@ -781,14 +756,22 @@ export class InteractionController {
         const p = this.#snap(this.#world(e), g.profile);
         const { x: dx, y: dy } = this.#constrainMove(g, p, e.shiftKey);
         this._pendingPreview = null; // drop queued frames; commit is final
+        let copies = null;
         store.endTransformGesture((draft, markChanged) => {
           if (!g.moved || (dx === 0 && dy === 0)) return;
           markChanged();
+          if (e.altKey) {
+            copies = store.duplicateInDraft(draft, g.ids, dx, dy);
+            return;
+          }
           for (const id of g.ids) {
-            const found = findShapeById(draft, id);
-            if (found) store.applyBoxToShape(found.shape, shiftBounds(found.shape, dx, dy));
+            const found = findShape(draft, id);
+            if (found) translateShape(found.shape, dx, dy);
           }
         });
+        // Repaint only when something was copied: re-appending nodes after a
+        // plain click would stop the browser from firing dblclick.
+        if (copies) { store.select(copies); this.renderer.render(); }
         if (g.moved && (dx || dy)) store.recordTransform({ dx, dy });
         break;
       }
@@ -814,7 +797,7 @@ export class InteractionController {
           store.endTransformGesture((draft, markChanged) => {
             markChanged();
             for (const id of store.selection.peek()) {
-              const found = findShapeById(draft, id);
+              const found = findShape(draft, id);
               if (found) store.applyBoxToShape(found.shape, scaleFromBox(found.shape, g.startBox, box));
             }
           });
@@ -829,10 +812,9 @@ export class InteractionController {
       case 'lasso': {
         this.feedback.hidePath();
         if (g.points.length >= 3) {
-          const picked = store.selectableShapes().filter((shape) => {
-            const box = shapeBounds(shape);
-            return pointInPolygon({ x: box.x + box.width / 2, y: box.y + box.height / 2 }, g.points);
-          }).map((shape) => shape.id);
+          const picked = store.selectableShapes()
+            .filter((shape) => outlineSamples(shape).some((p) => pointInPolygon(p, g.points)))
+            .map((shape) => shape.id);
           store.select(picked, { additive: g.additive });
         }
         this.renderer.render();
@@ -840,92 +822,26 @@ export class InteractionController {
       }
       case 'freehand': {
         this.feedback.hidePath();
-        if (g.points.length >= 2) {
-          const shape = createPath(g.points, { closed: false }, {
-            strokeWidth: g.kind === 'brush' ? 5 : 2,
-            fill: null,
-          });
-          shape.name = g.kind === 'brush' ? 'Brush stroke' : 'Pencil path';
-          store.addShape(shape);
-        }
-        this.renderer.render();
+        this.#finishFreehand(g);
         break;
       }
       case 'create': {
         this.feedback.hideGeometry();
-        g.current = this.#constrainDraw(g, g.current, e.shiftKey);
-        const b = boxFromCorners(g.start, g.current);
-        let shape = null;
-        if (b.width >= MIN_CREATE_SIZE && b.height >= MIN_CREATE_SIZE) {
-          if (g.kind === 'rect') shape = rectFromDrag(g.start, g.current);
-          if (g.kind === 'roundRect') {
-            shape = rectFromDrag(g.start, g.current);
-            shape.name = 'Rounded Rectangle';
-            shape.geometry.rx = Math.min(b.width, b.height) * 0.12;
-            shape.geometry.ry = shape.geometry.rx;
-          }
-          if (g.kind === 'ellipse') shape = createEllipse(b);
-          if (g.kind === 'polygon' || g.kind === 'star') {
-            const count = g.kind === 'star' ? 5 : 6;
-            const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
-            const outerX = b.width / 2, outerY = b.height / 2;
-            const points = Array.from({ length: count * (g.kind === 'star' ? 2 : 1) }, (_, index) => {
-              const angle = -Math.PI / 2 + index * (g.kind === 'star' ? Math.PI / count : Math.PI * 2 / count);
-              const inner = g.kind === 'star' && index % 2;
-              const factor = inner ? 0.42 : 1;
-              return { x: cx + Math.cos(angle) * outerX * factor, y: cy + Math.sin(angle) * outerY * factor };
+        g.current = this.#snap(this.#world(e), g.profile);
+        g.shift = e.shiftKey;
+        g.alt = e.altKey;
+        const screen = this.#toCanvasPoint(e);
+        const clicked = Math.hypot(screen.x - g.screen.x, screen.y - g.screen.y) <= DRAG_THRESHOLD;
+        const shapes = clicked ? this.#shapesFromDialog(g) : this.#buildShapes(g);
+        if (shapes.length) {
+          if (g.kind === 'rectGrid' || g.kind === 'polarGrid') {
+            store.addShape({
+              id: nextId('group'), kind: 'group', visible: true, locked: false, children: shapes,
+              name: g.kind === 'rectGrid' ? 'Rectangular Grid' : 'Polar Grid',
             });
-            shape = createPath(points, { closed: true });
-            shape.style.fill = '#4f8ef7';
-            shape.name = g.kind === 'star' ? 'Star' : 'Polygon';
-          }
-          if (g.kind === 'arc') {
-            const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
-            const points = Array.from({ length: 33 }, (_, index) => {
-              const angle = Math.PI * index / 32;
-              return { x: cx + Math.cos(angle) * b.width / 2, y: cy - Math.sin(angle) * b.height / 2 };
-            });
-            shape = createPath(points, { closed: false });
-            shape.name = 'Arc';
-          }
-          if (g.kind === 'spiral') {
-            const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
-            const points = Array.from({ length: 97 }, (_, index) => {
-              const t = index / 96, angle = -Math.PI / 2 + t * Math.PI * 6;
-              return { x: cx + Math.cos(angle) * b.width * 0.5 * t, y: cy + Math.sin(angle) * b.height * 0.5 * t };
-            });
-            shape = createPath(points, { closed: false });
-            shape.name = 'Spiral';
-          }
-        }
-        if (g.kind === 'line' && Math.hypot(b.width, b.height) >= MIN_CREATE_SIZE) shape = createLine(g.start, g.current);
-        if (g.kind === 'rectGrid' || g.kind === 'polarGrid') {
-          const shapes = [];
-          if (g.kind === 'rectGrid') {
-            const divisions = 4;
-            for (let i = 0; i <= divisions; i++) {
-              const x = b.x + b.width * i / divisions;
-              const y = b.y + b.height * i / divisions;
-              shapes.push(createLine({ x, y: b.y }, { x, y: b.y + b.height }));
-              shapes.push(createLine({ x: b.x, y }, { x: b.x + b.width, y }));
-            }
           } else {
-            for (let i = 1; i <= 4; i++) {
-              const ellipse = createEllipse({ x: b.x + b.width * (1 - i / 4) / 2, y: b.y + b.height * (1 - i / 4) / 2, width: b.width * i / 4, height: b.height * i / 4 }, { fill: null });
-              ellipse.name = 'Polar Grid Ring';
-              shapes.push(ellipse);
-            }
-            const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
-            for (let i = 0; i < 12; i++) {
-              const angle = i * Math.PI / 12;
-              shapes.push(createLine({ x: cx, y: cy }, { x: cx + Math.cos(angle) * b.width / 2, y: cy + Math.sin(angle) * b.height / 2 }));
-            }
+            store.addShape(shapes[0]);
           }
-          shapes.forEach((item) => { item.style.fill = null; item.name = item.name || (g.kind === 'rectGrid' ? 'Grid line' : 'Polar grid line'); });
-          store.addShapes(shapes);
-          this.renderer.render();
-        } else if (shape) {
-          store.addShape(shape);
           this.renderer.render();
         }
         break;
@@ -946,6 +862,7 @@ export class InteractionController {
     const gesture = this.gesture;
     if (!gesture) return;
     this.gesture = null;
+    if (gesture.mode === 'shape-builder') store.shapeBuilderDiscard();
     store.pathEditPreview.value = null;
     this._pendingPreview = null;
     if (gesture.mode === 'move' || gesture.mode === 'resize' || gesture.mode === 'rotate') store.endTransformGesture(null);
@@ -983,6 +900,30 @@ export class InteractionController {
       if (!this.gesture) this.#setCursor('grab');
       e.preventDefault();
       return;
+    }
+    if (this.penPoints.length && (e.key === 'Backspace' || e.key === 'Delete' || (mod && !e.shiftKey && e.key.toLowerCase() === 'z'))) {
+      e.preventDefault();
+      this.penPoints.pop();
+      if (this.penPoints.length) this.#previewPen(this.#snap(screenToWorld(store.viewport.peek(), this.lastScreen)));
+      else this.feedback.hidePath();
+      return;
+    }
+    if (this.gesture?.mode === 'create' && e.key.startsWith('Arrow')) {
+      e.preventDefault();
+      this.#adjustCreate(this.gesture, e.key);
+      return;
+    }
+    if (e.key === '[' || e.key === ']') {
+      const step = e.key === ']' ? 1 : -1;
+      const tool = store.activeTool.peek();
+      if (tool === 'brush') this.brushWidth = Math.max(1, this.brushWidth + step);
+      if (tool === 'eraser') this.eraserRadius = Math.max(2, this.eraserRadius + step * 2);
+      if (tool === 'brush' || tool === 'eraser') {
+        store.statusText.value = tool === 'brush' ? `Brush width ${this.brushWidth}` : `Eraser size ${this.eraserRadius * 2}`;
+        this.feedback.showBrushCursor(screenToWorld(store.viewport.peek(), this.lastScreen),
+          tool === 'brush' ? this.brushWidth / 2 : this.eraserRadius, getToolProfile(tool));
+        return;
+      }
     }
     if (mod && e.key.toLowerCase() === 'g') {
       e.preventDefault();
@@ -1116,7 +1057,7 @@ export class InteractionController {
     }
     if (e.key === 'Enter') {
       if (this.penPoints.length) {
-        if (store.activeTool.peek() === 'pen') this.#finishPen(true);
+        if (DRAWING_TOOLS.includes(store.activeTool.peek())) this.#finishPen(true);
         return;
       }
       if (store.isolationId.peek()) {
@@ -1127,23 +1068,19 @@ export class InteractionController {
       if (store.isolateSelection()) this.renderer.render();
       return;
     }
-    // Tool hotkeys.
-    if (e.shiftKey && e.key.toLowerCase() === 'e') {
-      store.setActiveTool('eraser');
-      return;
-    }
-    if (e.shiftKey && e.key.toLowerCase() === 'm') {
-      store.setActiveTool('shapeBuilder');
-      this.feedback.clearTransient();
-      this.renderer.render();
-      return;
-    }
-    const hotkeys = { v: 'select', a: 'directSelect', r: 'rect', o: 'ellipse', l: 'line', p: 'pen', b: 'brush', n: 'pencil', i: 'eyedropper', t: 'type', h: 'hand', z: 'zoom' };
-    const tool = hotkeys[e.key.toLowerCase()];
-    if (tool && !mod) {
-      store.setActiveTool(tool);
-      this.#finishPen();
-    }
+    // Tool hotkeys (Illustrator's defaults).
+    if (mod) return;
+    const key = e.key.toLowerCase();
+    let tool = null;
+    if (e.shiftKey && key === 'e') tool = 'eraser';
+    else if (e.shiftKey && key === 'm') tool = 'shapeBuilder';
+    else if (e.shiftKey && key === 'c') tool = 'anchor';
+    else if (e.shiftKey && e.code === 'Backquote') tool = 'curvature';
+    else tool = HOTKEYS[key] || null;
+    if (!tool) return;
+    store.setActiveTool(tool);
+    this.feedback.clearTransient();
+    this.renderer.render();
   }
 
   #onKeyUp(e) {
@@ -1154,26 +1091,408 @@ export class InteractionController {
   }
 
   /* ---------------------------------------------------------------- */
-  /* Pen                                                               */
+  /* Pen and Curvature                                                 */
   /* ---------------------------------------------------------------- */
+
+  #dragged(gesture, screen) {
+    return Math.hypot(screen.x - gesture.screen.x, screen.y - gesture.screen.y) > DRAG_THRESHOLD;
+  }
+
+  #penDown(e, point) {
+    const snapped = this.#snap(point);
+    const tool = store.activeTool.peek();
+    if (this.penPoints.length && this.penDocId !== store.doc.peek().id) this.penPoints = [];
+    const screen = this.#toCanvasPoint(e);
+    // Double-point close on clicking the first anchor again.
+    if (this.penPoints.length > 1) {
+      const first = this.penPoints[0];
+      if (Math.hypot(first.x - snapped.x, first.y - snapped.y) < 8 / store.viewport.peek().scale) {
+        this.gesture = { mode: 'pen-handle', profile: this.activeProfile, index: 0, closing: true, screen, moved: false };
+        return;
+      }
+    }
+    // A double-click ends the current path. Handle it here (before the
+    // browser's dblclick event) so the second click is not stored twice.
+    if (e.detail >= 2) {
+      this.#finishPen(true);
+      return;
+    }
+    this.penDocId = store.doc.peek().id;
+    this.penTool = tool;
+    this.penPoints.push({ x: snapped.x, y: snapped.y });
+    if (tool === 'pen') this.gesture = { mode: 'pen-handle', profile: this.activeProfile, index: this.penPoints.length - 1, screen, moved: false };
+    this.#previewPen(snapped);
+    store.statusText.value = tool === 'pen'
+      ? 'Pen: click for corners, drag for curves · Enter finishes · Backspace removes a point · Esc cancels'
+      : 'Curvature: click to add points · Enter finishes · Backspace removes a point · Esc cancels';
+  }
+
+  #previewPen(cursor) {
+    const all = [...this.penPoints, { x: cursor.x, y: cursor.y }];
+    const curve = flattenOutline(this.penTool === 'curvature' ? autoSmooth(all, false) : all, false);
+    const end = curve.pop() || cursor;
+    this.feedback.showPath(curve, end, getToolProfile(this.penTool), this.penPoints);
+  }
 
   #finishPen(commit = false, { closed = false } = {}) {
     this.feedback.hidePath();
-    const pts = this.penPoints;
+    if (this.gesture?.mode === 'pen-handle') this.gesture = null;
+    const stale = this.penDocId !== store.doc.peek().id;
+    let pts = this.penPoints;
     this.penPoints = [];
+    if (stale) return;
     if (pts.length >= 2) {
       const a = pts[pts.length - 1];
       const b = pts[pts.length - 2];
       if (Math.hypot(a.x - b.x, a.y - b.y) < 1e-6) pts.pop();
     }
-    if (commit && pts.length >= (closed ? 3 : 2)) {
+    if (commit && pts.length >= 2) {
       // Clicking the first anchor again closes the path for real, so the
       // result can feed Boolean/Shape Builder operations (Illustrator parity).
-      store.addShape(createPath(pts, { closed }));
+      const shut = closed && pts.length >= (this.penTool === 'curvature' || !pts.some((p) => p.outHandle) ? 3 : 2);
+      if (this.penTool === 'curvature') pts = autoSmooth(pts, shut);
+      store.addShape(createPath(pts, { closed: shut }, store.newStyle({ open: true })));
       this.renderer.render();
     } else if (!commit && pts.length) {
       store.statusText.value = 'Pen path cancelled';
     }
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Anchor tools                                                      */
+  /* ---------------------------------------------------------------- */
+
+  #anchorDown(e, tool, point) {
+    const doc = store.doc.peek();
+    const tolerance = 10 / Math.max(store.viewport.peek().scale, 1e-6);
+    const editable = (shape) => (shape && shapeToPath(shape) ? shape : null);
+    let shape = store.selection.peek().map((id) => editable(findShape(doc, id)?.shape)).find(Boolean);
+    const hit = hitTest(store.selectableShapes(), point, 6, store.viewport.peek().scale);
+    if (!shape || (hit && hit.id !== shape.id)) {
+      if (hit) {
+        store.select([hit.id]);
+        shape = editable(hit);
+      } else if (!shape) {
+        store.clearSelection();
+      }
+    }
+    this.renderer.render();
+    if (!shape) return;
+    const { points, closed } = shapeToPath(shape);
+
+    if (tool === 'addAnchor') {
+      let segment = null;
+      let nearest = tolerance;
+      const segmentCount = closed ? points.length : points.length - 1;
+      for (let index = 0; index < segmentCount; index += 1) {
+        const from = points[index], to = points[(index + 1) % points.length];
+        const c1 = from.outHandle || from, c2 = to.inHandle || to;
+        for (let step = 1; step <= 100; step += 1) {
+          const t = step / 100;
+          const sample = from.outHandle || to.inHandle ? cubicPoint(from, c1, c2, to, t) : {
+            x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t,
+          };
+          const distance = Math.hypot(point.x - sample.x, point.y - sample.y);
+          if (distance < nearest) { nearest = distance; segment = { index, t }; }
+        }
+      }
+      if (segment) store.insertSelectedPathAnchor(shape.id, segment.index, segment.t);
+      this.renderer.render();
+      return;
+    }
+    if (tool === 'deleteAnchor') {
+      let anchorIndex = -1;
+      let nearest = tolerance;
+      points.forEach((anchor, index) => {
+        const distance = Math.hypot(point.x - anchor.x, point.y - anchor.y);
+        if (distance < nearest) { nearest = distance; anchorIndex = index; }
+      });
+      if (anchorIndex >= 0) store.removeSelectedPathAnchor(shape.id, anchorIndex);
+      this.renderer.render();
+      return;
+    }
+    if (this._cornerTarget && this._cornerTarget.shapeId === shape.id) {
+      const scale = store.viewport.peek().scale;
+      const knob = Math.hypot(point.x - this._cornerTarget.knob.x, point.y - this._cornerTarget.knob.y) * scale;
+      const vertex = Math.hypot(point.x - this._cornerTarget.corner.x, point.y - this._cornerTarget.corner.y) * scale;
+      // Grab only the knob itself: the vertex (15px away by construction)
+      // must keep its ordinary anchor-edit behavior.
+      if (knob <= 9 && vertex >= 12) {
+        this.gesture = {
+          mode: 'corner-fillet', shapeId: shape.id, index: this._cornerTarget.index,
+          closed: this._cornerTarget.closed, bisector: this._cornerTarget.bisector, origin: point,
+        };
+        return;
+      }
+    }
+    let target = null;
+    let best = tolerance;
+    points.forEach((anchor, index) => {
+      for (const handle of ['inHandle', 'outHandle']) {
+        const at = anchor[handle];
+        // A collapsed handle must never steal the anchor underneath it.
+        if (!at || Math.hypot(at.x - anchor.x, at.y - anchor.y) < 1e-6) continue;
+        const distance = Math.hypot(point.x - at.x, point.y - at.y);
+        if (distance < best) { best = distance; target = { index, handle }; }
+      }
+      const distance = Math.hypot(point.x - anchor.x, point.y - anchor.y);
+      if (distance < best) { best = distance; target = { index, handle: null }; }
+    });
+    if (!target) return;
+    const createHandle = tool === 'anchor' && !target.handle;
+    this.gesture = {
+      mode: 'anchor-edit', tool, shapeId: shape.id, index: target.index, closed,
+      hitHandle: Boolean(target.handle), handle: target.handle || (createHandle ? 'outHandle' : null),
+      mirrored: createHandle || e.altKey,
+      originalPoints: structuredClone(points), points: null,
+      screen: this.#toCanvasPoint(e), moved: false,
+    };
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Freehand, resize and shape creation                               */
+  /* ---------------------------------------------------------------- */
+
+  #finishFreehand(g) {
+    const scale = store.viewport.peek().scale;
+    const brush = g.kind === 'brush';
+    let points = g.points;
+    if (points.length < 2) {
+      if (!brush) return;
+      points = [points[0], points[0]]; // a brush tap leaves a dot
+    }
+    const first = points[0], last = points[points.length - 1];
+    const closed = !brush && points.length > 4 && Math.hypot(first.x - last.x, first.y - last.y) * scale <= 8;
+    if (closed) points = points.slice(0, -1);
+    if (points.length > 2) points = simplifyPoints(points, 1.5 / scale);
+    if (points.length > 2) points = autoSmooth(points, closed);
+    const shape = createPath(points, { closed: closed && points.length > 2 }, {
+      ...store.newStyle({ open: true, strokeWidth: brush ? this.brushWidth : undefined }),
+      strokeLinecap: 'round', strokeLinejoin: 'round',
+    });
+    shape.name = brush ? 'Brush stroke' : 'Pencil path';
+    store.addShape(shape);
+    this.renderer.render();
+  }
+
+  #resizedBox(g, delta, e) {
+    const start = g.startBox;
+    const next = resizeBox(start, g.handle, delta, { keepAspect: e.shiftKey || g.keepAspect });
+    if (!e.altKey) return next;
+    // Alt resizes about the centre: the opposite side mirrors the dragged one.
+    const width = Math.max(1, 2 * next.width - start.width);
+    const height = Math.max(1, 2 * next.height - start.height);
+    return { x: start.x + (start.width - width) / 2, y: start.y + (start.height - height) / 2, width, height };
+  }
+
+  /** The exact objects a creation drag would add; preview and commit share it. */
+  #buildShapes(g) {
+    const { kind, start } = g;
+    const shape = [];
+    const style = (open = false) => store.newStyle({ open });
+    if (kind === 'polygon' || kind === 'star' || kind === 'spiral') {
+      // Drawn from the centre; the drag sets radius and rotation (Shift locks upright).
+      const dx = g.current.x - start.x, dy = g.current.y - start.y;
+      const radius = Math.hypot(dx, dy);
+      if (radius < MIN_CREATE_SIZE) return shape;
+      const angle = g.shift ? -Math.PI / 2 : Math.atan2(dy, dx);
+      if (kind === 'spiral') {
+        const count = 32 * g.turns;
+        const points = Array.from({ length: count + 1 }, (_, i) => {
+          const t = i / count, a = angle + t * Math.PI * 2 * g.turns;
+          return { x: start.x + Math.cos(a) * radius * t, y: start.y + Math.sin(a) * radius * t };
+        });
+        shape.push(Object.assign(createPath(points, { closed: false }, style(true)), { name: 'Spiral' }));
+      } else {
+        const sides = kind === 'star' ? g.tips : g.sides;
+        const points = radialPoints(start, radius, sides, angle, kind === 'star' ? 0.42 : null);
+        shape.push(Object.assign(createPath(points, { closed: true }, style()), { name: kind === 'star' ? 'Star' : 'Polygon' }));
+      }
+      return shape;
+    }
+
+    const end = this.#constrainDraw(g, g.current, g.shift);
+    const from = g.alt ? { x: start.x * 2 - end.x, y: start.y * 2 - end.y } : start;
+    const b = boxFromCorners(from, end);
+    if (kind === 'line') {
+      if (Math.hypot(b.width, b.height) >= MIN_CREATE_SIZE) shape.push(createLine(from, end, style(true)));
+      return shape;
+    }
+    if (b.width < MIN_CREATE_SIZE || b.height < MIN_CREATE_SIZE) return shape;
+    if (kind === 'rect') shape.push(rectFromDrag(from, end, style()));
+    if (kind === 'roundRect') {
+      const rect = Object.assign(rectFromDrag(from, end, style()), { name: 'Rounded Rectangle' });
+      rect.geometry.rx = Math.min(g.corner ?? Math.min(b.width, b.height) * 0.12, b.width / 2, b.height / 2);
+      rect.geometry.ry = rect.geometry.rx;
+      shape.push(rect);
+    }
+    if (kind === 'ellipse') shape.push(createEllipse(b, style()));
+    if (kind === 'arc') shape.push(Object.assign(createPath(quarterArc(from, end), { closed: false }, style(true)), { name: 'Arc' }));
+    const line = (a, c, name) => Object.assign(createLine(a, c, { ...style(true), fill: null }), { name });
+    if (kind === 'rectGrid') {
+      for (let i = 0; i <= g.columns; i += 1) {
+        const x = b.x + (b.width * i) / g.columns;
+        shape.push(line({ x, y: b.y }, { x, y: b.y + b.height }, 'Grid line'));
+      }
+      for (let i = 0; i <= g.rows; i += 1) {
+        const y = b.y + (b.height * i) / g.rows;
+        shape.push(line({ x: b.x, y }, { x: b.x + b.width, y }, 'Grid line'));
+      }
+    }
+    if (kind === 'polarGrid') {
+      const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+      for (let i = 1; i <= g.rows; i += 1) {
+        const w = (b.width * i) / g.rows, h = (b.height * i) / g.rows;
+        const ring = createEllipse({ x: cx - w / 2, y: cy - h / 2, width: w, height: h }, { ...style(true), fill: null });
+        shape.push(Object.assign(ring, { name: 'Polar Grid Ring' }));
+      }
+      for (let i = 0; i < 12; i += 1) {
+        const angle = (i * Math.PI) / 6;
+        shape.push(line({ x: cx, y: cy }, { x: cx + (Math.cos(angle) * b.width) / 2, y: cy + (Math.sin(angle) * b.height) / 2 }, 'Polar grid line'));
+      }
+    }
+    return shape;
+  }
+
+  #previewCreate(g) {
+    const boxed = ['rect', 'roundRect', 'ellipse', 'line'].includes(g.kind);
+    const shapes = this.#buildShapes(g);
+    const end = this.#constrainDraw(g, g.current, g.shift);
+    const from = g.alt ? { x: g.start.x * 2 - end.x, y: g.start.y * 2 - end.y } : g.start;
+    let box = boxFromCorners(from, end);
+    if (!boxed && shapes.length) {
+      const all = shapes.map(shapeBounds);
+      const x = Math.min(...all.map((s) => s.x)), y = Math.min(...all.map((s) => s.y));
+      box = { x, y, width: Math.max(...all.map((s) => s.x + s.width)) - x, height: Math.max(...all.map((s) => s.y + s.height)) - y };
+    }
+    this.feedback.showGeometry(g.kind, box, from, end, g.profile);
+    if (!boxed) {
+      this.renderer.setGhostOutlines?.(shapes.map((shape) => {
+        if (shape.kind === 'ellipse') return { points: flattenOutline(shapeToPath(shape).points, true), closed: true };
+        const outline = shapeToPath(shape);
+        return { points: flattenOutline(outline.points, outline.closed), closed: outline.closed };
+      }));
+    }
+  }
+
+  #adjustCreate(g, key) {
+    const step = key === 'ArrowUp' || key === 'ArrowRight' ? 1 : -1;
+    const vertical = key === 'ArrowUp' || key === 'ArrowDown';
+    if (g.kind === 'polygon') g.sides = Math.max(3, g.sides + step);
+    if (g.kind === 'star') g.tips = Math.max(3, g.tips + step);
+    if (g.kind === 'spiral') g.turns = Math.max(1, g.turns + step);
+    if (g.kind === 'rectGrid' && !vertical) g.columns = Math.max(1, g.columns + step);
+    if (g.kind === 'rectGrid' && vertical) g.rows = Math.max(1, g.rows + step);
+    if (g.kind === 'polarGrid') g.rows = Math.max(1, g.rows + step);
+    if (g.kind === 'roundRect') {
+      const box = boxFromCorners(g.start, g.current);
+      g.corner = Math.max(0, (g.corner ?? Math.min(box.width, box.height) * 0.12) + step * 2);
+    }
+    this.#previewCreate(g);
+  }
+
+  /** A plain click asks for exact dimensions, like Illustrator's dialogs. */
+  #shapesFromDialog(g) {
+    if (typeof window === 'undefined' || !window.prompt) return [];
+    const ask = (label, initial) => {
+      const answer = window.prompt(label, initial);
+      return answer == null ? null : answer.split(/[x×,]/i).map((part) => Number.parseFloat(part));
+    };
+    const valid = (values, count) => values && values.length >= count && values.slice(0, count).every((v) => Number.isFinite(v) && v > 0);
+    const base = { ...g, alt: false, shift: false };
+    if (g.kind === 'polygon' || g.kind === 'star') {
+      const values = ask(g.kind === 'star' ? 'Star: radius, points' : 'Polygon: radius, sides', g.kind === 'star' ? '50, 5' : '50, 6');
+      if (!valid(values, 1)) return [];
+      const count = Math.max(3, Math.round(values[1] || (g.kind === 'star' ? 5 : 6)));
+      return this.#buildShapes({ ...base, shift: true, sides: count, tips: count, current: { x: g.start.x, y: g.start.y - values[0] } });
+    }
+    if (g.kind === 'line') {
+      const values = ask('Line: length, angle in degrees', '100, 0');
+      if (!values || !(values[0] > 0)) return [];
+      const angle = (-(values[1] || 0) * Math.PI) / 180;
+      return this.#buildShapes({ ...base, current: { x: g.start.x + Math.cos(angle) * values[0], y: g.start.y + Math.sin(angle) * values[0] } });
+    }
+    const values = ask('Size: width x height', '100 x 100');
+    if (!valid(values, 2)) return [];
+    const corner = { x: g.start.x + values[0], y: g.start.y + values[1] };
+    if (g.kind === 'spiral') return this.#buildShapes({ ...base, shift: true, current: { x: g.start.x, y: g.start.y - values[0] / 2 } });
+    return this.#buildShapes({ ...base, current: corner });
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* On-canvas text editing                                            */
+  /* ---------------------------------------------------------------- */
+
+  #measure(content, font) {
+    const ctx = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
+    if (!ctx) return null;
+    ctx.font = `${font.fontWeight || 400} ${font.fontSize}px ${font.fontFamily}`;
+    const width = ctx.measureText(content).width;
+    return Number.isFinite(width) ? width : null;
+  }
+
+  #editText(shape, point) {
+    const font = shape
+      ? shape.geometry
+      : { fontSize: 48, fontWeight: 400, fontFamily: 'Arial, Helvetica, sans-serif' };
+    const finish = (value) => {
+      const content = value.trim();
+      if (shape) {
+        store.select([shape.id]);
+        if (!content) store.deleteSelected();
+        else if (content !== shape.geometry.text) {
+          const measuredWidth = this.#measure(content, font);
+          store.updateTextGeometry({ text: content, ...(measuredWidth == null ? {} : { measuredWidth }) });
+        }
+      } else if (content) {
+        const current = store.currentStyle.peek();
+        const text = createText(point, {
+          content, fontSize: font.fontSize, fontWeight: font.fontWeight, fontFamily: font.fontFamily,
+          measuredWidth: this.#measure(content, font),
+          style: current.fillChosen ? { fill: current.fill } : {},
+        });
+        store.addShape(text);
+      }
+      this.renderer.render();
+    };
+
+    const host = this.svg.parentElement;
+    if (!host || typeof document === 'undefined') {
+      const value = typeof window !== 'undefined' && window.prompt
+        ? window.prompt('Text content', shape?.geometry.text ?? '') : null;
+      if (value != null) finish(value);
+      return;
+    }
+    const viewport = store.viewport.peek();
+    const at = worldToScreen(viewport, shape ? shape.geometry : point);
+    const input = document.createElement('input');
+    input.className = 'canvas-text-editor';
+    input.setAttribute('aria-label', 'Text on canvas');
+    input.maxLength = 200;
+    input.value = shape?.geometry.text ?? '';
+    input.style.left = `${(this.svg.offsetLeft || 0) + at.x}px`;
+    input.style.top = `${(this.svg.offsetTop || 0) + at.y - font.fontSize * viewport.scale}px`;
+    input.style.font = `${font.fontWeight || 400} ${font.fontSize * viewport.scale}px ${font.fontFamily}`;
+    this.textEditor = { input, finish };
+    input.addEventListener('keydown', (event) => {
+      event.stopPropagation();
+      if (event.key === 'Enter') this.#closeTextEditor(true);
+      if (event.key === 'Escape') this.#closeTextEditor(false);
+    });
+    input.addEventListener('blur', () => this.#closeTextEditor(true));
+    host.appendChild(input);
+    input.focus();
+  }
+
+  #closeTextEditor(commit) {
+    const editor = this.textEditor;
+    if (!editor) return;
+    this.textEditor = null;
+    const value = editor.input.value;
+    editor.input.remove();
+    if (commit) editor.finish(value);
+    // Let the panels, which repaint on input events, pick up the change.
+    if (typeof window !== 'undefined' && window.dispatchEvent && typeof Event === 'function') window.dispatchEvent(new Event('keyup'));
   }
 }
 
@@ -1193,8 +1512,14 @@ function pointInPolygon(point, polygon) {
   return inside;
 }
 
-function findShapeById(doc, id) {
-  return findShape(doc, id);
+/** Points along an object's outline, for lasso containment. */
+function outlineSamples(shape) {
+  const outline = shape.kind === 'path' || shape.kind === 'line' ? shapeToPath(shape) : null;
+  if (outline) return resample(flattenOutline(outline.points, outline.closed), 4);
+  const boolean = shapeToRings(shape);
+  if (boolean.ok) return boolean.rings.flatMap((ring) => resample([...ring, ring[0]], 4));
+  const b = shapeBounds(shape);
+  return resample([{ x: b.x, y: b.y }, { x: b.x + b.width, y: b.y }, { x: b.x + b.width, y: b.y + b.height }, { x: b.x, y: b.y + b.height }, { x: b.x, y: b.y }], 4);
 }
 
 function unionBoundsOf(shapes) {
@@ -1213,15 +1538,7 @@ function unionBoundsOf(shapes) {
   return acc;
 }
 
-// Re-exported lazily to avoid an import cycle in some bundlers.
-import { shapeBounds } from '../core/document.js';
 function shapeBoundsLocal(s) { return shapeBounds(s); }
-
-/** Shift a shape's bbox by (dx, dy) and return the resulting world box. */
-function shiftBounds(shape, dx, dy) {
-  const b = shapeBounds(shape);
-  return { x: b.x + dx, y: b.y + dy, width: b.width, height: b.height };
-}
 
 /** Map a shape's own box through the (startGroupBox -> endBox) affine. */
 function scaleFromBox(shape, startBox, endBox) {

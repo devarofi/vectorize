@@ -577,3 +577,6 @@ kbd { padding: 2px 5px; border: 1px solid #3b475b; border-radius: 4px; color: #c
   stroke: #f59e0b;
   stroke-width: 1.5;
 }
+
+/* Inline editor used by the Type tool. */
+.canvas-text-editor { position: absolute; z-index: 5; min-width: 8ch; padding: 0; border: 0; outline: 1px dashed #4f8ef7; background: rgba(255,255,255,.92); color: #111827; line-height: 1.05; }

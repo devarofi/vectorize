@@ -6,12 +6,15 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('Type tool places live text, edits it through the Character panel and exports it', async ({ page }) => {
-  // Type tool: pressing T and clicking the canvas prompts for content.
+  // Type tool: pressing T and clicking the canvas opens an on-canvas editor.
   await page.evaluate(() => document.activeElement && document.activeElement.blur());
-  page.once('dialog', (dialog) => dialog.accept('RABBIT LOGO'));
   await page.keyboard.press('t');
   const canvas = await page.locator('#editor-canvas').boundingBox();
   await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
+  const editor = page.getByRole('textbox', { name: 'Text on canvas' });
+  await editor.fill('RABBIT LOGO');
+  await editor.press('Enter');
+  await expect(editor).toHaveCount(0);
   await expect(page.locator('#layer-list .layer-object-row')).toHaveCount(1);
   await expect(page.locator('#selection-kind')).toHaveText('text');
 
