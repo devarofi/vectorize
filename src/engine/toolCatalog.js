@@ -108,7 +108,7 @@ export const toolFamilies = [
       tool('pucker', 'Pucker Tool', '⊙', ''),
       tool('bloat', 'Bloat Tool', '⊚', ''),
       tool('scallop', 'Scallop Tool', '✺', ''),
-      tool('crystallize', 'Crystallize Tool', '✣', '', 'planned'),
+      tool('crystallize', 'Crystallize Tool', '✣', ''),
       tool('wrinkle', 'Wrinkle Tool', '≋', '', 'planned'),
     ],
   },

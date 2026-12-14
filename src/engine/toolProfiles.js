@@ -88,7 +88,7 @@ export const TOOL_PROFILES = Object.freeze({
   pucker: active('deform', 'drag', { kind: 'deform', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
   bloat: active('deform', 'drag', { kind: 'deform', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
   scallop: active('deform', 'drag', { kind: 'deform', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
-  crystallize: profile('deform', 'drag', { kind: 'deform', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
+  crystallize: active('deform', 'drag', { kind: 'deform', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
   wrinkle: profile('deform', 'drag', { kind: 'deform', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
 
   // Document-space and specialized tools.
