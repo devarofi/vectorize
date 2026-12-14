@@ -131,7 +131,7 @@ export const toolFamilies = [
       tool('lineGraph', 'Line Graph Tool', '⌁', ''),
       tool('areaGraph', 'Area Graph Tool', '▧', ''),
       tool('scatterGraph', 'Scatter Graph Tool', '⁙', ''),
-      tool('pieGraph', 'Pie Graph Tool', '◔', '', 'planned'),
+      tool('pieGraph', 'Pie Graph Tool', '◔', ''),
       tool('radarGraph', 'Radar Graph Tool', '◎', '', 'planned'),
       tool('artboard', 'Artboard Tool', '⌖', '', 'planned'),
     ],
