@@ -40,7 +40,7 @@ export const toolFamilies = [
       tool('pencil', 'Pencil Tool', '✎', 'N'),
       tool('smooth', 'Smooth Tool', '〰'),
       tool('pathEraser', 'Path Eraser Tool', '⌫', ''),
-      tool('join', 'Join Tool', '⊣', '', 'planned'),
+      tool('join', 'Join Tool', '⊣', ''),
       tool('anchor', 'Anchor Point Tool', '⌃', 'Shift+C'),
       tool('addAnchor', 'Add Anchor Point Tool', '+', '='),
       tool('deleteAnchor', 'Delete Anchor Point Tool', '−', '-'),
