@@ -80,7 +80,7 @@ export const toolFamilies = [
     label: 'Paint',
     tools: [
       tool('brush', 'Paintbrush Tool', '🖉', 'B'),
-      tool('blobBrush', 'Blob Brush Tool', '◩', 'Shift+B', 'planned'),
+      tool('blobBrush', 'Blob Brush Tool', '◩', 'Shift+B'),
       tool('mesh', 'Mesh Tool', '▨', 'U', 'planned'),
       tool('gradient', 'Gradient Tool', '◒', 'G', 'planned'),
       tool('eyedropper', 'Eyedropper Tool', '⌾', 'I'),
