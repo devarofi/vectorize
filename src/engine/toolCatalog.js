@@ -98,7 +98,7 @@ export const toolFamilies = [
       tool('width', 'Width Tool', '↔', 'Shift+W', 'planned'),
       tool('shapeBuilder', 'Shape Builder Tool', '⬡', 'Shift+M'),
       tool('freeTransform', 'Free Transform Tool', '⤢', 'E', 'planned'),
-      tool('rotate', 'Rotate Tool', '⟳', 'R', 'planned'),
+      tool('rotate', 'Rotate Tool', '⟳', 'R'),
       tool('reflect', 'Reflect Tool', '⇱', '', 'planned'),
       tool('scale', 'Scale Tool', '⤡', '', 'planned'),
       tool('shear', 'Shear Tool', '⤧', '', 'planned'),

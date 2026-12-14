@@ -8,6 +8,7 @@
  */
 
 import { escapeHtml } from '../utils/html.js';
+import { widthOutline } from './widthProfile.js';
 
 export function exportSvg(doc) {
   const collect = (nodes) => nodes.flatMap((node) => node.kind === 'group' ? collect(node.children || []) : [node]);
@@ -59,6 +60,9 @@ export function exportSvg(doc) {
       };
       for (let i = 1; i < g.points.length; i++) append(g.points[i - 1], g.points[i]);
       if (g.closed && g.points.length > 1) { append(g.points.at(-1), g.points[0]); d += ' Z'; }
+      if (g.widths?.length) {
+        return `<g opacity="${Number.isFinite(s.opacity) ? s.opacity : 1}" style="mix-blend-mode:${s.blendMode || 'normal'}"><path d="${d}" fill="${escapeHtml(fill)}" stroke="none"/><path d="${widthOutline(node)}" fill="${escapeHtml(s.stroke || 'none')}" stroke="none"/></g>`;
+      }
       return `<path d="${d}" ${paint}/>`;
     }
     if (node.kind === 'text') {

@@ -78,7 +78,7 @@ export const TOOL_PROFILES = Object.freeze({
   width: profile('edit', 'click-drag', { kind: 'width-profile', realtime: true, anchors: 'width-points', handles: 'width-handles' }, { snapping: true, commit: 'pointerup' }),
   shapeBuilder: active('edit', 'click-drag', { kind: 'region-highlight', realtime: true }, { commit: 'pointerup' }),
   freeTransform: profile('transform', 'click-drag', { kind: 'transform', realtime: true, handles: 'corners-edges-rotate', guides: true }, { snapping: true, commit: 'pointerup' }),
-  rotate: profile('transform', 'click-drag', { kind: 'transform', realtime: true, anchors: 'pivot', guides: true, dimensions: true }, { snapping: true, commit: 'pointerup' }),
+  rotate: active('transform', 'click-drag', { kind: 'transform', realtime: true, anchors: 'pivot', guides: true, dimensions: true }, { snapping: true, commit: 'pointerup' }),
   reflect: profile('transform', 'click-drag', { kind: 'axis', realtime: true, anchors: 'pivot', guides: true }, { snapping: true, commit: 'pointerup' }),
   scale: profile('transform', 'click-drag', { kind: 'transform', realtime: true, handles: 'corners', dimensions: true, guides: true }, { snapping: true, commit: 'pointerup' }),
   shear: profile('transform', 'click-drag', { kind: 'transform', realtime: true, handles: 'edges', dimensions: true, guides: true }, { snapping: true, commit: 'pointerup' }),

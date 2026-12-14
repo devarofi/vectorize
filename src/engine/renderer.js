@@ -13,6 +13,7 @@
 
 import { findShape, shapeBounds } from '../core/document.js';
 import { shapeToPath } from '../core/freeform.js';
+import { widthOutline } from '../core/widthProfile.js';
 import { worldHandleAnchors } from '../core/hitTest.js';
 import { regionKeyOf } from '../core/regions.js';
 import { fmt } from '../utils/format.js';
@@ -302,15 +303,17 @@ export class SvgRenderer {
     if (this._draft?.replace?.has(shape.id)) shape = this._draft.replace.get(shape.id);
     liveIds.add(shape.id);
     let entry = this.nodes.get(shape.id);
-    if (!entry || entry.kindTag !== shape.kind) {
+    const profiled = shape.kind === 'path' && Boolean(shape.geometry.widths?.length);
+    const kindTag = profiled ? 'profiled' : shape.kind;
+    if (!entry || entry.kindTag !== kindTag) {
       // A shape may change SVG element type when converted to editable path
       // geometry (for example, rotating a rectangle). Remove the previous
       // node first; otherwise stale nodes with the same data-id remain visible
       // and browser queries can observe the uncommitted element.
       entry?.node.remove();
-      const tag = shape.kind === 'group' ? 'g' : (shape.kind === 'path' || shape.kind === 'compound') ? 'path' : shape.kind;
+      const tag = shape.kind === 'group' || profiled ? 'g' : (shape.kind === 'path' || shape.kind === 'compound') ? 'path' : shape.kind;
       const node = el(tag, { 'data-id': shape.id });
-      entry = { node, kindTag: shape.kind, sig: '' };
+      entry = { node, kindTag, sig: '' };
       this.nodes.set(shape.id, entry);
       group.append(node);
     } else if (entry.node.parentNode !== group) {
@@ -375,6 +378,10 @@ export class SvgRenderer {
     } else if (dx || dy) {
       liveTransform = `translate(${fmt(dx)},${fmt(dy)})`;
     }
+    if (profiled) {
+      this.#syncProfiled(entry, shape, geo, paint, liveTransform);
+      return;
+    }
     if (shape.kind === 'text') entry.node.textContent = shape.geometry.text || '';
     const sig = JSON.stringify([geo, paint, shape.visible, liveTransform]);
     if (sig !== entry.sig) {
@@ -387,6 +394,23 @@ export class SvgRenderer {
       else entry.node.removeAttribute('display');
     }
     void isSelected; // selection styling lives in the overlay, not per-node
+  }
+
+  /** A fill path plus the variable-width stroke drawn as its own outline. */
+  #syncProfiled(entry, shape, geo, paint, transform) {
+    const outline = widthOutline(shape);
+    const signature = JSON.stringify([geo, paint, shape.visible, transform, outline]);
+    if (signature === entry.sig) return;
+    entry.sig = signature;
+    const fill = el('path', { d: geo.d, fill: paint.fill, stroke: 'none' });
+    const stroke = el('path', { d: outline, fill: paint.stroke, stroke: 'none' });
+    entry.node.replaceChildren(fill, stroke);
+    entry.node.setAttribute('opacity', paint.opacity);
+    entry.node.setAttribute('style', paint.style);
+    if (transform) entry.node.setAttribute('transform', transform);
+    else entry.node.removeAttribute('transform');
+    if (shape.visible) entry.node.removeAttribute('display');
+    else entry.node.setAttribute('display', 'none');
   }
 
   #pruneNodes(liveIds) {

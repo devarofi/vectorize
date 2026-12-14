@@ -5,7 +5,9 @@
  */
 
 import { pathTools } from './pathTools.js';
+import { transformTools } from './transformTools.js';
+import { liquifyTools } from './liquifyTools.js';
 
-const families = [pathTools];
+const families = [pathTools, transformTools, liquifyTools];
 
 export const EXTENSION_TOOLS = Object.assign({}, ...families);

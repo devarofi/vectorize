@@ -70,6 +70,10 @@ export class InteractionController {
     }));
   }
 
+  #snapshot() {
+    return [store.doc.peek(), store.selection.peek(), store.draftShapes.peek()];
+  }
+
   /** Everything a modular tool is allowed to touch. */
   #createToolContext() {
     const self = this;
@@ -762,10 +766,13 @@ export class InteractionController {
     this.gesture = null;
 
     switch (g.mode) {
-      case 'ext':
+      case 'ext': {
+        const before = this.#snapshot();
         g.session.up?.(this.#world(e), e);
-        this.renderer.render();
+        // A repaint after a plain click would stop dblclick from firing.
+        if (!EXTENSION_TOOLS[g.tool].dblclick || this.#snapshot().some((value, i) => value !== before[i])) this.renderer.render();
         break;
+      }
 
       case 'curvature-bend': {
         store.pathEditPreview.value = null;
