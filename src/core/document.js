@@ -9,6 +9,7 @@
 import { nextId } from './id.js';
 import { round } from '../utils/format.js';
 import { boxFromCorners, unionAll } from '../utils/geometry.js';
+import { glyphCorners, layoutText, needsLayout } from './textLayout.js';
 
 /** Supported primitive kinds. */
 export const SHAPE_KINDS = ['rect', 'ellipse', 'line', 'path', 'compound', 'mesh'];
@@ -123,6 +124,21 @@ export function estimateTextWidth(text, fontSize, letterSpacing = 0) {
 
 /** Bounding box of text geometry (uses the measured width when available). */
 export function textBox(g) {
+  const box = localTextBox(g);
+  if (!g.matrix) return box;
+  const [a, b, c, d, e, f] = g.matrix;
+  return pointsBox([[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => {
+    const x = box.x + u * box.width, y = box.y + v * box.height;
+    return { x: a * x + c * y + e, y: b * x + d * y + f };
+  }));
+}
+
+const pointsBox = (points) => unionAll(points.map((p) => ({ x: p.x, y: p.y, width: 0, height: 0 })));
+
+/** Bounds before any transform matrix is applied. */
+export function localTextBox(g) {
+  if (g.flow?.type === 'area') return { x: g.x, y: g.y, width: g.flow.width, height: g.flow.height };
+  if (needsLayout(g)) return pointsBox(layoutText(g).flatMap(glyphCorners)) || { x: g.x, y: g.y, width: 0, height: 0 };
   const size = Number.isFinite(g.fontSize) ? g.fontSize : 16;
   const spacing = Number.isFinite(g.letterSpacing) ? g.letterSpacing : 0;
   const width = Number.isFinite(g.measuredWidth) ? g.measuredWidth : estimateTextWidth(g.text || '', size, spacing);
@@ -312,8 +328,10 @@ export function translateShape(shape, dx, dy) {
       g.y = round(g.y + dy);
       break;
     case 'text':
+      if (g.matrix) { g.matrix[4] = round(g.matrix[4] + dx); g.matrix[5] = round(g.matrix[5] + dy); break; }
       g.x = round(g.x + dx);
       g.y = round(g.y + dy);
+      for (const p of g.flow?.points || []) for (const q of [p, p.inHandle, p.outHandle]) if (q) { q.x = round(q.x + dx); q.y = round(q.y + dy); }
       break;
     case 'ellipse':
       g.cx = round(g.cx + dx);
@@ -375,7 +393,23 @@ export function resizeShapeToBox(shape, target) {
 
   switch (shape.kind) {
     case 'text': {
-      const sx = src.width === 0 ? 1 : target.width / src.width;
+      if (g.matrix) {
+        const [a, b, c, d, e, f] = g.matrix;
+        const tx = target.x - sx * src.x, ty = target.y - sy * src.y;
+        g.matrix = [sx * a, sy * b, sx * c, sy * d, sx * e + tx, sy * f + ty];
+        break;
+      }
+      if (g.flow) {
+        const move = (p) => ({ x: round(target.x + (p.x - src.x) * sx), y: round(target.y + (p.y - src.y) * sy) });
+        Object.assign(g, move(g));
+        if (g.flow.type === 'area') g.flow = { ...g.flow, width: round(g.flow.width * sx), height: round(g.flow.height * sy) };
+        else if (g.flow.type === 'path') {
+          g.flow.points = g.flow.points.map((p) => ({
+            ...move(p), ...(p.inHandle ? { inHandle: move(p.inHandle) } : {}), ...(p.outHandle ? { outHandle: move(p.outHandle) } : {}),
+          }));
+        } else g.fontSize = round(g.fontSize * sy);
+        break;
+      }
       g.fontSize = round(g.fontSize * sy);
       if (Number.isFinite(g.letterSpacing)) g.letterSpacing = round(g.letterSpacing * sx);
       if (Number.isFinite(g.measuredWidth)) g.measuredWidth = round(g.measuredWidth * sx);
@@ -518,6 +552,14 @@ export function validateDocument(value) {
     if (node.kind === 'text') {
       if (!finite(g.x) || !finite(g.y) || typeof g.text !== 'string' || !finite(g.fontSize) || g.fontSize <= 0 ||
           !finite(g.letterSpacing ?? 0) || (g.measuredWidth != null && !finite(g.measuredWidth))) throw new TypeError('Invalid text geometry');
+      const flow = g.flow;
+      if ((g.matrix != null && (!Array.isArray(g.matrix) || g.matrix.length !== 6 || !g.matrix.every(finite))) ||
+          (flow != null && !['area', 'path', 'vertical'].includes(flow.type)) ||
+          (flow?.type === 'area' && (!finite(flow.width) || !finite(flow.height))) ||
+          (flow?.type === 'path' && (!Array.isArray(flow.points) || flow.points.some((p) => !p || !finite(p.x) || !finite(p.y)))) ||
+          (g.glyphs != null && Object.values(g.glyphs).some((c) => !c || [c.dx, c.dy, c.rotate, c.scale].some((v) => v != null && !finite(v))))) {
+        throw new TypeError('Invalid text layout');
+      }
     }
   };
   for (const layer of value.layers) {

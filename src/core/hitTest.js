@@ -5,7 +5,7 @@
  * Works on plain document data (see core/document.js) — no DOM required.
  */
 
-import { shapeBounds } from './document.js';
+import { localTextBox, shapeBounds } from './document.js';
 import { flattenPathPoints } from './booleans.js';
 import { pointInBox, distanceToSegment } from '../utils/geometry.js';
 
@@ -83,13 +83,13 @@ export function hitShape(shape, point, tol) {
       return false;
     }
     case 'text': {
-      const size = Number.isFinite(g.fontSize) ? g.fontSize : 16;
-      const spacing = Number.isFinite(g.letterSpacing) ? g.letterSpacing : 0;
-      const chars = String(g.text || '').length;
-      const width = Number.isFinite(g.measuredWidth) ? g.measuredWidth : chars * size * 0.6 + Math.max(0, chars - 1) * spacing;
-      const shift = g.anchor === 'middle' ? -width / 2 : g.anchor === 'end' ? -width : 0;
-      const x = g.x + shift, y = g.y - size * 0.8, height = size * 1.05;
-      return point.x >= x - tol && point.x <= x + width + tol && point.y >= y - tol && point.y <= y + height + tol;
+      let q = point;
+      if (g.matrix) {
+        const [a, b, c, d, e, f] = g.matrix;
+        const det = a * d - b * c || 1e-12;
+        q = { x: (d * (point.x - e) - c * (point.y - f)) / det, y: (a * (point.y - f) - b * (point.x - e)) / det };
+      }
+      return pointInBox(q, localTextBox(g), tol);
     }
     case 'mesh':
       return pointInPolygon(point, flattenPathPoints(g.clip));

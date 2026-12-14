@@ -580,6 +580,7 @@ kbd { padding: 2px 5px; border: 1px solid #3b475b; border-radius: 4px; color: #c
 
 /* Inline editor used by the Type tool. */
 .canvas-text-editor { position: absolute; z-index: 5; min-width: 8ch; padding: 0; border: 0; outline: 1px dashed #4f8ef7; background: rgba(255,255,255,.92); color: #111827; line-height: 1.05; }
+textarea.canvas-text-editor { resize: both; min-width: 14ch; }
 .tool-guide { fill: none; stroke: #0284c7; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .tool-guide.handle-dot { fill: #fff; stroke-width: 1.5; }
 .tool-guide.dashed { stroke-dasharray: 4 3; }

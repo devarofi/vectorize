@@ -1112,7 +1112,7 @@ export function updateTextGeometry(patch) {
   if (clean.fontSize != null) clean.fontSize = Math.max(1, Number(clean.fontSize) || 1);
   if (clean.letterSpacing != null) clean.letterSpacing = Number(clean.letterSpacing) || 0;
   if (clean.anchor != null && !['start', 'middle', 'end'].includes(clean.anchor)) delete clean.anchor;
-  if (clean.text != null) clean.text = String(clean.text).slice(0, 200);
+  if (clean.text != null) clean.text = String(clean.text).slice(0, 2000);
   if (!Object.keys(clean).length) return;
   transact('Edit text', (draft) => {
     for (const id of ids) {

@@ -15,6 +15,7 @@ import { findShape, shapeBounds } from '../core/document.js';
 import { shapeToPath } from '../core/freeform.js';
 import { widthOutline } from '../core/widthProfile.js';
 import { meshFacets } from '../core/mesh.js';
+import { layoutText, needsLayout } from '../core/textLayout.js';
 import { worldHandleAnchors } from '../core/hitTest.js';
 import { regionKeyOf } from '../core/regions.js';
 import { fmt } from '../utils/format.js';
@@ -295,6 +296,8 @@ export class SvgRenderer {
           'font-weight': String(Math.round(g.fontWeight || 400)),
           'letter-spacing': fmt(g.letterSpacing || 0),
           'text-anchor': g.anchor === 'middle' ? 'middle' : g.anchor === 'end' ? 'end' : 'start',
+          // Laid-out glyphs carry their own positions.
+          ...(needsLayout(g) ? { 'letter-spacing': '0', 'text-anchor': 'start' } : {}),
         };
       default:
         return {};
@@ -392,7 +395,9 @@ export class SvgRenderer {
       this.#syncProfiled(entry, shape, geo, paint, liveTransform);
       return;
     }
-    if (shape.kind === 'text') entry.node.textContent = shape.geometry.text || '';
+    const matrix = shape.kind === 'text' && shape.geometry.matrix;
+    if (matrix) liveTransform = `${liveTransform} matrix(${matrix.map((v) => fmt(v, 6)).join(' ')})`.trim();
+    if (shape.kind === 'text') this.#syncText(entry, shape.geometry);
     const sig = JSON.stringify([geo, paint, shape.visible, liveTransform]);
     if (sig !== entry.sig) {
       entry.sig = sig;
@@ -421,6 +426,20 @@ export class SvgRenderer {
     else entry.node.removeAttribute('transform');
     if (shape.visible) entry.node.removeAttribute('display');
     else entry.node.setAttribute('display', 'none');
+  }
+
+  /** Plain text is one string; laid-out text is one positioned tspan per glyph. */
+  #syncText(entry, g) {
+    const layout = needsLayout(g) ? layoutText(g) : null;
+    const content = JSON.stringify(layout || g.text || '');
+    if (content === entry.content) return;
+    entry.content = content;
+    if (!layout) { entry.node.textContent = g.text || ''; return; }
+    entry.node.replaceChildren(...layout.map((glyph) => {
+      const span = el('tspan', { x: fmt(glyph.x), y: fmt(glyph.y), rotate: fmt(glyph.rotate), 'font-size': fmt(glyph.size) });
+      span.textContent = glyph.ch;
+      return span;
+    }));
   }
 
   /** Mesh facets clipped to the outline the mesh was made from. */

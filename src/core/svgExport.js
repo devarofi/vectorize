@@ -10,6 +10,7 @@
 import { escapeHtml } from '../utils/html.js';
 import { widthOutline } from './widthProfile.js';
 import { meshFacets } from './mesh.js';
+import { layoutText, needsLayout } from './textLayout.js';
 
 export function exportSvg(doc) {
   const collect = (nodes) => nodes.flatMap((node) => node.kind === 'group' ? collect(node.children || []) : [node]);
@@ -71,7 +72,12 @@ export function exportSvg(doc) {
     }
     if (node.kind === 'text') {
       const anchor = g.anchor === 'middle' ? 'middle' : g.anchor === 'end' ? 'end' : 'start';
-      return `<text x="${g.x}" y="${g.y}" font-family="${escapeHtml(g.fontFamily || 'Arial, Helvetica, sans-serif')}" font-size="${g.fontSize || 16}" font-weight="${g.fontWeight || 400}" letter-spacing="${g.letterSpacing || 0}" text-anchor="${anchor}" ${paint}>${escapeHtml(g.text || '')}</text>`;
+      const transform = g.matrix ? ` transform="matrix(${g.matrix.join(' ')})"` : '';
+      if (needsLayout(g)) {
+        const spans = layoutText(g).map((glyph) => `<tspan x="${glyph.x}" y="${glyph.y}" rotate="${glyph.rotate}" font-size="${glyph.size}">${escapeHtml(glyph.ch)}</tspan>`).join('');
+        return `<text xml:space="preserve" font-family="${escapeHtml(g.fontFamily || 'Arial, Helvetica, sans-serif')}" font-weight="${g.fontWeight || 400}"${transform} ${paint}>${spans}</text>`;
+      }
+      return `<text${transform} x="${g.x}" y="${g.y}" font-family="${escapeHtml(g.fontFamily || 'Arial, Helvetica, sans-serif')}" font-size="${g.fontSize || 16}" font-weight="${g.fontWeight || 400}" letter-spacing="${g.letterSpacing || 0}" text-anchor="${anchor}" ${paint}>${escapeHtml(g.text || '')}</text>`;
     }
     if (node.kind === 'mesh') {
       const clipId = `vectorize-mesh-${String(node.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
