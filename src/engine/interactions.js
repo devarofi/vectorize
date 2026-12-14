@@ -23,6 +23,8 @@ import { nextId } from '../core/id.js';
 import * as store from '../store/editorStore.js';
 import { getToolProfile } from './toolProfiles.js';
 import { InteractionFeedback } from './interactionFeedback.js';
+import { EXTENSION_TOOLS } from './tools/index.js';
+import { findTool } from './toolCatalog.js';
 
 const MIN_CREATE_SIZE = 2; // world units — ignore accidental micro-drags
 const DRAG_THRESHOLD = 3; // screen px before a press counts as a drag
@@ -56,12 +58,64 @@ export class InteractionController {
     this._pendingPreview = null;
     this._disposers = [];
 
+    this.toolContext = this.#createToolContext();
+    renderer.overlayProvider = () => EXTENSION_TOOLS[store.activeTool.peek()]?.overlay?.(this.toolContext) || [];
+
     this.#bind();
     // Changing tools keeps unfinished work, as Illustrator does.
-    this._disposers.push(store.onToolExit(() => {
+    this._disposers.push(store.onToolExit((previous) => {
+      this.#leaveExtensionTool(previous);
       this.#closeTextEditor(true);
       if (this.penPoints.length) this.#finishPen(true);
     }));
+  }
+
+  /** Everything a modular tool is allowed to touch. */
+  #createToolContext() {
+    const self = this;
+    return {
+      store,
+      /** Per-tool memory that survives between gestures (pivots, radii...). */
+      memory: {},
+      scale: () => store.viewport.peek().scale,
+      snap: (p) => self.#snap(p),
+      render: () => self.renderer.render(),
+      status: (message) => { store.statusText.value = message; },
+      preview(nodes = [], add = []) {
+        store.draftShapes.value = { replace: new Map(nodes.map((node) => [node.id, node])), add };
+        self.renderer.render();
+      },
+      clearPreview() {
+        store.draftShapes.value = null;
+        self.renderer.render();
+      },
+      overlay: (items) => self.renderer.setToolOverlay(items),
+      brush: (p, radius) => self.feedback.showBrushCursor(p, radius),
+      cursor: (cursor) => self.#setCursor(cursor),
+      ask: (label, initial) => (typeof window !== 'undefined' && window.prompt ? window.prompt(label, initial) : null),
+      screenPoint: (p) => worldToScreen(store.viewport.peek(), p),
+      host: () => self.svg.parentElement,
+      svg: () => self.svg,
+    };
+  }
+
+  #leaveExtensionTool(toolId) {
+    const tool = EXTENSION_TOOLS[toolId];
+    if (this.gesture?.mode === 'ext') {
+      this.gesture.session.cancel?.();
+      this.gesture = null;
+    }
+    tool?.exit?.(this.toolContext);
+    store.draftShapes.value = null;
+    this.renderer.setToolOverlay?.([]);
+    this.feedback.hideBrushCursor();
+  }
+
+  /** Radius of a brush-style modular tool, adjustable with [ and ]. */
+  #brushRadius(toolId) {
+    const tool = EXTENSION_TOOLS[toolId];
+    if (!tool?.brush) return 0;
+    return this.toolContext.memory[`${toolId}:radius`] ??= tool.brush;
   }
 
   /* ---------------------------------------------------------------- */
@@ -172,6 +226,11 @@ export class InteractionController {
 
   /** Double-click with a selection tool enters/exits group isolation mode. */
   #onDoubleClick(e) {
+    const extension = EXTENSION_TOOLS[store.activeTool.peek()];
+    if (extension) {
+      extension.dblclick?.(this.toolContext, this.#world(e), e);
+      return;
+    }
     if (DRAWING_TOOLS.includes(store.activeTool.peek())) {
       this.#finishPen(true);
       this.renderer.render();
@@ -216,6 +275,16 @@ export class InteractionController {
     this.activeProfile = getToolProfile(tool);
     const scale = store.viewport.peek().scale;
     const hitAt = (tolerance = 8) => hitTest(store.selectableShapes(), point, tolerance, scale);
+
+    const extension = EXTENSION_TOOLS[tool];
+    if (extension) {
+      e.preventDefault();
+      this.toolContext.radius = this.#brushRadius(tool);
+      const session = extension.down?.(this.toolContext, point, e);
+      if (session) this.gesture = { mode: 'ext', profile: this.activeProfile, session, tool };
+      else this.renderer.render();
+      return;
+    }
 
     if (tool === 'magicWand') {
       const hit = hitAt();
@@ -458,6 +527,17 @@ export class InteractionController {
     if (!g) {
       const hoverTool = store.activeTool.peek();
       const hoverProfile = getToolProfile(hoverTool);
+      const extension = EXTENSION_TOOLS[hoverTool];
+      if (extension) {
+        if (e.target !== this.svg && !this.svg.contains?.(e.target)) return;
+        const radius = this.#brushRadius(hoverTool);
+        if (radius) this.feedback.showBrushCursor(this.#world(e), radius);
+        else this.feedback.hideBrushCursor();
+        this.toolContext.radius = radius;
+        this.#setCursor(this.spaceDown ? 'grab' : extension.cursor || hoverProfile.cursor);
+        extension.hover?.(this.toolContext, this.#world(e), e);
+        return;
+      }
       if (hoverProfile.preview.brushCursor) {
         const radius = hoverTool === 'brush' ? this.brushWidth / 2 : hoverTool === 'eraser' ? this.eraserRadius : 12;
         this.feedback.showBrushCursor(this.#world(e), radius, hoverProfile);
@@ -478,6 +558,13 @@ export class InteractionController {
     }
 
     switch (g.mode) {
+      case 'ext': {
+        const p = this.#world(e);
+        const radius = this.#brushRadius(g.tool);
+        if (radius) this.feedback.showBrushCursor(p, radius);
+        g.session.move?.(p, e);
+        break;
+      }
       case 'curvature-bend': {
         if (!g.points && !this.#dragged(g, screen)) break;
         const moved = moveAnchor(g.originalPoints, g.index, this.#snap(this.#world(e)));
@@ -675,6 +762,11 @@ export class InteractionController {
     this.gesture = null;
 
     switch (g.mode) {
+      case 'ext':
+        g.session.up?.(this.#world(e), e);
+        this.renderer.render();
+        break;
+
       case 'curvature-bend': {
         store.pathEditPreview.value = null;
         if (g.points) store.commitPathEdit(g.shapeId, g.points, 'Reshape curve');
@@ -863,6 +955,8 @@ export class InteractionController {
     if (!gesture) return;
     this.gesture = null;
     if (gesture.mode === 'shape-builder') store.shapeBuilderDiscard();
+    if (gesture.mode === 'ext') gesture.session.cancel?.();
+    store.draftShapes.value = null;
     store.pathEditPreview.value = null;
     this._pendingPreview = null;
     if (gesture.mode === 'move' || gesture.mode === 'resize' || gesture.mode === 'rotate') store.endTransformGesture(null);
@@ -900,6 +994,37 @@ export class InteractionController {
       if (!this.gesture) this.#setCursor('grab');
       e.preventDefault();
       return;
+    }
+    const activeId = store.activeTool.peek();
+    const extension = EXTENSION_TOOLS[activeId];
+    if (extension) {
+      if (e.key === 'Escape' && this.gesture?.mode === 'ext') {
+        this.#onPointerCancel();
+        return;
+      }
+      if (this.gesture?.session?.key?.(e) || (!this.gesture && extension.key?.(this.toolContext, e))) {
+        e.preventDefault();
+        this.renderer.render();
+        return;
+      }
+      if (extension.brush && (e.key === '[' || e.key === ']')) {
+        const key = `${activeId}:radius`;
+        const radius = Math.max(4, this.#brushRadius(activeId) + (e.key === ']' ? 4 : -4));
+        this.toolContext.memory[key] = this.toolContext.radius = radius;
+        this.feedback.showBrushCursor(screenToWorld(store.viewport.peek(), this.lastScreen), radius);
+        store.statusText.value = `Brush size ${radius * 2}`;
+        return;
+      }
+    }
+    if (!mod && !e.altKey && e.key.length === 1) {
+      const wanted = `${e.shiftKey ? 'Shift+' : ''}${e.key.toLowerCase()}`;
+      const match = Object.entries(EXTENSION_TOOLS).find(([id, tool]) => tool.hotkey === wanted && findTool(id)?.status === 'ready');
+      if (match) {
+        e.preventDefault();
+        store.setActiveTool(match[0]);
+        this.renderer.render();
+        return;
+      }
     }
     if (this.penPoints.length && (e.key === 'Backspace' || e.key === 'Delete' || (mod && !e.shiftKey && e.key.toLowerCase() === 'z'))) {
       e.preventDefault();

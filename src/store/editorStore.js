@@ -68,6 +68,8 @@ export const resizePreview = stateOf(/** @type {null|{ids:string[],startBox:Obje
 /** Live rotation preview in world coordinates; never enters document history. */
 export const rotationPreview = stateOf(/** @type {null|{ids:string[],center:{x:number,y:number},angle:number}} */ (null));
 export const pathEditPreview = stateOf(null);
+/** Uncommitted geometry shown while a tool drags: { replace: Map<id, node>, add: node[] }. */
+export const draftShapes = stateOf(null);
 
 /** Appearance applied to newly drawn artwork (the toolbar fill/stroke proxy). */
 export const currentStyle = snapshotState({
@@ -2196,4 +2198,48 @@ export function duplicateInDraft(draft, ids, dx, dy) {
     made.push(copy.id);
   }
   return made;
+}
+
+/* ------------------------------------------------------------------ */
+/* Generic edits used by the modular tools                             */
+/* ------------------------------------------------------------------ */
+
+/** Selected nodes (groups stay whole). */
+export function selectedNodes() {
+  return selection.peek().map((id) => findShape(doc.peek(), id)?.shape).filter(Boolean);
+}
+
+/**
+ * Swap nodes and add new ones as one undo step. A replacement may be a node,
+ * an array of nodes or null (delete). `select` overrides the new selection.
+ */
+export function applyNodes(label, { replace = new Map(), add = [], select: ids = null } = {}) {
+  draftShapes.value = null;
+  if (!replace.size && !add.length) return false;
+  const gone = new Set();
+  const made = [];
+  transact(label, (draft) => {
+    for (const [id, next] of replace) {
+      const found = findShape(draft, id);
+      if (!found) continue;
+      const list = [next].flat().filter(Boolean).map((node) => cloneDocument(node));
+      found.siblings.splice(found.shapeIndex, 1, ...list);
+      if (!list.some((node) => node.id === id)) gone.add(id);
+      made.push(...list.map((node) => node.id).filter((nodeId) => nodeId !== id));
+    }
+    if (add.length) {
+      const requested = activeLayerId.peek();
+      const layer = draft.layers.find((item) => item.id === requested && item.visible) ||
+        [...draft.layers].reverse().find((item) => item.visible);
+      layer?.shapes.push(...add.map((node) => cloneDocument(node)));
+    }
+  });
+  const kept = selection.peek().filter((id) => !gone.has(id));
+  selection.value = ids ?? [...kept, ...made, ...add.map((node) => node.id)];
+  return true;
+}
+
+/** Edit document-level data (artboards, slices, guides) as one undo step. */
+export function editDocument(label, mutate) {
+  return transact(label, mutate);
 }

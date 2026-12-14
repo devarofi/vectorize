@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TOOL_PROFILES, getToolProfile, listToolProfiles } from '../../src/engine/toolProfiles.js';
+import { toolFamilies } from '../../src/engine/toolCatalog.js';
 
 test('tool profiles cover every currently active interaction route', () => {
   const activeTools = [
@@ -48,14 +49,12 @@ test('click-only utilities do not request realtime ghost feedback', () => {
   }
 });
 
-test('planned tools remain discoverable without being marked active', () => {
-  const planned = listToolProfiles({ availability: 'planned' });
-  assert.ok(planned.some((item) => item.id === 'gradient'));
-  assert.ok(!planned.some((item) => item.id === 'directSelect'));
-  assert.ok(!planned.some((item) => item.id === 'anchor'));
-  assert.ok(!planned.some((item) => item.id === 'addAnchor'));
-  assert.ok(!planned.some((item) => item.id === 'deleteAnchor'));
-  assert.ok(planned.every((item) => item.availability === 'planned'));
+test('every catalog tool has a profile whose availability matches its status', () => {
+  for (const tool of toolFamilies.flatMap((family) => family.tools)) {
+    assert.ok(TOOL_PROFILES[tool.id], `missing profile: ${tool.id}`);
+    assert.equal(TOOL_PROFILES[tool.id].availability, tool.status === 'ready' ? 'active' : 'planned', tool.id);
+  }
+  assert.equal(listToolProfiles().length, toolFamilies.flatMap((family) => family.tools).length);
 });
 
 test('unknown tools receive a safe no-feedback profile', () => {

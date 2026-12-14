@@ -108,6 +108,7 @@ export class SvgRenderer {
     const resizePreview = this.store.resizePreview.peek();
     const rotationPreview = this.store.rotationPreview.peek();
     const pathEditPreview = this.store.pathEditPreview?.peek() || null;
+    this._draft = this.store.draftShapes?.peek() || null;
     const selected = new Set(this.store.selection.peek());
 
     // Viewport transform: single group update, never re-renders children.
@@ -145,6 +146,11 @@ export class SvgRenderer {
         if (entry?.node && entry.node.parentNode === g) g.append(entry.node);
       }
     }
+    if (this._draft?.add?.length) {
+      this.draftGroup ||= el('g', { class: 'draft-shapes' });
+      this.sceneRoot.append(this.draftGroup);
+      for (const shape of this._draft.add) this.#syncShape(this.draftGroup, shape, vp, false, null, null, null, liveIds);
+    }
     this.#pruneNodes(liveIds);
 
     // Overlay (screen space). During a move preview the selection box rides
@@ -152,6 +158,8 @@ export class SvgRenderer {
     const overlayOffset = preview && preview.ids.length ? { x: preview.dx, y: preview.dy } : null;
     this.#renderOverlay(doc, vp, selected, overlayOffset, resizePreview, rotationPreview);
     this.#renderPathEditing(doc, vp, selected, pathEditPreview);
+
+    this.#renderToolOverlay();
 
     // Chrome contrast: every halo above is repainted from the live preference.
     syncOverlayHalos(this.overlayRoot, { high: isHighChromeContrast() });
@@ -291,6 +299,7 @@ export class SvgRenderer {
       const closed = pathEditPreview.closed ?? shape.geometry.closed;
       shape = { ...shape, kind: 'path', geometry: { closed, points: pathEditPreview.points } };
     }
+    if (this._draft?.replace?.has(shape.id)) shape = this._draft.replace.get(shape.id);
     liveIds.add(shape.id);
     let entry = this.nodes.get(shape.id);
     if (!entry || entry.kindTag !== shape.kind) {
@@ -633,6 +642,50 @@ export class SvgRenderer {
     const closed = outlines.every((outline) => outline.closed);
     path.setAttribute('d', d);
     path.setAttribute('class', haloClassFor(closed ? 'ghost ghost-path' : 'ghost ghost-path ghost-path-open'));
+  }
+
+  /** Transient guides of the active modular tool, in world coordinates. */
+  setToolOverlay(items = []) {
+    this._toolItems = items;
+    this.#renderToolOverlay();
+  }
+
+  /**
+   * Items: line {a,b}, circle {at,r}, rect {box}, poly {points,closed},
+   * text {at,text}. Radii are screen pixels; everything else is world space.
+   */
+  #renderToolOverlay() {
+    const items = [...(this.overlayProvider?.() || []), ...(this._toolItems || [])];
+    if (!this.toolLayer) {
+      if (!items.length) return;
+      this.toolLayer = el('g', { class: 'tool-overlay', 'pointer-events': 'none' });
+      this.overlayRoot.append(this.toolLayer);
+    }
+    const vp = this.store.viewport.peek();
+    const at = (p) => worldToScreen(vp, p);
+    this.toolLayer.replaceChildren(...items.map((item) => {
+      const cls = `tool-guide ${item.cls || ''}`.trim();
+      if (item.type === 'line') {
+        const a = at(item.a), b = at(item.b);
+        return el('line', { class: cls, x1: fmt(a.x), y1: fmt(a.y), x2: fmt(b.x), y2: fmt(b.y) });
+      }
+      if (item.type === 'circle') {
+        const c = at(item.at);
+        return el('circle', { class: cls, cx: fmt(c.x), cy: fmt(c.y), r: fmt(item.r ?? 4), ...(item.fill ? { style: `fill:${item.fill}` } : {}) });
+      }
+      if (item.type === 'rect') {
+        const a = at(item.box);
+        return el('rect', { class: cls, x: fmt(a.x), y: fmt(a.y), width: fmt(item.box.width * vp.scale), height: fmt(item.box.height * vp.scale) });
+      }
+      if (item.type === 'poly') {
+        const d = item.points.map((point, i) => { const p = at(point); return `${i ? 'L' : 'M'} ${fmt(p.x)} ${fmt(p.y)}`; }).join(' ');
+        return el('path', { class: cls, d: item.closed ? `${d} Z` : d });
+      }
+      const p = at(item.at);
+      const node = el('text', { class: `${cls} tool-label`, x: fmt(p.x), y: fmt(p.y) });
+      node.textContent = item.text;
+      return node;
+    }));
   }
 
   /** Draw a true line preview between the drag start and current pointer. */

@@ -39,7 +39,7 @@ export const TOOL_PROFILES = Object.freeze({
 
   // Path construction and editing.
   pen: active('path', 'click-drag', { kind: 'path', realtime: true, anchors: 'created' }, { snapping: true, commit: 'enter-or-doubleclick' }),
-  curvature: profile('path', 'click-drag', { kind: 'path', realtime: true, anchors: 'created', handles: 'bezier' }, { snapping: true, commit: 'pointerup' }),
+  curvature: active('path', 'click-drag', { kind: 'path', realtime: true, anchors: 'created', handles: 'bezier' }, { snapping: true, commit: 'pointerup' }),
   pencil: active('path', 'drag', { kind: 'stroke', realtime: true, sample: 'frame' }, { snapping: true, commit: 'pointerup' }),
   brush: active('paint', 'drag', { kind: 'stroke', realtime: true, sample: 'frame', brushCursor: true }, { snapping: true, commit: 'pointerup' }),
   smooth: active('path', 'click', { kind: 'none' }, { commit: 'immediate' }),
@@ -76,7 +76,7 @@ export const TOOL_PROFILES = Object.freeze({
   scissors: profile('edit', 'click', { kind: 'cut-markers', anchors: 'intersections' }, { snapping: true, commit: 'immediate' }),
   knife: profile('edit', 'drag', { kind: 'cut-path', realtime: true, guides: true }, { snapping: true, commit: 'pointerup' }),
   width: profile('edit', 'click-drag', { kind: 'width-profile', realtime: true, anchors: 'width-points', handles: 'width-handles' }, { snapping: true, commit: 'pointerup' }),
-  shapeBuilder: profile('edit', 'click-drag', { kind: 'region-highlight', realtime: true }, { commit: 'pointerup' }),
+  shapeBuilder: active('edit', 'click-drag', { kind: 'region-highlight', realtime: true }, { commit: 'pointerup' }),
   freeTransform: profile('transform', 'click-drag', { kind: 'transform', realtime: true, handles: 'corners-edges-rotate', guides: true }, { snapping: true, commit: 'pointerup' }),
   rotate: profile('transform', 'click-drag', { kind: 'transform', realtime: true, anchors: 'pivot', guides: true, dimensions: true }, { snapping: true, commit: 'pointerup' }),
   reflect: profile('transform', 'click-drag', { kind: 'axis', realtime: true, anchors: 'pivot', guides: true }, { snapping: true, commit: 'pointerup' }),
@@ -92,17 +92,17 @@ export const TOOL_PROFILES = Object.freeze({
   wrinkle: profile('deform', 'drag', { kind: 'deform', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
 
   // Document-space and specialized tools.
-  type: profile('type', 'click', { kind: 'text-caret', realtime: true }, { commit: 'typing' }),
+  type: active('type', 'click', { kind: 'text-caret', realtime: true }, { commit: 'typing' }),
   areaType: profile('type', 'click', { kind: 'text-frame', realtime: true, anchors: 'frame' }, { commit: 'typing' }),
   typeOnPath: profile('type', 'click', { kind: 'path-target' }, { commit: 'typing' }),
   verticalType: profile('type', 'click', { kind: 'text-caret', realtime: true }, { commit: 'typing' }),
   touchType: profile('type', 'click-drag', { kind: 'glyph-transform', realtime: true, handles: 'glyph' }, { commit: 'pointerup' }),
   artboard: profile('document', 'click-drag', { kind: 'artboard', realtime: true, handles: 'corners-edges', dimensions: true, guides: true }, { snapping: true, commit: 'pointerup' }),
   slice: profile('document', 'drag', { kind: 'geometry', realtime: true, dimensions: true }, { commit: 'pointerup' }),
-  sliceSelect: profile('document', 'click-drag', { kind: 'transform', realtime: true, handles: 'corners-edges' }, { commit: 'pointerup' }),
+  sliceSelection: profile('document', 'click-drag', { kind: 'transform', realtime: true, handles: 'corners-edges' }, { commit: 'pointerup' }),
   measure: profile('utility', 'click-drag', { kind: 'measurement', realtime: true, dimensions: true, guides: true }, { snapping: true, commit: 'pointerup' }),
   perspectiveGrid: profile('perspective', 'click-drag', { kind: 'perspective-grid', realtime: true, anchors: 'vanishing-points', guides: true }, { snapping: true, commit: 'pointerup' }),
-  perspectiveSelect: profile('perspective', 'click-drag', { kind: 'perspective-transform', realtime: true, handles: 'perspective' }, { snapping: true, commit: 'pointerup' }),
+  perspectiveSelection: profile('perspective', 'click-drag', { kind: 'perspective-transform', realtime: true, handles: 'perspective' }, { snapping: true, commit: 'pointerup' }),
   symbolSprayer: profile('symbol', 'drag', { kind: 'brush', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
   symbolShifter: profile('symbol', 'drag', { kind: 'brush', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
   symbolScruncher: profile('symbol', 'drag', { kind: 'brush', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
@@ -111,7 +111,15 @@ export const TOOL_PROFILES = Object.freeze({
   symbolStainer: profile('symbol', 'drag', { kind: 'brush', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
   symbolScreener: profile('symbol', 'drag', { kind: 'brush', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
   symbolStyler: profile('symbol', 'drag', { kind: 'brush', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
-  graph: profile('graph', 'click-drag', { kind: 'geometry', realtime: true, dimensions: true }, { commit: 'pointerup' }),
+  columnGraph: profile('graph', 'click-drag', { kind: 'geometry', realtime: true, dimensions: true }, { commit: 'pointerup' }),
+  stackedColumnGraph: profile('graph', 'click-drag', { kind: 'geometry', realtime: true, dimensions: true }, { commit: 'pointerup' }),
+  barGraph: profile('graph', 'click-drag', { kind: 'geometry', realtime: true, dimensions: true }, { commit: 'pointerup' }),
+  stackedBarGraph: profile('graph', 'click-drag', { kind: 'geometry', realtime: true, dimensions: true }, { commit: 'pointerup' }),
+  lineGraph: profile('graph', 'click-drag', { kind: 'geometry', realtime: true, dimensions: true }, { commit: 'pointerup' }),
+  areaGraph: profile('graph', 'click-drag', { kind: 'geometry', realtime: true, dimensions: true }, { commit: 'pointerup' }),
+  scatterGraph: profile('graph', 'click-drag', { kind: 'geometry', realtime: true, dimensions: true }, { commit: 'pointerup' }),
+  pieGraph: profile('graph', 'click-drag', { kind: 'geometry', realtime: true, dimensions: true }, { commit: 'pointerup' }),
+  radarGraph: profile('graph', 'click-drag', { kind: 'geometry', realtime: true, dimensions: true }, { commit: 'pointerup' }),
 });
 
 export function getToolProfile(toolId) {
