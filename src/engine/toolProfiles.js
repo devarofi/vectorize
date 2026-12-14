@@ -94,7 +94,7 @@ export const TOOL_PROFILES = Object.freeze({
   // Document-space and specialized tools.
   type: active('type', 'click', { kind: 'text-caret', realtime: true }, { commit: 'typing' }),
   areaType: active('type', 'click', { kind: 'text-frame', realtime: true, anchors: 'frame' }, { commit: 'typing' }),
-  typeOnPath: profile('type', 'click', { kind: 'path-target' }, { commit: 'typing' }),
+  typeOnPath: active('type', 'click', { kind: 'path-target' }, { commit: 'typing' }),
   verticalType: profile('type', 'click', { kind: 'text-caret', realtime: true }, { commit: 'typing' }),
   touchType: profile('type', 'click-drag', { kind: 'glyph-transform', realtime: true, handles: 'glyph' }, { commit: 'pointerup' }),
   artboard: profile('document', 'click-drag', { kind: 'artboard', realtime: true, handles: 'corners-edges', dimensions: true, guides: true }, { snapping: true, commit: 'pointerup' }),
