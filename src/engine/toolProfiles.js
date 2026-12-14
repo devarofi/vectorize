@@ -96,7 +96,7 @@ export const TOOL_PROFILES = Object.freeze({
   areaType: active('type', 'click', { kind: 'text-frame', realtime: true, anchors: 'frame' }, { commit: 'typing' }),
   typeOnPath: active('type', 'click', { kind: 'path-target' }, { commit: 'typing' }),
   verticalType: active('type', 'click', { kind: 'text-caret', realtime: true }, { commit: 'typing' }),
-  touchType: profile('type', 'click-drag', { kind: 'glyph-transform', realtime: true, handles: 'glyph' }, { commit: 'pointerup' }),
+  touchType: active('type', 'click-drag', { kind: 'glyph-transform', realtime: true, handles: 'glyph' }, { commit: 'pointerup' }),
   artboard: profile('document', 'click-drag', { kind: 'artboard', realtime: true, handles: 'corners-edges', dimensions: true, guides: true }, { snapping: true, commit: 'pointerup' }),
   slice: profile('document', 'drag', { kind: 'geometry', realtime: true, dimensions: true }, { commit: 'pointerup' }),
   sliceSelection: profile('document', 'click-drag', { kind: 'transform', realtime: true, handles: 'corners-edges' }, { commit: 'pointerup' }),
