@@ -4,6 +4,8 @@
  * plus optional hover, key, dblclick, exit, overlay, hotkey, cursor and brush.
  */
 
-const families = [];
+import { pathTools } from './pathTools.js';
+
+const families = [pathTools];
 
 export const EXTENSION_TOOLS = Object.assign({}, ...families);

@@ -26,7 +26,7 @@ export const toolFamilies = [
     tools: [
       tool('select', 'Selection Tool', '↖', 'V'),
       tool('directSelect', 'Direct Selection Tool', '⌖', 'A'),
-      tool('groupSelect', 'Group Selection Tool', '▱', '', 'planned'),
+      tool('groupSelect', 'Group Selection Tool', '▱', ''),
       tool('magicWand', 'Magic Wand Tool', '✳', 'Y'),
       tool('lasso', 'Lasso Tool', '⌁', 'Q'),
     ],
