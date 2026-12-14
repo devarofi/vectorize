@@ -14,6 +14,7 @@
 import { findShape, shapeBounds } from '../core/document.js';
 import { shapeToPath } from '../core/freeform.js';
 import { widthOutline } from '../core/widthProfile.js';
+import { meshFacets } from '../core/mesh.js';
 import { worldHandleAnchors } from '../core/hitTest.js';
 import { regionKeyOf } from '../core/regions.js';
 import { fmt } from '../utils/format.js';
@@ -219,7 +220,12 @@ export class SvgRenderer {
       this.gradientNodes.set(shape.id, gradient);
       this.defs.append(gradient);
     }
-    if (tag === 'linearGradient') {
+    const { from, to } = descriptor;
+    if (from && to) {
+      const radius = Math.hypot(to.x - from.x, to.y - from.y);
+      const attrs = tag === 'linearGradient' ? { x1: from.x, y1: from.y, x2: to.x, y2: to.y } : { cx: from.x, cy: from.y, r: radius };
+      for (const [name, value] of Object.entries(attrs)) gradient.setAttribute(name, fmt(value, 6));
+    } else if (tag === 'linearGradient') {
       const angle = (Number(descriptor.angle) || 0) * Math.PI / 180;
       const dx = Math.cos(angle) * 0.5, dy = Math.sin(angle) * 0.5;
       gradient.setAttribute('x1', fmt(0.5 - dx, 6));
@@ -311,7 +317,7 @@ export class SvgRenderer {
       // node first; otherwise stale nodes with the same data-id remain visible
       // and browser queries can observe the uncommitted element.
       entry?.node.remove();
-      const tag = shape.kind === 'group' || profiled ? 'g' : (shape.kind === 'path' || shape.kind === 'compound') ? 'path' : shape.kind;
+      const tag = shape.kind === 'group' || shape.kind === 'mesh' || profiled ? 'g' : (shape.kind === 'path' || shape.kind === 'compound') ? 'path' : shape.kind;
       const node = el(tag, { 'data-id': shape.id });
       entry = { node, kindTag, sig: '' };
       this.nodes.set(shape.id, entry);
@@ -378,6 +384,10 @@ export class SvgRenderer {
     } else if (dx || dy) {
       liveTransform = `translate(${fmt(dx)},${fmt(dy)})`;
     }
+    if (shape.kind === 'mesh') {
+      this.#syncMesh(entry, shape, paint, liveTransform);
+      return;
+    }
     if (profiled) {
       this.#syncProfiled(entry, shape, geo, paint, liveTransform);
       return;
@@ -405,6 +415,29 @@ export class SvgRenderer {
     const fill = el('path', { d: geo.d, fill: paint.fill, stroke: 'none' });
     const stroke = el('path', { d: outline, fill: paint.stroke, stroke: 'none' });
     entry.node.replaceChildren(fill, stroke);
+    entry.node.setAttribute('opacity', paint.opacity);
+    entry.node.setAttribute('style', paint.style);
+    if (transform) entry.node.setAttribute('transform', transform);
+    else entry.node.removeAttribute('transform');
+    if (shape.visible) entry.node.removeAttribute('display');
+    else entry.node.setAttribute('display', 'none');
+  }
+
+  /** Mesh facets clipped to the outline the mesh was made from. */
+  #syncMesh(entry, shape, paint, transform) {
+    const signature = JSON.stringify([shape.geometry, paint, shape.visible, transform]);
+    if (signature === entry.sig) return;
+    entry.sig = signature;
+    const clipId = `vectorize-mesh-${String(shape.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+    const outline = this.#geometryAttrs({ kind: 'path', geometry: { points: shape.geometry.clip, closed: true } }).d;
+    const clip = el('clipPath', { id: clipId, clipPathUnits: 'userSpaceOnUse' });
+    clip.append(el('path', { d: outline }));
+    const body = el('g', { 'clip-path': `url(#${clipId})` });
+    body.append(...meshFacets(shape.geometry).map((facet) => el('path', {
+      d: `M ${facet.points.map((p) => `${fmt(p.x)} ${fmt(p.y)}`).join(' L ')} Z`, fill: facet.color, stroke: facet.color, 'stroke-width': '0.5',
+    })));
+    const edge = el('path', { d: outline, fill: 'none', stroke: paint.stroke, 'stroke-width': paint['stroke-width'] });
+    entry.node.replaceChildren(clip, body, edge);
     entry.node.setAttribute('opacity', paint.opacity);
     entry.node.setAttribute('style', paint.style);
     if (transform) entry.node.setAttribute('transform', transform);

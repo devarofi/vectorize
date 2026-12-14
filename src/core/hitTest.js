@@ -91,6 +91,8 @@ export function hitShape(shape, point, tol) {
       const x = g.x + shift, y = g.y - size * 0.8, height = size * 1.05;
       return point.x >= x - tol && point.x <= x + width + tol && point.y >= y - tol && point.y <= y + height + tol;
     }
+    case 'mesh':
+      return pointInPolygon(point, flattenPathPoints(g.clip));
     case 'compound': {
       const rings = g.subpaths || [];
       if (!rings.length) return false;

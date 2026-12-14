@@ -61,7 +61,7 @@ export const TOOL_PROFILES = Object.freeze({
   spiral: active('shape', 'drag', { kind: 'geometry', realtime: true, dimensions: true }, { snapping: true, commit: 'pointerup' }),
   rectGrid: active('shape', 'drag', { kind: 'geometry', realtime: true, dimensions: true, guides: true }, { snapping: true, commit: 'pointerup' }),
   polarGrid: active('shape', 'drag', { kind: 'geometry', realtime: true, dimensions: true, guides: true }, { snapping: true, commit: 'pointerup' }),
-  flare: profile('shape', 'drag', { kind: 'geometry', realtime: true, dimensions: true, anchors: 'radius-handles' }, { snapping: true, commit: 'pointerup' }),
+  flare: active('shape', 'drag', { kind: 'geometry', realtime: true, dimensions: true, anchors: 'radius-handles' }, { snapping: true, commit: 'pointerup' }),
 
   // Paint and appearance.
   eyedropper: active('paint', 'click', { kind: 'sample-target' }, { commit: 'immediate' }),

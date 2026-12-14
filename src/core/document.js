@@ -11,7 +11,7 @@ import { round } from '../utils/format.js';
 import { boxFromCorners, unionAll } from '../utils/geometry.js';
 
 /** Supported primitive kinds. */
-export const SHAPE_KINDS = ['rect', 'ellipse', 'line', 'path', 'compound'];
+export const SHAPE_KINDS = ['rect', 'ellipse', 'line', 'path', 'compound', 'mesh'];
 
 /** Default paint applied to newly created shapes. */
 export const DEFAULT_STYLE = Object.freeze({
@@ -284,6 +284,7 @@ export function shapeBounds(shape) {
     }
     case 'line':
     case 'path':
+    case 'mesh':
       return unionAll(g.points.flatMap((p) => [p, p.inHandle, p.outHandle].filter(Boolean).map((point) => ({ x: point.x, y: point.y, width: 0, height: 0 })))) || { x: 0, y: 0, width: 0, height: 0 };
     case 'compound':
       return unionAll((g.subpaths || []).flatMap((ring) => ring.points.map((point) => ({ x: point.x, y: point.y, width: 0, height: 0 })))) || { x: 0, y: 0, width: 0, height: 0 };
@@ -327,6 +328,11 @@ export function translateShape(shape, dx, dy) {
           p[handle].x = round(p[handle].x + dx);
           p[handle].y = round(p[handle].y + dy);
         }
+      }
+      break;
+    case 'mesh':
+      for (const list of [g.points, g.clip]) for (const p of list) {
+        for (const q of [p, p.inHandle, p.outHandle]) if (q) { q.x = round(q.x + dx); q.y = round(q.y + dy); }
       }
       break;
     case 'compound':
@@ -421,6 +427,16 @@ export function resizeShapeToBox(shape, target) {
       }));
       break;
     }
+    case 'mesh': {
+      const mapPoint = (p) => ({ x: round(target.x + (p.x - src.x) * sx), y: round(target.y + (p.y - src.y) * sy) });
+      g.points = g.points.map(mapPoint);
+      g.clip = g.clip.map((p) => ({
+        ...mapPoint(p),
+        ...(p.inHandle ? { inHandle: mapPoint(p.inHandle) } : {}),
+        ...(p.outHandle ? { outHandle: mapPoint(p.outHandle) } : {}),
+      }));
+      break;
+    }
     case 'compound': {
       const mapPoint = (p) => ({ x: round(target.x + (p.x - src.x) * sx), y: round(target.y + (p.y - src.y) * sy) });
       g.subpaths = (g.subpaths || []).map((ring) => ({ ...ring, points: ring.points.map(mapPoint) }));
@@ -458,7 +474,7 @@ export function validateDocument(value) {
       node.children.forEach(validateNode);
       return;
     }
-    if (!['rect', 'ellipse', 'line', 'path', 'compound', 'text'].includes(node.kind) || !node.style || !node.geometry) throw new TypeError('Invalid shape data');
+    if (![...SHAPE_KINDS, 'text'].includes(node.kind) || !node.style || !node.geometry) throw new TypeError('Invalid shape data');
     if (node.locked != null && typeof node.locked !== 'boolean') throw new TypeError('Invalid shape lock state');
     if (node.rotation != null && !finite(node.rotation)) throw new TypeError('Invalid shape rotation');
     const style = node.style;
@@ -474,6 +490,15 @@ export function validateDocument(value) {
         gradient.stops.some((stop) => !stop || !finite(stop.offset) || stop.offset < 0 || stop.offset > 1 ||
           !validColor(stop.color) || !finite(stop.opacity ?? 1) || (stop.opacity ?? 1) < 0 || (stop.opacity ?? 1) > 1))) throw new TypeError('Invalid gradient appearance');
     const g = node.geometry;
+    if (gradient != null && [gradient.from, gradient.to].some((p) => p != null && (!finite(p.x) || !finite(p.y)))) throw new TypeError('Invalid gradient appearance');
+    if (g.widths != null && (!Array.isArray(g.widths) || g.widths.some((s) => !s || !finite(s.t) || !finite(s.width) || s.width < 0))) throw new TypeError('Invalid stroke width profile');
+    if (node.kind === 'mesh') {
+      const size = (g.rows + 1) * (g.cols + 1);
+      if (!Number.isInteger(g.rows) || !Number.isInteger(g.cols) || g.rows < 1 || g.cols < 1 || size > 10000 ||
+          !Array.isArray(g.points) || g.points.length !== size || !Array.isArray(g.colors) || g.colors.length !== size ||
+          !Array.isArray(g.clip) || [...g.points, ...g.clip].some((p) => !p || !finite(p.x) || !finite(p.y)) ||
+          g.colors.some((color) => color === null || !validColor(color))) throw new TypeError('Invalid mesh data');
+    }
     const nums = node.kind === 'rect' ? [g.x, g.y, g.width, g.height, g.rx ?? 0, g.ry ?? 0] :
       node.kind === 'ellipse' ? [g.cx, g.cy, g.rx, g.ry] : [];
     if (nums.some((number) => !finite(number)) || (node.kind === 'rect' && (g.width < 0 || g.height < 0 || (g.rx ?? 0) < 0 || (g.ry ?? 0) < 0)) ||

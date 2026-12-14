@@ -9,6 +9,7 @@
 
 import { escapeHtml } from '../utils/html.js';
 import { widthOutline } from './widthProfile.js';
+import { meshFacets } from './mesh.js';
 
 export function exportSvg(doc) {
   const collect = (nodes) => nodes.flatMap((node) => node.kind === 'group' ? collect(node.children || []) : [node]);
@@ -20,6 +21,9 @@ export function exportSvg(doc) {
     const stops = gradient.stops.map((stop) =>
       `<stop offset="${stop.offset * 100}%" stop-color="${escapeHtml(stop.color)}" stop-opacity="${stop.opacity ?? 1}"/>`
     ).join('');
+    const { from, to } = gradient;
+    if (from && to && gradient.type === 'radial') return `<radialGradient id="${id}" cx="${from.x * 100}%" cy="${from.y * 100}%" r="${Math.hypot(to.x - from.x, to.y - from.y) * 100}%">${stops}</radialGradient>`;
+    if (from && to) return `<linearGradient id="${id}" x1="${from.x * 100}%" y1="${from.y * 100}%" x2="${to.x * 100}%" y2="${to.y * 100}%">${stops}</linearGradient>`;
     if (gradient.type === 'radial') return `<radialGradient id="${id}" cx="50%" cy="50%" r="50%">${stops}</radialGradient>`;
     const angle = (gradient.angle || 0) * Math.PI / 180;
     const x1 = 50 - Math.cos(angle) * 50, y1 = 50 - Math.sin(angle) * 50;
@@ -68,6 +72,18 @@ export function exportSvg(doc) {
     if (node.kind === 'text') {
       const anchor = g.anchor === 'middle' ? 'middle' : g.anchor === 'end' ? 'end' : 'start';
       return `<text x="${g.x}" y="${g.y}" font-family="${escapeHtml(g.fontFamily || 'Arial, Helvetica, sans-serif')}" font-size="${g.fontSize || 16}" font-weight="${g.fontWeight || 400}" letter-spacing="${g.letterSpacing || 0}" text-anchor="${anchor}" ${paint}>${escapeHtml(g.text || '')}</text>`;
+    }
+    if (node.kind === 'mesh') {
+      const clipId = `vectorize-mesh-${String(node.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+      const clip = g.clip;
+      let d = `M ${clip[0].x} ${clip[0].y}`;
+      for (let i = 1; i <= clip.length; i += 1) {
+        const from = clip[i - 1], to = clip[i % clip.length];
+        const c1 = from.outHandle || from, c2 = to.inHandle || to;
+        d += from.outHandle || to.inHandle ? ` C ${c1.x} ${c1.y} ${c2.x} ${c2.y} ${to.x} ${to.y}` : ` L ${to.x} ${to.y}`;
+      }
+      const facets = meshFacets(g).map((facet) => `<path d="M ${facet.points.map((p) => `${p.x} ${p.y}`).join(' L ')} Z" fill="${facet.color}" stroke="${facet.color}" stroke-width="0.5"/>`).join('');
+      return `<g opacity="${Number.isFinite(s.opacity) ? s.opacity : 1}"><clipPath id="${clipId}"><path d="${d} Z"/></clipPath><g clip-path="url(#${clipId})">${facets}</g><path d="${d} Z" fill="none" stroke="${escapeHtml(s.stroke || 'none')}" stroke-width="${Number(s.strokeWidth) || 0}"/></g>`;
     }
     if (node.kind === 'compound') {
       let d = '';

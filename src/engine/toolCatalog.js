@@ -72,7 +72,7 @@ export const toolFamilies = [
       tool('spiral', 'Spiral Tool', '◎'),
       tool('rectGrid', 'Rectangular Grid Tool', '▦'),
       tool('polarGrid', 'Polar Grid Tool', '▧'),
-      tool('flare', 'Flare Tool', '☼', '', 'planned'),
+      tool('flare', 'Flare Tool', '☼', ''),
     ],
   },
   {
