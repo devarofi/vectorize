@@ -109,7 +109,7 @@ export const TOOL_PROFILES = Object.freeze({
   symbolSizer: active('symbol', 'drag', { kind: 'brush', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
   symbolSpinner: active('symbol', 'drag', { kind: 'brush', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
   symbolStainer: active('symbol', 'drag', { kind: 'brush', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
-  symbolScreener: profile('symbol', 'drag', { kind: 'brush', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
+  symbolScreener: active('symbol', 'drag', { kind: 'brush', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
   symbolStyler: profile('symbol', 'drag', { kind: 'brush', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
   columnGraph: profile('graph', 'click-drag', { kind: 'geometry', realtime: true, dimensions: true }, { commit: 'pointerup' }),
   stackedColumnGraph: profile('graph', 'click-drag', { kind: 'geometry', realtime: true, dimensions: true }, { commit: 'pointerup' }),

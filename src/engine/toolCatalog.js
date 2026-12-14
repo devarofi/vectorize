@@ -122,7 +122,7 @@ export const toolFamilies = [
       tool('symbolSizer', 'Symbol Sizer Tool', '⊕', ''),
       tool('symbolSpinner', 'Symbol Spinner Tool', '⟳', ''),
       tool('symbolStainer', 'Symbol Stainer Tool', '◒', ''),
-      tool('symbolScreener', 'Symbol Screener Tool', '◐', '', 'planned'),
+      tool('symbolScreener', 'Symbol Screener Tool', '◐', ''),
       tool('symbolStyler', 'Symbol Styler Tool', '✧', '', 'planned'),
       tool('columnGraph', 'Column Graph Tool', '▥', '', 'planned'),
       tool('stackedColumnGraph', 'Stacked Column Graph Tool', '▤', '', 'planned'),
