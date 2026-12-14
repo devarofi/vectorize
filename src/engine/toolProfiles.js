@@ -43,7 +43,7 @@ export const TOOL_PROFILES = Object.freeze({
   pencil: active('path', 'drag', { kind: 'stroke', realtime: true, sample: 'frame' }, { snapping: true, commit: 'pointerup' }),
   brush: active('paint', 'drag', { kind: 'stroke', realtime: true, sample: 'frame', brushCursor: true }, { snapping: true, commit: 'pointerup' }),
   smooth: active('path', 'click', { kind: 'none' }, { commit: 'immediate' }),
-  pathEraser: profile('path', 'drag', { kind: 'stroke', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
+  pathEraser: active('path', 'drag', { kind: 'stroke', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
   join: profile('path', 'click', { kind: 'anchor-targets' }, { snapping: true, commit: 'immediate' }),
   anchor: active('path', 'click-drag', { kind: 'path-edit', realtime: true, anchors: 'selected', handles: 'bezier' }, { snapping: true, commit: 'pointerup' }),
   addAnchor: active('path', 'click', { kind: 'anchor-target' }, { snapping: true, commit: 'immediate' }),

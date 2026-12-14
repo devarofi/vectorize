@@ -39,7 +39,7 @@ export const toolFamilies = [
       tool('curvature', 'Curvature Tool', '⌁', 'Shift+~', 'ready'),
       tool('pencil', 'Pencil Tool', '✎', 'N'),
       tool('smooth', 'Smooth Tool', '〰'),
-      tool('pathEraser', 'Path Eraser Tool', '⌫', '', 'planned'),
+      tool('pathEraser', 'Path Eraser Tool', '⌫', ''),
       tool('join', 'Join Tool', '⊣', '', 'planned'),
       tool('anchor', 'Anchor Point Tool', '⌃', 'Shift+C'),
       tool('addAnchor', 'Add Anchor Point Tool', '+', '='),
