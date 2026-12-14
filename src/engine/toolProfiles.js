@@ -69,7 +69,7 @@ export const TOOL_PROFILES = Object.freeze({
   blobBrush: active('paint', 'drag', { kind: 'stroke', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
   mesh: active('paint', 'click-drag', { kind: 'mesh', realtime: true, anchors: 'mesh-points', handles: 'mesh-handles' }, { commit: 'pointerup' }),
   livePaintBucket: active('paint', 'click', { kind: 'region-highlight' }, { commit: 'immediate' }),
-  livePaintSelection: profile('paint', 'click', { kind: 'region-highlight' }, { commit: 'immediate' }),
+  livePaintSelection: active('paint', 'click', { kind: 'region-highlight' }, { commit: 'immediate' }),
 
   // Transform, deformation and cutting.
   eraser: active('edit', 'click', { kind: 'target-highlight', brushCursor: true }, { commit: 'immediate', cursor: 'crosshair' }),

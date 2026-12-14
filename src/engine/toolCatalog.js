@@ -85,7 +85,7 @@ export const toolFamilies = [
       tool('gradient', 'Gradient Tool', '◒', 'G'),
       tool('eyedropper', 'Eyedropper Tool', '⌾', 'I'),
       tool('livePaintBucket', 'Live Paint Bucket Tool', '▣', 'K'),
-      tool('livePaintSelection', 'Live Paint Selection Tool', '▧', 'Shift+L', 'planned'),
+      tool('livePaintSelection', 'Live Paint Selection Tool', '▧', 'Shift+L'),
     ],
   },
   {
