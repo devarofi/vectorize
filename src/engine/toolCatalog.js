@@ -109,7 +109,7 @@ export const toolFamilies = [
       tool('bloat', 'Bloat Tool', '⊚', ''),
       tool('scallop', 'Scallop Tool', '✺', ''),
       tool('crystallize', 'Crystallize Tool', '✣', ''),
-      tool('wrinkle', 'Wrinkle Tool', '≋', '', 'planned'),
+      tool('wrinkle', 'Wrinkle Tool', '≋', ''),
     ],
   },
   {
