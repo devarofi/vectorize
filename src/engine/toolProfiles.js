@@ -48,7 +48,7 @@ export const TOOL_PROFILES = Object.freeze({
   anchor: active('path', 'click-drag', { kind: 'path-edit', realtime: true, anchors: 'selected', handles: 'bezier' }, { snapping: true, commit: 'pointerup' }),
   addAnchor: active('path', 'click', { kind: 'anchor-target' }, { snapping: true, commit: 'immediate' }),
   deleteAnchor: active('path', 'click', { kind: 'anchor-target' }, { snapping: true, commit: 'immediate' }),
-  convertAnchor: profile('path', 'click-drag', { kind: 'path-edit', realtime: true, anchors: 'selected', handles: 'bezier' }, { snapping: true, commit: 'pointerup' }),
+  convertAnchor: active('path', 'click-drag', { kind: 'path-edit', realtime: true, anchors: 'selected', handles: 'bezier' }, { snapping: true, commit: 'pointerup' }),
 
   // Parametric shape creation.
   rect: active('shape', 'drag', { kind: 'geometry', realtime: true, dimensions: true }, { snapping: true, commit: 'pointerup' }),

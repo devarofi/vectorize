@@ -44,7 +44,7 @@ export const toolFamilies = [
       tool('anchor', 'Anchor Point Tool', '⌃', 'Shift+C'),
       tool('addAnchor', 'Add Anchor Point Tool', '+', '='),
       tool('deleteAnchor', 'Delete Anchor Point Tool', '−', '-'),
-      tool('convertAnchor', 'Convert Anchor Point Tool', '⌜', '', 'planned'),
+      tool('convertAnchor', 'Convert Anchor Point Tool', '⌜', ''),
     ],
   },
   {
