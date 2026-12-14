@@ -120,7 +120,7 @@ export const toolFamilies = [
       tool('symbolShifter', 'Symbol Shifter Tool', '⇢', ''),
       tool('symbolScruncher', 'Symbol Scruncher Tool', '≋', ''),
       tool('symbolSizer', 'Symbol Sizer Tool', '⊕', ''),
-      tool('symbolSpinner', 'Symbol Spinner Tool', '⟳', '', 'planned'),
+      tool('symbolSpinner', 'Symbol Spinner Tool', '⟳', ''),
       tool('symbolStainer', 'Symbol Stainer Tool', '◒', '', 'planned'),
       tool('symbolScreener', 'Symbol Screener Tool', '◐', '', 'planned'),
       tool('symbolStyler', 'Symbol Styler Tool', '✧', '', 'planned'),
