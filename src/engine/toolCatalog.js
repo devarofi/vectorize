@@ -94,7 +94,7 @@ export const toolFamilies = [
     tools: [
       tool('eraser', 'Eraser Tool', '⌧', 'Shift+E'),
       tool('scissors', 'Scissors Tool', '✂', 'C'),
-      tool('knife', 'Knife Tool', '◢', '', 'planned'),
+      tool('knife', 'Knife Tool', '◢', ''),
       tool('width', 'Width Tool', '↔', 'Shift+W', 'planned'),
       tool('shapeBuilder', 'Shape Builder Tool', '⬡', 'Shift+M'),
       tool('freeTransform', 'Free Transform Tool', '⤢', 'E'),

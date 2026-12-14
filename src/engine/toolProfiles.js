@@ -74,7 +74,7 @@ export const TOOL_PROFILES = Object.freeze({
   // Transform, deformation and cutting.
   eraser: active('edit', 'click', { kind: 'target-highlight', brushCursor: true }, { commit: 'immediate', cursor: 'crosshair' }),
   scissors: active('edit', 'click', { kind: 'cut-markers', anchors: 'intersections' }, { snapping: true, commit: 'immediate' }),
-  knife: profile('edit', 'drag', { kind: 'cut-path', realtime: true, guides: true }, { snapping: true, commit: 'pointerup' }),
+  knife: active('edit', 'drag', { kind: 'cut-path', realtime: true, guides: true }, { snapping: true, commit: 'pointerup' }),
   width: profile('edit', 'click-drag', { kind: 'width-profile', realtime: true, anchors: 'width-points', handles: 'width-handles' }, { snapping: true, commit: 'pointerup' }),
   shapeBuilder: active('edit', 'click-drag', { kind: 'region-highlight', realtime: true }, { commit: 'pointerup' }),
   freeTransform: active('transform', 'click-drag', { kind: 'transform', realtime: true, handles: 'corners-edges-rotate', guides: true }, { snapping: true, commit: 'pointerup' }),
