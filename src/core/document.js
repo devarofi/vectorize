@@ -248,6 +248,11 @@ export function createDocument({ name = 'Untitled', width = 1280, height = 800 }
 /* Queries                                                             */
 /* ------------------------------------------------------------------ */
 
+/** Page frames; a document without any has one at the origin. */
+export function artboardsOf(doc) {
+  return doc.artboards?.length ? doc.artboards : [{ x: 0, y: 0, width: doc.width, height: doc.height }];
+}
+
 /** Flatten all shapes across layers, preserving bottom-to-top order. */
 export function allShapes(doc) {
   const out = [];
@@ -568,6 +573,12 @@ export function validateDocument(value) {
     ids.add(layer.id);
     layer.shapes.forEach(validateNode);
   }
+  const frame = (f) => f && typeof f.id === 'string' && typeof f.name === 'string' && [f.x, f.y, f.width, f.height].every(finite) && f.width > 0 && f.height > 0;
+  for (const list of [value.artboards, value.slices]) {
+    if (list != null && (!Array.isArray(list) || !list.every(frame))) throw new TypeError('Invalid artboard or slice data');
+  }
+  const grid = value.perspective;
+  if (grid != null && ['left', 'right', 'origin', 'top'].some((key) => !finite(grid[key]?.x) || !finite(grid[key]?.y))) throw new TypeError('Invalid perspective grid');
   return cloneDocument(value);
 }
 

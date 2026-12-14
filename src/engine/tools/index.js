@@ -11,7 +11,8 @@ import { paintTools } from './paintTools.js';
 import { typeTools } from './typeTools.js';
 import { symbolTools } from './symbolTools.js';
 import { graphTools } from './graphTools.js';
+import { documentTools } from './documentTools.js';
 
-const families = [pathTools, transformTools, liquifyTools, paintTools, typeTools, symbolTools, graphTools];
+const families = [pathTools, transformTools, liquifyTools, paintTools, typeTools, symbolTools, graphTools, documentTools];
 
 export const EXTENSION_TOOLS = Object.assign({}, ...families);

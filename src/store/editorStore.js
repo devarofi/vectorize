@@ -803,7 +803,11 @@ export function setDocumentSize(width, height) {
   const w = Math.max(1, Math.min(100000, Number(width)));
   const h = Math.max(1, Math.min(100000, Number(height)));
   if (!Number.isFinite(w) || !Number.isFinite(h)) return;
-  transact('Resize artboard', (draft) => { draft.width = w; draft.height = h; });
+  transact('Resize artboard', (draft) => {
+    draft.width = w;
+    draft.height = h;
+    if (draft.artboards?.length) Object.assign(draft.artboards[0], { width: w, height: h });
+  });
   resetView();
 }
 

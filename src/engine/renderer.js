@@ -11,7 +11,7 @@
  *    the full geometry sync happens once when the gesture commits.
  */
 
-import { findShape, shapeBounds } from '../core/document.js';
+import { artboardsOf, findShape, shapeBounds } from '../core/document.js';
 import { shapeToPath } from '../core/freeform.js';
 import { widthOutline } from '../core/widthProfile.js';
 import { meshFacets } from '../core/mesh.js';
@@ -124,8 +124,11 @@ export class SvgRenderer {
     // Artboard backdrop: a user preference (never artwork), applied inline so a
     // dark or coloured backdrop can make light artwork visible again.
     this.artboardRect.style.fill = this.store.artboardBackground?.peek?.() || '#ffffff';
-    this.artboardRect.setAttribute('width', doc.width);
-    this.artboardRect.setAttribute('height', doc.height);
+    const [primary, ...others] = artboardsOf(doc);
+    for (const [key, value] of Object.entries({ x: primary.x, y: primary.y, width: primary.width, height: primary.height })) {
+      this.artboardRect.setAttribute(key, value);
+    }
+    this.#syncExtraArtboards(others, this.artboardRect.style.fill, vp);
     this.artboardRect.setAttribute('transform',
       `translate(${fmt(vp.x)},${fmt(vp.y)}) scale(${fmt(vp.scale, 6)})`);
 
@@ -171,6 +174,20 @@ export class SvgRenderer {
   /* ---------------------------------------------------------------- */
   /* Internals                                                         */
   /* ---------------------------------------------------------------- */
+
+  #syncExtraArtboards(frames, fill, vp) {
+    if (!frames.length && !this.extraArtboards) return;
+    if (!this.extraArtboards) {
+      this.extraArtboards = el('g', { class: 'extra-artboards' });
+      this.svg.insertBefore(this.extraArtboards, this.sceneRoot);
+    }
+    this.extraArtboards.setAttribute('transform', `translate(${fmt(vp.x)},${fmt(vp.y)}) scale(${fmt(vp.scale, 6)})`);
+    this.extraArtboards.replaceChildren(...frames.map((frame) => {
+      const rect = el('rect', { class: 'artboard', x: frame.x, y: frame.y, width: frame.width, height: frame.height });
+      rect.style.fill = fill;
+      return rect;
+    }));
+  }
 
   #syncLayers(doc) {
     const wanted = new Set(doc.layers.map((l) => l.id));
