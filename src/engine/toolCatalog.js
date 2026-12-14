@@ -100,7 +100,7 @@ export const toolFamilies = [
       tool('freeTransform', 'Free Transform Tool', '⤢', 'E', 'planned'),
       tool('rotate', 'Rotate Tool', '⟳', 'R'),
       tool('reflect', 'Reflect Tool', '⇱', ''),
-      tool('scale', 'Scale Tool', '⤡', '', 'planned'),
+      tool('scale', 'Scale Tool', '⤡', ''),
       tool('shear', 'Shear Tool', '⤧', '', 'planned'),
       tool('reshape', 'Reshape Tool', '⌁', '', 'planned'),
       tool('warp', 'Warp Tool', '〰', '', 'planned'),
