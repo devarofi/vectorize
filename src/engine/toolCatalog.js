@@ -93,7 +93,7 @@ export const toolFamilies = [
     label: 'Transform',
     tools: [
       tool('eraser', 'Eraser Tool', '⌧', 'Shift+E'),
-      tool('scissors', 'Scissors Tool', '✂', 'C', 'planned'),
+      tool('scissors', 'Scissors Tool', '✂', 'C'),
       tool('knife', 'Knife Tool', '◢', '', 'planned'),
       tool('width', 'Width Tool', '↔', 'Shift+W', 'planned'),
       tool('shapeBuilder', 'Shape Builder Tool', '⬡', 'Shift+M'),
