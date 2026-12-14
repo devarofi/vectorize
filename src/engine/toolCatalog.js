@@ -144,7 +144,7 @@ export const toolFamilies = [
       tool('zoom', 'Zoom Tool', '⌕', 'Z'),
       tool('slice', 'Slice Tool', '▤', ''),
       tool('sliceSelection', 'Slice Selection Tool', '▥', ''),
-      tool('measure', 'Measure Tool', '⊹', '', 'planned'),
+      tool('measure', 'Measure Tool', '⊹', ''),
       tool('perspectiveGrid', 'Perspective Grid Tool', '▦', '', 'planned'),
       tool('perspectiveSelection', 'Perspective Selection Tool', '⌖', '', 'planned'),
     ],

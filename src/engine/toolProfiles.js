@@ -100,7 +100,7 @@ export const TOOL_PROFILES = Object.freeze({
   artboard: active('document', 'click-drag', { kind: 'artboard', realtime: true, handles: 'corners-edges', dimensions: true, guides: true }, { snapping: true, commit: 'pointerup' }),
   slice: active('document', 'drag', { kind: 'geometry', realtime: true, dimensions: true }, { commit: 'pointerup' }),
   sliceSelection: active('document', 'click-drag', { kind: 'transform', realtime: true, handles: 'corners-edges' }, { commit: 'pointerup' }),
-  measure: profile('utility', 'click-drag', { kind: 'measurement', realtime: true, dimensions: true, guides: true }, { snapping: true, commit: 'pointerup' }),
+  measure: active('utility', 'click-drag', { kind: 'measurement', realtime: true, dimensions: true, guides: true }, { snapping: true, commit: 'pointerup' }),
   perspectiveGrid: profile('perspective', 'click-drag', { kind: 'perspective-grid', realtime: true, anchors: 'vanishing-points', guides: true }, { snapping: true, commit: 'pointerup' }),
   perspectiveSelection: profile('perspective', 'click-drag', { kind: 'perspective-transform', realtime: true, handles: 'perspective' }, { snapping: true, commit: 'pointerup' }),
   symbolSprayer: active('symbol', 'drag', { kind: 'brush', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
