@@ -97,7 +97,9 @@ test('Ctrl-click declares a key object and alignment follows its bounds', async 
   await drawRect(page, 340, 260, 100, 80);
 
   // Remember the first rectangle's inspector values.
+  const staleX = await page.locator('#prop-x').inputValue(); // still the second rectangle
   await page.mouse.click(a.cx, a.cy);
+  await expect(page.locator('#prop-x')).not.toHaveValue(staleX); // the panel redraws a frame later
   const keyX = await page.locator('#prop-x').inputValue();
   const keyWidth = await page.locator('#prop-width').inputValue();
 

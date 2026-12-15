@@ -188,6 +188,7 @@ test('contextual taskbar gates actions by prerequisites and adapts to selection 
 
 test('taskbar commands are keyboard operable and keep accessible focus order', async ({ page }) => {
   await drawRectAt(page, 100, 100);
+  await expect(page.locator('[data-context-command="group"]')).toBeAttached(); // the strip follows the selection a frame later
 
   const commands = await page.$$eval('.contextual-action', (buttons) => buttons.map((button) => button.dataset.contextCommand));
   expect(commands).toEqual(['group', 'ungroup', 'duplicate', 'front', 'back', 'delete']);
