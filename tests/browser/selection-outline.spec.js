@@ -28,7 +28,8 @@ test('the trace stays on the shape while dragging and after release', async ({ p
   await page.mouse.move(...await at(page, 160, 140));
   await page.mouse.down();
   await page.mouse.move(...await at(page, 260, 140), { steps: 5 });
-  await expect.poll(async () => (await x(line)) - before).toBeGreaterThan(20);
+  // The last pointer position (+100 world units at 0.55 scale) is drawn at once.
+  await expect.poll(async () => (await x(shape)) - before, { timeout: 1500 }).toBeGreaterThan(50);
   await expect.poll(async () => Math.abs((await x(line)) - (await x(shape)))).toBeLessThan(2);
   await page.mouse.up();
   await expect.poll(async () => (await x(line)) - before).toBeGreaterThan(50);
