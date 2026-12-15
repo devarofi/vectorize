@@ -25,6 +25,7 @@ import {
 // import graph (duplicating module state such as the contrast preference), so
 // keep this side-effect import first: it is in place before any edit lands.
 import './styles.css';
+import './illustrator-theme.css';
 
 const app = document.querySelector('#app');
 let renderer;
@@ -255,7 +256,6 @@ function renderEditor() {
     <div class="app-shell">
       <header class="topbar">
         <a class="brand" href="/editor" aria-label="Vectorize home"><span class="brand-mark">V</span><span>Vectorize</span></a>
-        <div class="document-name">Untitled document <span class="unsaved-dot" title="Unsaved changes"></span></div>
         <nav class="main-menu" aria-label="Main menu">
           <button type="button" data-menu="File">File</button><button type="button" data-menu="Edit">Edit</button><button type="button" data-menu="Object">Object</button>
           <button type="button" data-menu="Type">Type</button><button type="button" data-menu="Select">Select</button><button type="button" data-menu="Effect">Effect</button>
@@ -265,7 +265,7 @@ function renderEditor() {
         <div class="top-actions">
           <button class="ui-button" id="undo" title="Undo (Ctrl+Z)">↶ <span>Undo</span></button>
           <button class="ui-button" id="redo" title="Redo (Ctrl+Y)">↷ <span>Redo</span></button>
-          <button class="ui-button primary" id="fit">Fit canvas</button>
+          <button class="ui-button" id="fit" title="Fit artboard in window (Ctrl+0)">Fit</button>
         </div>
       </header>
       <main class="workspace">
@@ -280,13 +280,15 @@ function renderEditor() {
         <input id="open-document-input" type="file" accept=".json,.vectorize.json,application/json" hidden />
         <input id="open-svg-input" type="file" accept=".svg,image/svg+xml" hidden />
         <section class="canvas-area" aria-label="Drawing canvas">
-          <div class="canvas-meta"><span>ARTBOARD · 1280 × 800</span><span id="zoom-label">100%</span></div>
+          <div class="canvas-meta doc-tabs" role="tablist" aria-label="Open documents">
+            <div class="doc-tab active" role="tab" aria-selected="true"><span class="document-name">Untitled <span class="unsaved-dot" title="Unsaved changes"></span></span><span class="doc-tab-mode">@ <span id="zoom-label">100%</span> (RGB/Preview)</span></div>
+          </div>
           <section class="contextual-taskbar" id="contextual-taskbar" aria-label="Contextual actions">
             <div class="contextual-summary" id="contextual-summary" aria-live="polite">Selection Tool · Choose an object to see actions</div>
             <div class="contextual-actions" id="contextual-actions"></div>
           </section>
           <div class="canvas-wrap"><svg id="editor-canvas" role="img" aria-label="Vector artwork canvas"></svg></div>
-          <footer class="statusbar"><span id="status-text">Ready</span><span id="object-count">0 objects</span></footer>
+          <footer class="statusbar"><span class="status-artboard" id="artboard-size">Artboard 1280 × 800</span><span id="status-text">Ready</span><span id="object-count">0 objects</span></footer>
         </section>
         <aside class="inspector" aria-label="Properties and document panels">
           <div class="inspector-tabs" role="tablist" aria-label="Right panels">
@@ -1082,7 +1084,7 @@ function updatePanels() {
   const count = store.objectCount.value;
   document.querySelector('#object-count').textContent = `${count} ${count === 1 ? 'object' : 'objects'}`;
   document.querySelector('.document-name').firstChild.textContent = store.doc.peek().name || 'Untitled';
-  document.querySelector('.canvas-meta span').textContent = `ARTBOARD · ${store.doc.peek().width} × ${store.doc.peek().height}`;
+  document.querySelector('#artboard-size').textContent = `Artboard ${store.doc.peek().width} × ${store.doc.peek().height}`;
   const layerList = document.querySelector('#layer-list');
   if (layerList) {
     const documentLayers = store.doc.peek().layers;
