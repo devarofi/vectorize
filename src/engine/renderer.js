@@ -18,6 +18,7 @@ import { meshFacets } from '../core/mesh.js';
 import { layoutText, needsLayout } from '../core/textLayout.js';
 import { worldHandleAnchors } from '../core/hitTest.js';
 import { regionKeyOf } from '../core/regions.js';
+import { arrowheadsOf } from '../core/arrowheads.js';
 import { selectionContours } from '../core/selectionOutline.js';
 import { fmt } from '../utils/format.js';
 import { screenToWorld, worldToScreen } from '../core/viewport.js';
@@ -58,6 +59,7 @@ export class SvgRenderer {
     this.defs = el('defs');
     this.gradientNodes = new Map();
     this.clipNodes = new Map();
+    this.markerNodes = new Map(); // shape id -> markers in <defs>
     this._isoIds = null;
     this.svg.append(this.defs, this.artboardRect, this.sceneRoot, this.overlayRoot);
 
@@ -226,6 +228,8 @@ export class SvgRenderer {
       'stroke-miterlimit': fmt(s.strokeMiterLimit ?? 10),
       'clip-path': 'none',
       mask: 'none',
+      'marker-start': 'none',
+      'marker-end': 'none',
       'stroke-dasharray': s.strokeDasharray || 'none',
       'fill-rule': shape.kind === 'compound' ? 'evenodd' : 'nonzero',
       style: s.blendMode && s.blendMode !== 'normal' ? `mix-blend-mode:${s.blendMode}` : '',
@@ -425,6 +429,7 @@ export class SvgRenderer {
       return;
     }
     this.#applyStrokeAlign(shape, geo, paint);
+    this.#applyArrowheads(shape, paint);
     if (outside) {
       this.#syncOutside(entry, shape, geo, paint, liveTransform);
       return;
@@ -478,6 +483,26 @@ export class SvgRenderer {
     else entry.node.removeAttribute('transform');
     if (shape.visible) entry.node.removeAttribute('display');
     else entry.node.setAttribute('display', 'none');
+  }
+
+  #applyArrowheads(shape, paint) {
+    const heads = arrowheadsOf(shape);
+    const existing = this.markerNodes.get(shape.id) || [];
+    for (const marker of existing) marker.remove();
+    if (!heads.length) { this.markerNodes.delete(shape.id); return; }
+    const markers = heads.map((head) => {
+      const flip = head.end === 'start' ? 'scale(-1 1) ' : '';
+      const art = el('path', {
+        transform: `${flip}scale(${fmt(head.scale, 4)})`, d: head.d,
+        ...(head.filled ? { fill: head.color, stroke: 'none' } : { fill: 'none', stroke: head.color, 'stroke-width': 1, 'stroke-linejoin': 'miter' }),
+      });
+      const marker = el('marker', { id: head.id, orient: 'auto', markerUnits: 'strokeWidth', markerWidth: 10, markerHeight: 10, refX: 0, refY: 0, overflow: 'visible' });
+      marker.append(art);
+      this.defs.append(marker);
+      paint[`marker-${head.end}`] = `url(#${head.id})`;
+      return marker;
+    });
+    this.markerNodes.set(shape.id, markers);
   }
 
   #applyStrokeAlign(shape, geo, paint) {
@@ -569,6 +594,9 @@ export class SvgRenderer {
   #pruneNodes(liveIds) {
     for (const [id, gradient] of this.gradientNodes) {
       if (!liveIds.has(id)) { gradient.remove(); this.gradientNodes.delete(id); }
+    }
+    for (const [id, markers] of this.markerNodes) {
+      if (!liveIds.has(id)) { markers.forEach((m) => m.remove()); this.markerNodes.delete(id); }
     }
     for (const [id, clip] of this.clipNodes) {
       if (!liveIds.has(id)) { clip.remove(); this.clipNodes.delete(id); }

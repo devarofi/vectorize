@@ -333,6 +333,10 @@ function renderEditor() {
               <div class="property-row"><label for="prop-linecap">Cap</label><select id="prop-linecap" class="compact-select"><option value="butt">Butt</option><option value="round">Round</option><option value="square">Projecting</option><option value="mixed" disabled>Mixed</option></select></div>
               <div class="property-row"><label for="prop-linejoin">Join</label><select id="prop-linejoin" class="compact-select"><option value="miter">Miter</option><option value="round">Round</option><option value="bevel">Bevel</option><option value="mixed" disabled>Mixed</option></select></div>
               <div class="property-row"><label for="prop-dash">Dash</label><input id="prop-dash" class="compact-number" type="text" placeholder="e.g. 8 4" /></div>
+              <div class="transform-grid dash-grid" aria-label="Dash and gap lengths"><label class="property-field"><span>dash</span><input id="prop-dash-1" data-dash-part="0" type="number" min="0" step="any" /></label><label class="property-field"><span>gap</span><input id="prop-gap-1" data-dash-part="1" type="number" min="0" step="any" /></label><label class="property-field"><span>dash</span><input id="prop-dash-2" data-dash-part="2" type="number" min="0" step="any" /></label><label class="property-field"><span>gap</span><input id="prop-gap-2" data-dash-part="3" type="number" min="0" step="any" /></label><label class="property-field"><span>dash</span><input id="prop-dash-3" data-dash-part="4" type="number" min="0" step="any" /></label><label class="property-field"><span>gap</span><input id="prop-gap-3" data-dash-part="5" type="number" min="0" step="any" /></label></div>
+              <div class="property-row"><label for="prop-arrow-start">Arrow start</label><select id="prop-arrow-start" class="compact-select"><option value="none">None</option><option value="triangle">Triangle</option><option value="open">Open</option><option value="circle">Circle</option><option value="square">Square</option><option value="diamond">Diamond</option><option value="bar">Bar</option><option value="mixed" disabled>Mixed</option></select></div>
+              <div class="property-row"><label for="prop-arrow-end">Arrow end</label><select id="prop-arrow-end" class="compact-select"><option value="none">None</option><option value="triangle">Triangle</option><option value="open">Open</option><option value="circle">Circle</option><option value="square">Square</option><option value="diamond">Diamond</option><option value="bar">Bar</option><option value="mixed" disabled>Mixed</option></select></div>
+              <div class="property-row"><label for="prop-arrow-scale">Arrow scale</label><input id="prop-arrow-scale" class="compact-number" type="number" min="1" step="1" value="100" /></div>
               <div class="property-row"><label for="prop-stroke-align">Align</label><select id="prop-stroke-align" class="compact-select"><option value="center">Center</option><option value="inside">Inside</option><option value="outside">Outside</option><option value="mixed" disabled>Mixed</option></select></div>
               <div class="property-row"><label for="prop-miter">Miter limit</label><input id="prop-miter" class="compact-number" type="number" min="1" step="any" value="10" /></div>
               <div class="property-row"><span>Profile</span><span class="muted">Uniform</span></div>
@@ -899,7 +903,7 @@ function renderEditor() {
     store.patchSelectedStyle({ strokeWidth: Math.max(0, value) });
     scheduleRender();
   });
-  for (const [selector, key] of [['#prop-linecap', 'strokeLinecap'], ['#prop-linejoin', 'strokeLinejoin'], ['#prop-blend', 'blendMode'], ['#prop-stroke-align', 'strokeAlign']]) {
+  for (const [selector, key] of [['#prop-linecap', 'strokeLinecap'], ['#prop-linejoin', 'strokeLinejoin'], ['#prop-blend', 'blendMode'], ['#prop-stroke-align', 'strokeAlign'], ['#prop-arrow-start', 'strokeArrowStart'], ['#prop-arrow-end', 'strokeArrowEnd']]) {
     document.querySelector(selector).addEventListener('change', (event) => {
       store.patchSelectedStyle({ [key]: event.target.value });
       scheduleRender();
@@ -941,6 +945,25 @@ function renderEditor() {
       { offset: 1, color: '#ffffff', opacity: 1 },
     ];
     store.patchSelectedStyle({ fillGradient: { type: current?.type || 'linear', angle, stops } });
+    scheduleRender();
+  });
+  // Illustrator-style dash and gap fields: an empty gap repeats its dash.
+  document.querySelectorAll('[data-dash-part]').forEach((input) => input.addEventListener('change', () => {
+    const parts = [];
+    for (let pair = 0; pair < 3; pair += 1) {
+      const dash = document.querySelector(`#prop-dash-${pair + 1}`).value.trim();
+      const gap = document.querySelector(`#prop-gap-${pair + 1}`).value.trim();
+      if (dash === '' || !Number.isFinite(Number(dash)) || Number(dash) < 0) break;
+      parts.push(Number(dash), gap === '' || !Number.isFinite(Number(gap)) || Number(gap) < 0 ? Number(dash) : Number(gap));
+    }
+    const total = parts.reduce((sum, n) => sum + n, 0);
+    store.patchSelectedStyle({ strokeDasharray: parts.length && total > 0 ? parts.join(' ') : null });
+    scheduleRender();
+  }));
+  document.querySelector('#prop-arrow-scale').addEventListener('change', (event) => {
+    const value = Number(event.target.value);
+    if (event.target.value.trim() === '' || !Number.isFinite(value) || value <= 0) return;
+    store.patchSelectedStyle({ strokeArrowScale: value });
     scheduleRender();
   });
   document.querySelector('#prop-dash').addEventListener('change', (event) => {
@@ -1315,7 +1338,17 @@ function updatePanels() {
   setSelect('#prop-linejoin', 'strokeLinejoin', 'miter');
   setSelect('#prop-blend', 'blendMode', 'normal');
   setSelect('#prop-stroke-align', 'strokeAlign', 'center');
-  const miter = uniform('strokeMiterLimit');
+  setSelect('#prop-arrow-start', 'strokeArrowStart', 'none');
+  setSelect('#prop-arrow-end', 'strokeArrowEnd', 'none');
+  const arrowScale = uniform('strokeArrowScale');
+  setField('#prop-arrow-scale', arrowScale === '__mixed__' ? '' : arrowScale == null ? 100 : numberText(arrowScale));
+  const dashValue = uniform('strokeDasharray');
+  const dashNumbers = typeof dashValue === 'string' && dashValue !== '__mixed__' && dashValue !== 'none'
+    ? dashValue.split(/[ ,]+/).map(Number).filter(Number.isFinite) : [];
+  const dashCycle = dashNumbers.length % 2 ? [...dashNumbers, ...dashNumbers] : dashNumbers; // SVG repeats an odd list
+  for (let i = 0; i < 6; i += 1) {
+    setField(`#prop-${i % 2 === 0 ? 'dash' : 'gap'}-${Math.floor(i / 2) + 1}`, i < dashCycle.length ? dashCycle[i] : '');
+  }  const miter = uniform('strokeMiterLimit');
   setField('#prop-miter', miter === '__mixed__' ? '' : miter == null ? 10 : numberText(miter));
   const gradients = shapes.map((shape) => shape.style?.fillGradient || null);
   const firstGradient = gradients[0] || null;

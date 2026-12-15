@@ -521,6 +521,9 @@ export function validateDocument(value) {
         !finite(style.opacity) || style.opacity < 0 || style.opacity > 1 ||
         !['butt', 'round', 'square'].includes(style.strokeLinecap || 'butt') ||
         !['miter', 'round', 'bevel'].includes(style.strokeLinejoin || 'miter') ||
+        !['none', 'triangle', 'open', 'circle', 'square', 'diamond', 'bar'].includes(style.strokeArrowStart || 'none') ||
+        !['none', 'triangle', 'open', 'circle', 'square', 'diamond', 'bar'].includes(style.strokeArrowEnd || 'none') ||
+        !finite(style.strokeArrowScale ?? 100) || (style.strokeArrowScale ?? 100) <= 0 ||
         !finite(style.strokeMiterLimit ?? 10) || (style.strokeMiterLimit ?? 10) < 1 ||
         !['center', 'inside', 'outside'].includes(style.strokeAlign || 'center') ||
         !['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'difference', 'exclusion'].includes(style.blendMode || 'normal') ||

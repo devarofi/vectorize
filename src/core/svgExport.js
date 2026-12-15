@@ -7,6 +7,7 @@
  * compound paths serialize with the export-wide even-odd fill rule.
  */
 
+import { arrowheadsOf, arrowMarkerMarkup } from './arrowheads.js';
 import { escapeHtml } from '../utils/html.js';
 import { widthOutline } from './widthProfile.js';
 import { meshFacets } from './mesh.js';
@@ -66,7 +67,10 @@ export function exportSvg(doc, frame = doc.artboards?.[0] || { x: 0, y: 0, width
       const rotate = Math.abs(rotation) > 1e-9 ? ` transform="rotate(${rotation} ${g.cx} ${g.cy})"` : '';
       return aligned((p) => `<ellipse cx="${g.cx}" cy="${g.cy}" rx="${g.rx}" ry="${g.ry}"${rotate} ${p}/>`);
     }
-    if (node.kind === 'line') return `<line x1="${g.points[0].x}" y1="${g.points[0].y}" x2="${g.points[1].x}" y2="${g.points[1].y}" ${paint}/>`;
+    const heads = arrowheadsOf(node);
+    const headAttrs = heads.map((h) => ` marker-${h.end}="url(#${h.id})"`).join('');
+    const headDefs = heads.map(arrowMarkerMarkup).join('');
+    if (node.kind === 'line') return `${headDefs}<line x1="${g.points[0].x}" y1="${g.points[0].y}" x2="${g.points[1].x}" y2="${g.points[1].y}" ${paint}${headAttrs}/>`;
     if (node.kind === 'path') {
       let d = g.points.length ? `M ${g.points[0].x} ${g.points[0].y}` : '';
       const append = (from, to) => {
@@ -80,7 +84,7 @@ export function exportSvg(doc, frame = doc.artboards?.[0] || { x: 0, y: 0, width
       if (g.widths?.length) {
         return `<g opacity="${Number.isFinite(s.opacity) ? s.opacity : 1}" style="mix-blend-mode:${s.blendMode || 'normal'}"><path d="${d}" fill="${escapeHtml(fill)}" stroke="none"/><path d="${widthOutline(node)}" fill="${escapeHtml(s.stroke || 'none')}" stroke="none"/></g>`;
       }
-      return aligned((p) => `<path d="${d}" ${p}/>`, Boolean(g.closed));
+      return headDefs + aligned((p) => `<path d="${d}" ${p}${headAttrs}/>`, Boolean(g.closed));
     }
     if (node.kind === 'text') {
       const anchor = g.anchor === 'middle' ? 'middle' : g.anchor === 'end' ? 'end' : 'start';
