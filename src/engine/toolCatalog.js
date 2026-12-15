@@ -139,7 +139,7 @@ export const toolFamilies = [
     id: 'navigation',
     label: 'Navigation',
     tools: [
-      tool('hand', 'Hand Tool', '✋', 'H'),
+      tool('hand', 'Hand Tool', '✋\uFE0E', 'H'),
       tool('zoom', 'Zoom Tool', '⌕', 'Z'),
       tool('slice', 'Slice Tool', '▤', 'Shift+K'),
       tool('sliceSelection', 'Slice Selection Tool', '▥', ''),

@@ -66,3 +66,54 @@
 }
 .statusbar #status-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .statusbar .status-artboard { color: var(--ui-text); }
+
+/* ---- Tools panel ---------------------------------------------------------- */
+.workspace { grid-template-columns: 48px minmax(300px, 1fr) 300px; }
+.tool-rail {
+  align-items: stretch; gap: 0; padding: 4px 4px 6px; overflow-x: visible; overflow-y: auto;
+  border-right: 1px solid var(--ui-line); background: var(--ui-bg); scrollbar-width: none;
+}
+.tool-rail::-webkit-scrollbar { display: none; }
+.tool-family { position: relative; display: block; }
+.tool-family .tool-group { display: block; }
+.tool-button {
+  width: 100%; height: 30px; border: 0; border-radius: 3px; font-size: 16px; color: #b9b9b9; background: transparent;
+}
+.tool-button:hover { color: var(--ui-text-bright); background: var(--ui-bg-raised); }
+.tool-button.active, .tool-button[aria-pressed="true"] { color: var(--ui-text-bright); background: #5a5a5a; box-shadow: none; border-color: transparent; }
+.tool-button small { display: none; } /* shortcuts live in tooltips and flyouts */
+.tool-divider { height: 1px; margin: 4px 4px; background: var(--ui-line-soft); }
+/* The flyout trigger becomes the small corner triangle of a grouped tool. */
+.tool-flyout-container { position: absolute; right: 0; bottom: 0; z-index: 30; width: 12px; height: 12px; }
+.tool-flyout-trigger {
+  position: relative; width: 12px; height: 12px; padding: 0; border: 0; border-radius: 2px;
+  background: transparent; font-size: 0; color: #b9b9b9;
+}
+.tool-flyout-trigger::after {
+  content: ""; position: absolute; right: 2px; bottom: 2px; border-style: solid;
+  border-width: 0 0 5px 5px; border-color: transparent transparent currentColor transparent;
+}
+.tool-flyout-trigger:hover, .tool-flyout-trigger[aria-expanded="true"], .tool-flyout-container.family-active .tool-flyout-trigger {
+  color: var(--ui-text-bright); border: 0; background: transparent;
+}
+.tool-footer { flex-direction: column; gap: 4px; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--ui-line-soft); }
+.color-swatch-button { width: 34px; height: 34px; }
+.swatch-fill { left: 2px; top: 2px; width: 20px; height: 20px; border: 1px solid #101010; }
+.swatch-stroke { left: 10px; top: 10px; width: 20px; height: 20px; border: 4px solid #e8e8e8; outline: 1px solid #101010; }
+.tool-footer .tool-footer-button { width: 24px; height: 20px; font-size: 12px; }
+
+/* Tool flyout */
+.tool-flyout-menu {
+  width: 232px; padding: 4px 0; gap: 0; border: 1px solid #1a1a1a; border-radius: 3px;
+  background: #3a3a3a; box-shadow: 0 6px 18px rgba(0, 0, 0, .5);
+}
+.tool-flyout-item {
+  padding: 5px 10px; border: 0; border-radius: 0; color: var(--ui-text); font-size: 12px;
+}
+.tool-flyout-item:hover, .tool-flyout-item:focus-visible { color: #fff; background: var(--ui-accent); }
+.tool-flyout-item.active, .tool-flyout-item[aria-checked="true"] { color: #fff; background: #4a4a4a; }
+.tool-flyout-glyph { color: inherit; }
+.tool-flyout-item kbd { border: 0; color: var(--ui-text-dim); background: transparent; font-size: 11px; }
+.tool-flyout-item:hover kbd { color: #fff; }
+.tool-flyout-note { border: 0; color: var(--ui-text-dim); }
+.tool-glyph, .tool-flyout-glyph { font-variant-emoji: text; color: inherit; }
