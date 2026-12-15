@@ -117,3 +117,21 @@
 .tool-flyout-item:hover kbd { color: #fff; }
 .tool-flyout-note { border: 0; color: var(--ui-text-dim); }
 .tool-glyph, .tool-flyout-glyph { font-variant-emoji: text; color: inherit; }
+
+/* ---- Control bar (contextual actions, full width under the menu bar) ------- */
+.contextual-taskbar {
+  flex: 0 0 34px; height: 34px; margin: 0; padding: 0 10px; gap: 10px; align-items: center; justify-content: flex-start;
+  border: 0; border-bottom: 1px solid var(--ui-line); border-radius: 0; background: var(--ui-bg); box-shadow: none;
+}
+.contextual-summary {
+  flex: 0 0 auto; max-width: 340px; padding-right: 10px; border-right: 1px solid var(--ui-line-soft);
+  color: var(--ui-text); font-size: var(--ui-size);
+}
+.contextual-actions { flex: 1; min-width: 0; flex-wrap: nowrap; justify-content: flex-start; gap: 2px; overflow: hidden; }
+.contextual-action {
+  height: 24px; padding: 0 9px; border: 1px solid transparent; border-radius: 3px; color: var(--ui-text);
+  background: transparent; font-size: var(--ui-size); white-space: nowrap;
+}
+.contextual-action:hover:not(:disabled) { border-color: var(--ui-line-soft); color: #fff; background: var(--ui-bg-raised); }
+.contextual-action:focus-visible { outline: 1px solid var(--ui-accent); outline-offset: -1px; }
+.contextual-action:disabled { opacity: .4; }

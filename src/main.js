@@ -268,6 +268,10 @@ function renderEditor() {
           <button class="ui-button" id="fit" title="Fit artboard in window (Ctrl+0)">Fit</button>
         </div>
       </header>
+      <section class="contextual-taskbar" id="contextual-taskbar" aria-label="Contextual actions">
+        <div class="contextual-summary" id="contextual-summary" aria-live="polite">Selection Tool · Choose an object to see actions</div>
+        <div class="contextual-actions" id="contextual-actions"></div>
+      </section>
       <main class="workspace">
         <aside class="tool-rail" aria-label="Illustration tools">
           ${toolRailHtml()}
@@ -283,10 +287,6 @@ function renderEditor() {
           <div class="canvas-meta doc-tabs" role="tablist" aria-label="Open documents">
             <div class="doc-tab active" role="tab" aria-selected="true"><span class="document-name">Untitled <span class="unsaved-dot" title="Unsaved changes"></span></span><span class="doc-tab-mode">@ <span id="zoom-label">100%</span> (RGB/Preview)</span></div>
           </div>
-          <section class="contextual-taskbar" id="contextual-taskbar" aria-label="Contextual actions">
-            <div class="contextual-summary" id="contextual-summary" aria-live="polite">Selection Tool · Choose an object to see actions</div>
-            <div class="contextual-actions" id="contextual-actions"></div>
-          </section>
           <div class="canvas-wrap"><svg id="editor-canvas" role="img" aria-label="Vector artwork canvas"></svg></div>
           <footer class="statusbar"><span class="status-artboard" id="artboard-size">Artboard 1280 × 800</span><span id="status-text">Ready</span><span id="object-count">0 objects</span></footer>
         </section>
