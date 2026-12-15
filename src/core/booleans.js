@@ -444,6 +444,14 @@ export function outlineSegments(operandRings) {
   return pieces.map((piece) => [piece.a, piece.b]);
 }
 
+/** Split open or closed polylines at every crossing, as `[a, b]` segments. */
+export function splitPolylines(lines) {
+  const segments = lines.flatMap((line) => line.slice(1).map((b, i) => ({
+    a: { x: snap(line[i].x), y: snap(line[i].y) }, b: { x: snap(b.x), y: snap(b.y) }, ts: [0, 1],
+  }))).filter((s) => Math.abs(s.a.x - s.b.x) > 1e-12 || Math.abs(s.a.y - s.b.y) > 1e-12);
+  return splitSegments(segments).map((piece) => [piece.a, piece.b]);
+}
+
 /** A point inside the ring set: first edge midpoint nudged to its left. */
 export function interiorProbePoint(rings) {
   const ring = rings[0];

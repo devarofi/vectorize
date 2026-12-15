@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 async function drawRect(page) {
   const canvas = page.locator('#editor-canvas');
   const box = await canvas.boundingBox();
-  await page.keyboard.press('r');
+  await page.keyboard.press('m');
   await page.mouse.move(box.x + 200, box.y + 180);
   await page.mouse.down();
   await page.mouse.move(box.x + 320, box.y + 280);

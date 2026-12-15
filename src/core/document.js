@@ -9,9 +9,10 @@
 import { nextId } from './id.js';
 import { round } from '../utils/format.js';
 import { boxFromCorners, unionAll } from '../utils/geometry.js';
+import { glyphCorners, layoutText, needsLayout } from './textLayout.js';
 
 /** Supported primitive kinds. */
-export const SHAPE_KINDS = ['rect', 'ellipse', 'line', 'path', 'compound'];
+export const SHAPE_KINDS = ['rect', 'ellipse', 'line', 'path', 'compound', 'mesh'];
 
 /** Default paint applied to newly created shapes. */
 export const DEFAULT_STYLE = Object.freeze({
@@ -123,6 +124,21 @@ export function estimateTextWidth(text, fontSize, letterSpacing = 0) {
 
 /** Bounding box of text geometry (uses the measured width when available). */
 export function textBox(g) {
+  const box = localTextBox(g);
+  if (!g.matrix) return box;
+  const [a, b, c, d, e, f] = g.matrix;
+  return pointsBox([[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => {
+    const x = box.x + u * box.width, y = box.y + v * box.height;
+    return { x: a * x + c * y + e, y: b * x + d * y + f };
+  }));
+}
+
+const pointsBox = (points) => unionAll(points.map((p) => ({ x: p.x, y: p.y, width: 0, height: 0 })));
+
+/** Bounds before any transform matrix is applied. */
+export function localTextBox(g) {
+  if (g.flow?.type === 'area') return { x: g.x, y: g.y, width: g.flow.width, height: g.flow.height };
+  if (needsLayout(g)) return pointsBox(layoutText(g).flatMap(glyphCorners)) || { x: g.x, y: g.y, width: 0, height: 0 };
   const size = Number.isFinite(g.fontSize) ? g.fontSize : 16;
   const spacing = Number.isFinite(g.letterSpacing) ? g.letterSpacing : 0;
   const width = Number.isFinite(g.measuredWidth) ? g.measuredWidth : estimateTextWidth(g.text || '', size, spacing);
@@ -232,6 +248,11 @@ export function createDocument({ name = 'Untitled', width = 1280, height = 800 }
 /* Queries                                                             */
 /* ------------------------------------------------------------------ */
 
+/** Page frames; a document without any has one at the origin. */
+export function artboardsOf(doc) {
+  return doc.artboards?.length ? doc.artboards : [{ x: 0, y: 0, width: doc.width, height: doc.height }];
+}
+
 /** Flatten all shapes across layers, preserving bottom-to-top order. */
 export function allShapes(doc) {
   const out = [];
@@ -284,6 +305,7 @@ export function shapeBounds(shape) {
     }
     case 'line':
     case 'path':
+    case 'mesh':
       return unionAll(g.points.flatMap((p) => [p, p.inHandle, p.outHandle].filter(Boolean).map((point) => ({ x: point.x, y: point.y, width: 0, height: 0 })))) || { x: 0, y: 0, width: 0, height: 0 };
     case 'compound':
       return unionAll((g.subpaths || []).flatMap((ring) => ring.points.map((point) => ({ x: point.x, y: point.y, width: 0, height: 0 })))) || { x: 0, y: 0, width: 0, height: 0 };
@@ -311,8 +333,10 @@ export function translateShape(shape, dx, dy) {
       g.y = round(g.y + dy);
       break;
     case 'text':
+      if (g.matrix) { g.matrix[4] = round(g.matrix[4] + dx); g.matrix[5] = round(g.matrix[5] + dy); break; }
       g.x = round(g.x + dx);
       g.y = round(g.y + dy);
+      for (const p of g.flow?.points || []) for (const q of [p, p.inHandle, p.outHandle]) if (q) { q.x = round(q.x + dx); q.y = round(q.y + dy); }
       break;
     case 'ellipse':
       g.cx = round(g.cx + dx);
@@ -327,6 +351,11 @@ export function translateShape(shape, dx, dy) {
           p[handle].x = round(p[handle].x + dx);
           p[handle].y = round(p[handle].y + dy);
         }
+      }
+      break;
+    case 'mesh':
+      for (const list of [g.points, g.clip]) for (const p of list) {
+        for (const q of [p, p.inHandle, p.outHandle]) if (q) { q.x = round(q.x + dx); q.y = round(q.y + dy); }
       }
       break;
     case 'compound':
@@ -369,7 +398,23 @@ export function resizeShapeToBox(shape, target) {
 
   switch (shape.kind) {
     case 'text': {
-      const sx = src.width === 0 ? 1 : target.width / src.width;
+      if (g.matrix) {
+        const [a, b, c, d, e, f] = g.matrix;
+        const tx = target.x - sx * src.x, ty = target.y - sy * src.y;
+        g.matrix = [sx * a, sy * b, sx * c, sy * d, sx * e + tx, sy * f + ty];
+        break;
+      }
+      if (g.flow) {
+        const move = (p) => ({ x: round(target.x + (p.x - src.x) * sx), y: round(target.y + (p.y - src.y) * sy) });
+        Object.assign(g, move(g));
+        if (g.flow.type === 'area') g.flow = { ...g.flow, width: round(g.flow.width * sx), height: round(g.flow.height * sy) };
+        else if (g.flow.type === 'path') {
+          g.flow.points = g.flow.points.map((p) => ({
+            ...move(p), ...(p.inHandle ? { inHandle: move(p.inHandle) } : {}), ...(p.outHandle ? { outHandle: move(p.outHandle) } : {}),
+          }));
+        } else g.fontSize = round(g.fontSize * sy);
+        break;
+      }
       g.fontSize = round(g.fontSize * sy);
       if (Number.isFinite(g.letterSpacing)) g.letterSpacing = round(g.letterSpacing * sx);
       if (Number.isFinite(g.measuredWidth)) g.measuredWidth = round(g.measuredWidth * sx);
@@ -421,6 +466,16 @@ export function resizeShapeToBox(shape, target) {
       }));
       break;
     }
+    case 'mesh': {
+      const mapPoint = (p) => ({ x: round(target.x + (p.x - src.x) * sx), y: round(target.y + (p.y - src.y) * sy) });
+      g.points = g.points.map(mapPoint);
+      g.clip = g.clip.map((p) => ({
+        ...mapPoint(p),
+        ...(p.inHandle ? { inHandle: mapPoint(p.inHandle) } : {}),
+        ...(p.outHandle ? { outHandle: mapPoint(p.outHandle) } : {}),
+      }));
+      break;
+    }
     case 'compound': {
       const mapPoint = (p) => ({ x: round(target.x + (p.x - src.x) * sx), y: round(target.y + (p.y - src.y) * sy) });
       g.subpaths = (g.subpaths || []).map((ring) => ({ ...ring, points: ring.points.map(mapPoint) }));
@@ -458,7 +513,7 @@ export function validateDocument(value) {
       node.children.forEach(validateNode);
       return;
     }
-    if (!['rect', 'ellipse', 'line', 'path', 'compound', 'text'].includes(node.kind) || !node.style || !node.geometry) throw new TypeError('Invalid shape data');
+    if (![...SHAPE_KINDS, 'text'].includes(node.kind) || !node.style || !node.geometry) throw new TypeError('Invalid shape data');
     if (node.locked != null && typeof node.locked !== 'boolean') throw new TypeError('Invalid shape lock state');
     if (node.rotation != null && !finite(node.rotation)) throw new TypeError('Invalid shape rotation');
     const style = node.style;
@@ -474,6 +529,15 @@ export function validateDocument(value) {
         gradient.stops.some((stop) => !stop || !finite(stop.offset) || stop.offset < 0 || stop.offset > 1 ||
           !validColor(stop.color) || !finite(stop.opacity ?? 1) || (stop.opacity ?? 1) < 0 || (stop.opacity ?? 1) > 1))) throw new TypeError('Invalid gradient appearance');
     const g = node.geometry;
+    if (gradient != null && [gradient.from, gradient.to].some((p) => p != null && (!finite(p.x) || !finite(p.y)))) throw new TypeError('Invalid gradient appearance');
+    if (g.widths != null && (!Array.isArray(g.widths) || g.widths.some((s) => !s || !finite(s.t) || !finite(s.width) || s.width < 0))) throw new TypeError('Invalid stroke width profile');
+    if (node.kind === 'mesh') {
+      const size = (g.rows + 1) * (g.cols + 1);
+      if (!Number.isInteger(g.rows) || !Number.isInteger(g.cols) || g.rows < 1 || g.cols < 1 || size > 10000 ||
+          !Array.isArray(g.points) || g.points.length !== size || !Array.isArray(g.colors) || g.colors.length !== size ||
+          !Array.isArray(g.clip) || [...g.points, ...g.clip].some((p) => !p || !finite(p.x) || !finite(p.y)) ||
+          g.colors.some((color) => color === null || !validColor(color))) throw new TypeError('Invalid mesh data');
+    }
     const nums = node.kind === 'rect' ? [g.x, g.y, g.width, g.height, g.rx ?? 0, g.ry ?? 0] :
       node.kind === 'ellipse' ? [g.cx, g.cy, g.rx, g.ry] : [];
     if (nums.some((number) => !finite(number)) || (node.kind === 'rect' && (g.width < 0 || g.height < 0 || (g.rx ?? 0) < 0 || (g.ry ?? 0) < 0)) ||
@@ -493,6 +557,14 @@ export function validateDocument(value) {
     if (node.kind === 'text') {
       if (!finite(g.x) || !finite(g.y) || typeof g.text !== 'string' || !finite(g.fontSize) || g.fontSize <= 0 ||
           !finite(g.letterSpacing ?? 0) || (g.measuredWidth != null && !finite(g.measuredWidth))) throw new TypeError('Invalid text geometry');
+      const flow = g.flow;
+      if ((g.matrix != null && (!Array.isArray(g.matrix) || g.matrix.length !== 6 || !g.matrix.every(finite))) ||
+          (flow != null && !['area', 'path', 'vertical'].includes(flow.type)) ||
+          (flow?.type === 'area' && (!finite(flow.width) || !finite(flow.height))) ||
+          (flow?.type === 'path' && (!Array.isArray(flow.points) || flow.points.some((p) => !p || !finite(p.x) || !finite(p.y)))) ||
+          (g.glyphs != null && Object.values(g.glyphs).some((c) => !c || [c.dx, c.dy, c.rotate, c.scale].some((v) => v != null && !finite(v))))) {
+        throw new TypeError('Invalid text layout');
+      }
     }
   };
   for (const layer of value.layers) {
@@ -501,6 +573,12 @@ export function validateDocument(value) {
     ids.add(layer.id);
     layer.shapes.forEach(validateNode);
   }
+  const frame = (f) => f && typeof f.id === 'string' && typeof f.name === 'string' && [f.x, f.y, f.width, f.height].every(finite) && f.width > 0 && f.height > 0;
+  for (const list of [value.artboards, value.slices]) {
+    if (list != null && (!Array.isArray(list) || !list.every(frame))) throw new TypeError('Invalid artboard or slice data');
+  }
+  const grid = value.perspective;
+  if (grid != null && ['left', 'right', 'origin', 'top'].some((key) => !finite(grid[key]?.x) || !finite(grid[key]?.y))) throw new TypeError('Invalid perspective grid');
   return cloneDocument(value);
 }
 

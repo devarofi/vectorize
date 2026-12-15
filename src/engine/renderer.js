@@ -11,7 +11,11 @@
  *    the full geometry sync happens once when the gesture commits.
  */
 
-import { findShape, shapeBounds } from '../core/document.js';
+import { artboardsOf, findShape, shapeBounds } from '../core/document.js';
+import { shapeToPath } from '../core/freeform.js';
+import { widthOutline } from '../core/widthProfile.js';
+import { meshFacets } from '../core/mesh.js';
+import { layoutText, needsLayout } from '../core/textLayout.js';
 import { worldHandleAnchors } from '../core/hitTest.js';
 import { regionKeyOf } from '../core/regions.js';
 import { fmt } from '../utils/format.js';
@@ -107,6 +111,7 @@ export class SvgRenderer {
     const resizePreview = this.store.resizePreview.peek();
     const rotationPreview = this.store.rotationPreview.peek();
     const pathEditPreview = this.store.pathEditPreview?.peek() || null;
+    this._draft = this.store.draftShapes?.peek() || null;
     const selected = new Set(this.store.selection.peek());
 
     // Viewport transform: single group update, never re-renders children.
@@ -119,8 +124,11 @@ export class SvgRenderer {
     // Artboard backdrop: a user preference (never artwork), applied inline so a
     // dark or coloured backdrop can make light artwork visible again.
     this.artboardRect.style.fill = this.store.artboardBackground?.peek?.() || '#ffffff';
-    this.artboardRect.setAttribute('width', doc.width);
-    this.artboardRect.setAttribute('height', doc.height);
+    const [primary, ...others] = artboardsOf(doc);
+    for (const [key, value] of Object.entries({ x: primary.x, y: primary.y, width: primary.width, height: primary.height })) {
+      this.artboardRect.setAttribute(key, value);
+    }
+    this.#syncExtraArtboards(others, this.artboardRect.style.fill, vp);
     this.artboardRect.setAttribute('transform',
       `translate(${fmt(vp.x)},${fmt(vp.y)}) scale(${fmt(vp.scale, 6)})`);
 
@@ -144,6 +152,11 @@ export class SvgRenderer {
         if (entry?.node && entry.node.parentNode === g) g.append(entry.node);
       }
     }
+    if (this._draft?.add?.length) {
+      this.draftGroup ||= el('g', { class: 'draft-shapes' });
+      this.sceneRoot.append(this.draftGroup);
+      for (const shape of this._draft.add) this.#syncShape(this.draftGroup, shape, vp, false, null, null, null, liveIds);
+    }
     this.#pruneNodes(liveIds);
 
     // Overlay (screen space). During a move preview the selection box rides
@@ -152,6 +165,8 @@ export class SvgRenderer {
     this.#renderOverlay(doc, vp, selected, overlayOffset, resizePreview, rotationPreview);
     this.#renderPathEditing(doc, vp, selected, pathEditPreview);
 
+    this.#renderToolOverlay();
+
     // Chrome contrast: every halo above is repainted from the live preference.
     syncOverlayHalos(this.overlayRoot, { high: isHighChromeContrast() });
   }
@@ -159,6 +174,20 @@ export class SvgRenderer {
   /* ---------------------------------------------------------------- */
   /* Internals                                                         */
   /* ---------------------------------------------------------------- */
+
+  #syncExtraArtboards(frames, fill, vp) {
+    if (!frames.length && !this.extraArtboards) return;
+    if (!this.extraArtboards) {
+      this.extraArtboards = el('g', { class: 'extra-artboards' });
+      this.svg.insertBefore(this.extraArtboards, this.sceneRoot);
+    }
+    this.extraArtboards.setAttribute('transform', `translate(${fmt(vp.x)},${fmt(vp.y)}) scale(${fmt(vp.scale, 6)})`);
+    this.extraArtboards.replaceChildren(...frames.map((frame) => {
+      const rect = el('rect', { class: 'artboard', x: frame.x, y: frame.y, width: frame.width, height: frame.height });
+      rect.style.fill = fill;
+      return rect;
+    }));
+  }
 
   #syncLayers(doc) {
     const wanted = new Set(doc.layers.map((l) => l.id));
@@ -209,7 +238,12 @@ export class SvgRenderer {
       this.gradientNodes.set(shape.id, gradient);
       this.defs.append(gradient);
     }
-    if (tag === 'linearGradient') {
+    const { from, to } = descriptor;
+    if (from && to) {
+      const radius = Math.hypot(to.x - from.x, to.y - from.y);
+      const attrs = tag === 'linearGradient' ? { x1: from.x, y1: from.y, x2: to.x, y2: to.y } : { cx: from.x, cy: from.y, r: radius };
+      for (const [name, value] of Object.entries(attrs)) gradient.setAttribute(name, fmt(value, 6));
+    } else if (tag === 'linearGradient') {
       const angle = (Number(descriptor.angle) || 0) * Math.PI / 180;
       const dx = Math.cos(angle) * 0.5, dy = Math.sin(angle) * 0.5;
       gradient.setAttribute('x1', fmt(0.5 - dx, 6));
@@ -279,6 +313,8 @@ export class SvgRenderer {
           'font-weight': String(Math.round(g.fontWeight || 400)),
           'letter-spacing': fmt(g.letterSpacing || 0),
           'text-anchor': g.anchor === 'middle' ? 'middle' : g.anchor === 'end' ? 'end' : 'start',
+          // Laid-out glyphs carry their own positions.
+          ...(needsLayout(g) ? { 'letter-spacing': '0', 'text-anchor': 'start' } : {}),
         };
       default:
         return {};
@@ -286,20 +322,24 @@ export class SvgRenderer {
   }
 
   #syncShape(group, shape, vp, isSelected, preview, resizePreview, rotationPreview, liveIds = new Set(), pathEditPreview = null, selectedIds = new Set()) {
-    if (pathEditPreview?.shapeId === shape.id && shape.kind === 'path') {
-      shape = { ...shape, geometry: { ...shape.geometry, points: pathEditPreview.points } };
+    if (pathEditPreview?.shapeId === shape.id) {
+      const closed = pathEditPreview.closed ?? shape.geometry.closed;
+      shape = { ...shape, kind: 'path', geometry: { closed, points: pathEditPreview.points } };
     }
+    if (this._draft?.replace?.has(shape.id)) shape = this._draft.replace.get(shape.id);
     liveIds.add(shape.id);
     let entry = this.nodes.get(shape.id);
-    if (!entry || entry.kindTag !== shape.kind) {
+    const profiled = shape.kind === 'path' && Boolean(shape.geometry.widths?.length);
+    const kindTag = profiled ? 'profiled' : shape.kind;
+    if (!entry || entry.kindTag !== kindTag) {
       // A shape may change SVG element type when converted to editable path
       // geometry (for example, rotating a rectangle). Remove the previous
       // node first; otherwise stale nodes with the same data-id remain visible
       // and browser queries can observe the uncommitted element.
       entry?.node.remove();
-      const tag = shape.kind === 'group' ? 'g' : (shape.kind === 'path' || shape.kind === 'compound') ? 'path' : shape.kind;
+      const tag = shape.kind === 'group' || shape.kind === 'mesh' || profiled ? 'g' : (shape.kind === 'path' || shape.kind === 'compound') ? 'path' : shape.kind;
       const node = el(tag, { 'data-id': shape.id });
-      entry = { node, kindTag: shape.kind, sig: '' };
+      entry = { node, kindTag, sig: '' };
       this.nodes.set(shape.id, entry);
       group.append(node);
     } else if (entry.node.parentNode !== group) {
@@ -364,7 +404,17 @@ export class SvgRenderer {
     } else if (dx || dy) {
       liveTransform = `translate(${fmt(dx)},${fmt(dy)})`;
     }
-    if (shape.kind === 'text') entry.node.textContent = shape.geometry.text || '';
+    if (shape.kind === 'mesh') {
+      this.#syncMesh(entry, shape, paint, liveTransform);
+      return;
+    }
+    if (profiled) {
+      this.#syncProfiled(entry, shape, geo, paint, liveTransform);
+      return;
+    }
+    const matrix = shape.kind === 'text' && shape.geometry.matrix;
+    if (matrix) liveTransform = `${liveTransform} matrix(${matrix.map((v) => fmt(v, 6)).join(' ')})`.trim();
+    if (shape.kind === 'text') this.#syncText(entry, shape.geometry);
     const sig = JSON.stringify([geo, paint, shape.visible, liveTransform]);
     if (sig !== entry.sig) {
       entry.sig = sig;
@@ -376,6 +426,60 @@ export class SvgRenderer {
       else entry.node.removeAttribute('display');
     }
     void isSelected; // selection styling lives in the overlay, not per-node
+  }
+
+  /** A fill path plus the variable-width stroke drawn as its own outline. */
+  #syncProfiled(entry, shape, geo, paint, transform) {
+    const outline = widthOutline(shape);
+    const signature = JSON.stringify([geo, paint, shape.visible, transform, outline]);
+    if (signature === entry.sig) return;
+    entry.sig = signature;
+    const fill = el('path', { d: geo.d, fill: paint.fill, stroke: 'none' });
+    const stroke = el('path', { d: outline, fill: paint.stroke, stroke: 'none' });
+    entry.node.replaceChildren(fill, stroke);
+    entry.node.setAttribute('opacity', paint.opacity);
+    entry.node.setAttribute('style', paint.style);
+    if (transform) entry.node.setAttribute('transform', transform);
+    else entry.node.removeAttribute('transform');
+    if (shape.visible) entry.node.removeAttribute('display');
+    else entry.node.setAttribute('display', 'none');
+  }
+
+  /** Plain text is one string; laid-out text is one positioned tspan per glyph. */
+  #syncText(entry, g) {
+    const layout = needsLayout(g) ? layoutText(g) : null;
+    const content = JSON.stringify(layout || g.text || '');
+    if (content === entry.content) return;
+    entry.content = content;
+    if (!layout) { entry.node.textContent = g.text || ''; return; }
+    entry.node.replaceChildren(...layout.map((glyph) => {
+      const span = el('tspan', { x: fmt(glyph.x), y: fmt(glyph.y), rotate: fmt(glyph.rotate), 'font-size': fmt(glyph.size) });
+      span.textContent = glyph.ch;
+      return span;
+    }));
+  }
+
+  /** Mesh facets clipped to the outline the mesh was made from. */
+  #syncMesh(entry, shape, paint, transform) {
+    const signature = JSON.stringify([shape.geometry, paint, shape.visible, transform]);
+    if (signature === entry.sig) return;
+    entry.sig = signature;
+    const clipId = `vectorize-mesh-${String(shape.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+    const outline = this.#geometryAttrs({ kind: 'path', geometry: { points: shape.geometry.clip, closed: true } }).d;
+    const clip = el('clipPath', { id: clipId, clipPathUnits: 'userSpaceOnUse' });
+    clip.append(el('path', { d: outline }));
+    const body = el('g', { 'clip-path': `url(#${clipId})` });
+    body.append(...meshFacets(shape.geometry).map((facet) => el('path', {
+      d: `M ${facet.points.map((p) => `${fmt(p.x)} ${fmt(p.y)}`).join(' L ')} Z`, fill: facet.color, stroke: facet.color, 'stroke-width': '0.5',
+    })));
+    const edge = el('path', { d: outline, fill: 'none', stroke: paint.stroke, 'stroke-width': paint['stroke-width'] });
+    entry.node.replaceChildren(clip, body, edge);
+    entry.node.setAttribute('opacity', paint.opacity);
+    entry.node.setAttribute('style', paint.style);
+    if (transform) entry.node.setAttribute('transform', transform);
+    else entry.node.removeAttribute('transform');
+    if (shape.visible) entry.node.removeAttribute('display');
+    else entry.node.setAttribute('display', 'none');
   }
 
   #pruneNodes(liveIds) {
@@ -416,8 +520,9 @@ export class SvgRenderer {
     if (!['directSelect', 'anchor', 'addAnchor', 'deleteAnchor'].includes(this.store.activeTool.peek())) return;
     for (const id of selected) {
       const shape = findShape(doc, id)?.shape;
-      if (shape?.kind !== 'path') continue;
-      const points = pathEditPreview?.shapeId === id ? pathEditPreview.points : shape.geometry.points;
+      const outline = shapeToPath(shape);
+      if (!outline) continue;
+      const points = pathEditPreview?.shapeId === id ? pathEditPreview.points : outline.points;
       points.forEach((point, index) => {
         const anchor = worldToScreen(vp, point);
         for (const handleName of ['inHandle', 'outHandle']) {
@@ -619,6 +724,63 @@ export class SvgRenderer {
     rect.setAttribute('visibility', 'visible');
   }
 
+  /** Replace the path ghost with the exact outlines about to be created. */
+  setGhostOutlines(outlines) {
+    const vp = this.store.viewport.peek();
+    const d = outlines.map(({ points, closed }) => points.map((point, index) => {
+      const p = worldToScreen(vp, point);
+      return `${index ? 'L' : 'M'} ${fmt(p.x)} ${fmt(p.y)}`;
+    }).join(' ') + (closed ? ' Z' : '')).join(' ');
+    const path = this.overlay.ghostPath;
+    const closed = outlines.every((outline) => outline.closed);
+    path.setAttribute('d', d);
+    path.setAttribute('class', haloClassFor(closed ? 'ghost ghost-path' : 'ghost ghost-path ghost-path-open'));
+  }
+
+  /** Transient guides of the active modular tool, in world coordinates. */
+  setToolOverlay(items = []) {
+    this._toolItems = items;
+    this.#renderToolOverlay();
+  }
+
+  /**
+   * Items: line {a,b}, circle {at,r}, rect {box}, poly {points,closed},
+   * text {at,text}. Radii are screen pixels; everything else is world space.
+   */
+  #renderToolOverlay() {
+    const items = [...(this.overlayProvider?.() || []), ...(this._toolItems || [])];
+    if (!this.toolLayer) {
+      if (!items.length) return;
+      this.toolLayer = el('g', { class: 'tool-overlay', 'pointer-events': 'none' });
+      this.overlayRoot.append(this.toolLayer);
+    }
+    const vp = this.store.viewport.peek();
+    const at = (p) => worldToScreen(vp, p);
+    this.toolLayer.replaceChildren(...items.map((item) => {
+      const cls = `tool-guide ${item.cls || ''}`.trim();
+      if (item.type === 'line') {
+        const a = at(item.a), b = at(item.b);
+        return el('line', { class: cls, x1: fmt(a.x), y1: fmt(a.y), x2: fmt(b.x), y2: fmt(b.y) });
+      }
+      if (item.type === 'circle') {
+        const c = at(item.at);
+        return el('circle', { class: cls, cx: fmt(c.x), cy: fmt(c.y), r: fmt(item.r ?? 4), ...(item.fill ? { style: `fill:${item.fill}` } : {}) });
+      }
+      if (item.type === 'rect') {
+        const a = at(item.box);
+        return el('rect', { class: cls, x: fmt(a.x), y: fmt(a.y), width: fmt(item.box.width * vp.scale), height: fmt(item.box.height * vp.scale) });
+      }
+      if (item.type === 'poly') {
+        const d = item.points.map((point, i) => { const p = at(point); return `${i ? 'L' : 'M'} ${fmt(p.x)} ${fmt(p.y)}`; }).join(' ');
+        return el('path', { class: cls, d: item.closed ? `${d} Z` : d });
+      }
+      const p = at(item.at);
+      const node = el('text', { class: `${cls} tool-label`, x: fmt(p.x), y: fmt(p.y) });
+      node.textContent = item.text;
+      return node;
+    }));
+  }
+
   /** Draw a true line preview between the drag start and current pointer. */
   showLineGhost(startWorld, endWorld) {
     this.overlay.ghost.setAttribute('visibility', 'hidden');
@@ -659,7 +821,7 @@ export class SvgRenderer {
   }
 
   /** Live path, fixed anchor markers, and cursor marker for the Pen tool. */
-  showPenPreview(pointsWorld, cursorWorld, { showAnchors = true, showCursor = true } = {}) {
+  showPenPreview(pointsWorld, cursorWorld, { showAnchors = true, showCursor = true, anchors = null } = {}) {
     const vp = this.store.viewport.peek();
     const toScreen = (p) => worldToScreen(vp, p);
     const pts = [...pointsWorld, cursorWorld].map((p) => {
@@ -672,7 +834,7 @@ export class SvgRenderer {
     // Rebuild the small anchor markers; these are only present during a pen gesture.
     this.overlay.penAnchors.replaceChildren();
     if (showAnchors) {
-      for (const point of pointsWorld) {
+      for (const point of anchors || pointsWorld) {
         const p = toScreen(point);
         this.overlay.penAnchors.append(el('circle', {
           class: haloClassFor('pen-anchor'), cx: fmt(p.x), cy: fmt(p.y), r: 3.5, ...chromeHaloAttrs(),

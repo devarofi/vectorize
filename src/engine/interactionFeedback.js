@@ -26,11 +26,12 @@ export class InteractionFeedback {
     return true;
   }
 
-  showPath(points, cursor, toolProfile = null) {
+  showPath(points, cursor, toolProfile = null, anchors = null) {
     if (toolProfile && !toolProfile.preview.realtime) return false;
     this.renderer.showPenPreview(points, cursor, {
       showAnchors: toolProfile ? Boolean(toolProfile.preview.anchors) : true,
       showCursor: toolProfile ? Boolean(toolProfile.preview.anchors) : true,
+      anchors,
     });
     this.active.add('path');
     return true;

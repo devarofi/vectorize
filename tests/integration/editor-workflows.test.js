@@ -136,14 +136,15 @@ test('workflow: smooth a selected open path while preserving endpoints and histo
 
   editor.store.smoothSelectedPaths();
   const smoothed = editor.selectedShapes[0].geometry.points;
-  assert.equal(smoothed.length, 6);
+  assert.equal(smoothed.length, 3);
   assert.deepEqual(smoothed[0], before[0]);
   assert.deepEqual(smoothed.at(-1), before.at(-1));
+  assert.ok(smoothed[1].inHandle && smoothed[1].outHandle, 'the middle anchor becomes a curve');
 
   editor.undo();
   assert.deepEqual(editor.selectedShapes[0].geometry.points, before);
   editor.redo();
-  assert.equal(editor.selectedShapes[0].geometry.points.length, 6);
+  assert.ok(editor.selectedShapes[0].geometry.points[1].outHandle);
 });
 
 test('workflow: set selection bounds scales multiple primitive types consistently', () => {

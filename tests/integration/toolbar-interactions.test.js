@@ -135,8 +135,9 @@ test('toolbar: polygon and star create closed paths with expected vertex counts'
     assert.equal(h.shapes()[0].kind, 'path');
     assert.equal(h.shapes()[0].geometry.closed, true);
     assert.equal(h.shapes()[0].geometry.points.length, 6);
-    assert.equal(h.shapes()[0].geometry.points[0].y, 100);
-    assert.equal(h.shapes()[0].geometry.points[3].y, 180);
+    // Drawn from the centre: every vertex sits one drag length away from it.
+    const radius = Math.hypot(100, 80);
+    for (const p of h.shapes()[0].geometry.points) assert.ok(Math.abs(Math.hypot(p.x - 100, p.y - 100) - radius) < 0.01);
   });
   await t.test('star has ten alternating vertices', (st) => {
     const h = createHarness(st);
@@ -153,7 +154,7 @@ test('toolbar: polygon and star create closed paths with expected vertex counts'
 });
 
 test('toolbar: arc and spiral generate sampled open paths', async (t) => {
-  await t.test('arc is a 33-point open path', (st) => {
+  await t.test('arc is a quarter ellipse between the drag points', (st) => {
     const h = createHarness(st);
     h.useTool('arc');
     h.down({ x: 100, y: 100 });
@@ -162,7 +163,8 @@ test('toolbar: arc and spiral generate sampled open paths', async (t) => {
     const shape = h.shapes()[0];
     assert.equal(shape.name, 'Arc');
     assert.equal(shape.geometry.closed, false);
-    assert.equal(shape.geometry.points.length, 33);
+    assert.equal(shape.geometry.points.length, 2);
+    assert.ok(shape.geometry.points[0].outHandle && shape.geometry.points[1].inHandle);
   });
   await t.test('spiral is a 97-point open path', (st) => {
     const h = createHarness(st);
@@ -183,8 +185,11 @@ test('toolbar: rectangular grid creates five rows and five columns as line objec
   h.down({ x: 100, y: 100 });
   h.move({ x: 200, y: 180 });
   h.up({ x: 200, y: 180 });
-  assert.equal(h.shapes().length, 10);
-  assert.ok(h.shapes().every((shape) => shape.kind === 'line' && shape.style.fill === null));
+  assert.equal(h.shapes().length, 1);
+  assert.equal(h.shapes()[0].kind, 'group');
+  const lines = h.shapes()[0].children;
+  assert.equal(lines.length, 10);
+  assert.ok(lines.every((shape) => shape.kind === 'line' && shape.style.fill === null));
 });
 
 test('toolbar: polar grid creates four rings and twelve radial lines', (t) => {
@@ -193,9 +198,10 @@ test('toolbar: polar grid creates four rings and twelve radial lines', (t) => {
   h.down({ x: 100, y: 100 });
   h.move({ x: 200, y: 180 });
   h.up({ x: 200, y: 180 });
-  assert.equal(h.shapes().length, 16);
-  assert.equal(h.shapes().filter((shape) => shape.kind === 'ellipse').length, 4);
-  assert.equal(h.shapes().filter((shape) => shape.kind === 'line').length, 12);
+  assert.equal(h.shapes().length, 1);
+  const parts = h.shapes()[0].children;
+  assert.equal(parts.filter((shape) => shape.kind === 'ellipse').length, 4);
+  assert.equal(parts.filter((shape) => shape.kind === 'line').length, 12);
 });
 
 test('toolbar: pencil and brush create freehand paths with distinct stroke widths', async (t) => {
@@ -255,6 +261,7 @@ test('toolbar: pen closes a path for real when the first anchor is clicked again
   h.down({ x: 160, y: 140 });
   h.down({ x: 140, y: 200 });
   h.down({ x: 100, y: 100 }); // click the first anchor → closes the polygon
+  h.up({ x: 100, y: 100 });
   assert.equal(h.shapes().length, 1);
   assert.equal(h.shapes()[0].geometry.closed, true, 'closed flag set (Boolean-ready polygon)');
   assert.equal(h.shapes()[0].geometry.points.length, 3, 'no duplicated closing vertex');
@@ -305,14 +312,19 @@ test('toolbar: eyedropper applies sampled appearance to the current selection', 
   assert.equal(updated.style.opacity, 0.5);
 });
 
-test('toolbar: eraser removes the topmost object under the pointer', (t) => {
+test('toolbar: eraser removes only the area it passes over', (t) => {
   const h = createHarness(t);
   const lower = rect({ id: 'erase-lower', x: 100, y: 100, width: 60, height: 60 });
   const upper = rect({ id: 'erase-upper', x: 100, y: 100, width: 60, height: 60 });
   h.context.addShapes([lower, upper]);
   h.useTool('eraser');
-  h.down({ x: 120, y: 120 });
-  assert.deepEqual(h.shapes().map((shape) => shape.id), [lower.id]);
+  h.context.select(upper.id);
+  h.down({ x: 90, y: 130 });
+  h.move({ x: 170, y: 130 });
+  h.up({ x: 170, y: 130 });
+  assert.equal(h.shapes()[0].id, lower.id, 'unselected artwork is untouched');
+  assert.equal(h.shapes().length, 3, 'the selected rectangle is cut in two');
+  assert.ok(h.shapes().slice(1).every((shape) => shapeBounds(shape).height < 25));
 });
 
 test('toolbar: smooth applies one history-tracked pass to a selected path', (t) => {
@@ -321,8 +333,11 @@ test('toolbar: smooth applies one history-tracked pass to a selected path', (t) 
   h.context.addShape(shape);
   h.context.select(shape.id);
   h.useTool('smooth');
-  h.down({ x: 120, y: 120 });
-  assert.equal(h.shapes()[0].geometry.points.length, 6);
+  h.down({ x: 120, y: 130 });
+  h.up({ x: 120, y: 130 });
+  const smoothed = h.shapes()[0].geometry.points;
+  assert.equal(smoothed.length, 3);
+  assert.ok(smoothed[1].inHandle && smoothed[1].outHandle);
   h.context.undo();
   assert.equal(h.shapes()[0].geometry.points.length, 3);
 });
@@ -361,6 +376,7 @@ test('toolbar: zoom tool and wheel zoom update scale around the pointer', async 
     const before = h.context.store.viewport.peek().scale;
     h.useTool('zoom');
     h.down({ x: 300, y: 220 });
+    h.up({ x: 300, y: 220 });
     assert.equal(h.context.store.viewport.peek().scale, before * 1.25);
   });
   await t.test('wheel zoom prevents page scrolling and changes scale', (st) => {
@@ -432,7 +448,7 @@ test('toolbar: Escape cancels an active transform and clears transient feedback'
 
 test('toolbar: keyboard shortcuts select supported tools and ignore typing targets', (t) => {
   const h = createHarness(t);
-  h.key('keydown', { key: 'r' });
+  h.key('keydown', { key: 'm' });
   assert.equal(h.context.store.activeTool.peek(), 'rect');
   h.key('keydown', { key: 'e', shiftKey: true });
   assert.equal(h.context.store.activeTool.peek(), 'eraser');

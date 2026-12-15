@@ -648,8 +648,8 @@ function renderEditor() {
       case 'panel-properties': switchPanel('properties'); break;
       case 'panel-layers': switchPanel('layers'); break;
       case 'panel-assets': switchPanel('assets'); break;
-      case 'shortcuts': alert('V Select · A Direct Selection · R Rectangle · O Ellipse · L Line · P Pen · Ctrl/Cmd+K Command palette · Enter Isolate group · Esc Exit isolation / deselect · Arrows Nudge · Ctrl/Cmd+G Group · Ctrl/Cmd+Shift+G Ungroup · Ctrl/Cmd+D Duplicate · Ctrl/Cmd+Shift+D Transform Again · Ctrl/Cmd+Shift+] Front · Ctrl/Cmd+Shift+[ Back · Ctrl/Cmd+8 Compound path · Ctrl/Cmd+Alt+7 Clipping mask · Ctrl/Cmd+2 Lock · Ctrl/Cmd+Z Undo · Ctrl/Cmd+Y Redo · Delete Remove\n\nShift: click or marquee adds to the selection · drag a rotation handle snaps to 45° · drag a rectangle/ellipse draws a square/circle · drag a line snaps to 45° · move keeps the drag length on the nearest 45° direction · drag a Bézier handle snaps its direction to 45° · drag a transform handle keeps the aspect ratio · Arrow nudges 10 units instead of 1\n\nView: View menu → High-contrast chrome cycles Auto → High → Normal (os prefers-contrast is honored in Auto) · View → Artboard background paints the artboard any colour; a darker backdrop makes light artwork visible.'); break;
-      case 'support': alert('Implemented: selection, primitive drawing, transform (9 reference points, shear, repeat), appearance, layers with locking and reordering, group isolation, arrange, alignment, Boolean Pathfinder, compound paths, clipping masks, View preferences (high-contrast chrome, artboard background) and JSON/SVG export. Tools and features still marked planned are listed in the feature progress document.');; break;
+      case 'shortcuts': alert('V Select · A Direct Selection · M Rectangle · L Ellipse · \\ Line · P Pen · Shift+~ Curvature · N Pencil · B Brush · T Type · I Eyedropper · Y Magic Wand · Q Lasso · Shift+E Eraser · Shift+M Shape Builder · R Rotate · O Reflect · S Scale · E Free Transform · C Scissors · Shift+W Width · Shift+R Warp · Shift+B Blob Brush · G Gradient · U Mesh · K Live Paint Bucket · Shift+L Live Paint Selection · J Column Graph · Shift+S Symbol Sprayer · Shift+T Touch Type · Shift+O Artboard · Shift+K Slice · Shift+P / Shift+V Perspective · = and - Add/Delete Anchor · [ and ] Brush or eraser size · Alt Draw or resize from centre, Alt-drag copy, Alt-click zoom out · Arrow keys while drawing change sides, points or divisions · Ctrl/Cmd+K Command palette · Enter Isolate group · Esc Exit isolation / deselect · Arrows Nudge · Ctrl/Cmd+G Group · Ctrl/Cmd+Shift+G Ungroup · Ctrl/Cmd+D Duplicate · Ctrl/Cmd+Shift+D Transform Again · Ctrl/Cmd+Shift+] Front · Ctrl/Cmd+Shift+[ Back · Ctrl/Cmd+8 Compound path · Ctrl/Cmd+Alt+7 Clipping mask · Ctrl/Cmd+2 Lock · Ctrl/Cmd+Z Undo · Ctrl/Cmd+Y Redo · Delete Remove\n\nShift: click or marquee adds to the selection · drag a rotation handle snaps to 45° · drag a rectangle/ellipse draws a square/circle · drag a line snaps to 45° · move keeps the drag length on the nearest 45° direction · drag a Bézier handle snaps its direction to 45° · drag a transform handle keeps the aspect ratio · Arrow nudges 10 units instead of 1\n\nView: View menu → High-contrast chrome cycles Auto → High → Normal (os prefers-contrast is honored in Auto) · View → Artboard background paints the artboard any colour; a darker backdrop makes light artwork visible.'); break;
+      case 'support': alert('Implemented: selection, primitive drawing, transform (9 reference points, shear, repeat), appearance, layers with locking and reordering, group isolation, arrange, alignment, Boolean Pathfinder, compound paths, clipping masks, View preferences (high-contrast chrome, artboard background), JSON/SVG export and every tool in the toolbar.');; break;
       case 'unsupported-type': alert('Text layout is not implemented yet.'); break;
     }
     menuPopover.hidden = true;
@@ -1155,8 +1155,8 @@ function updatePanels() {
   // and mark the active family for its flyout trigger.
   syncFamilyTools();
   document.querySelector('#object-properties').hidden = selected.length === 0;
-  document.querySelector('#appearance-properties').hidden = selected.length === 0;
-  document.querySelector('#stroke-properties').hidden = selected.length === 0;
+  document.querySelector('#appearance-properties').hidden = false;
+  document.querySelector('#stroke-properties').hidden = false;
   document.querySelector('#align-properties').hidden = selected.length === 0;
   document.querySelector('#pathfinder-properties').hidden = selected.length === 0;
   document.querySelector('#color-properties').hidden = selected.length === 0;
@@ -1253,14 +1253,17 @@ function updatePanels() {
     const values = shapes.map((shape) => shape.style?.[key]);
     return values.every((value) => value === values[0]) ? values[0] : '__mixed__';
   };
-  const fill = uniform('fill');
-  const stroke = uniform('stroke');
+  const current = store.currentStyle.peek();
+  const fill = hasSelection ? uniform('fill') : current.fill;
+  const stroke = hasSelection ? uniform('stroke') : current.stroke;
   const opacity = uniform('opacity');
-  const strokeWidth = uniform('strokeWidth');
+  const strokeWidth = hasSelection ? uniform('strokeWidth') : current.strokeWidth;
   const fillInput = document.querySelector('#fill-color');
   const strokeInput = document.querySelector('#stroke-color');
-  fillInput.disabled = !hasSelection;
-  strokeInput.disabled = !hasSelection;
+  fillInput.disabled = false;
+  strokeInput.disabled = false;
+  document.querySelector('#prop-stroke-width').disabled = false;
+  document.querySelector('#prop-opacity').disabled = !hasSelection;
   if (fill !== '__mixed__' && typeof fill === 'string' && /^#[0-9a-f]{6}$/i.test(fill)) fillInput.value = fill;
   if (stroke !== '__mixed__' && typeof stroke === 'string' && /^#[0-9a-f]{6}$/i.test(stroke)) strokeInput.value = stroke;
   document.querySelector('#fill-value').textContent = fill === '__mixed__' ? 'Mixed' : (fill || 'None').toUpperCase();
@@ -1276,6 +1279,7 @@ function updatePanels() {
     element.disabled = !hasSelection;
     element.value = value === '__mixed__' ? 'mixed' : (value || fallback);
   };
+  document.querySelector('#prop-dash').disabled = !hasSelection;
   setSelect('#prop-linecap', 'strokeLinecap', 'butt');
   setSelect('#prop-linejoin', 'strokeLinejoin', 'miter');
   setSelect('#prop-blend', 'blendMode', 'normal');

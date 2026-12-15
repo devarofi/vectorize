@@ -58,31 +58,24 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('.app-shell')).toBeVisible();
 });
 
-test('compact toolbar keeps one current tool per family and organizes planned tools in disabled flyouts', async ({ page }) => {
+test('compact toolbar keeps one current tool per family and lists every other tool in its flyout', async ({ page }) => {
   await expect(page.locator('.tool-family')).toHaveCount(8);
   for (const familyId of ['selection', 'path', 'type', 'shape', 'paint', 'transform', 'symbolGraph', 'navigation']) {
     await expect(page.locator(`.tool-family[data-family="${familyId}"] [data-family-current]`)).toHaveCount(1);
     await expect(page.locator(`.tool-family[data-family="${familyId}"] .tool-flyout-trigger`)).toHaveCount(1);
   }
-  // Planned tools no longer clutter the rail: only the planned-only
-  // symbol/graph family keeps a visible (disabled) placeholder button.
-  await expect(page.locator('.tool-rail button[data-feature-tool][disabled]')).toHaveCount(1);
-
-  // Planned tools are organized into disabled flyout entries with explanations.
-  await page.getByRole('button', { name: 'More Type tools' }).click();
-  const typeMenu = page.getByRole('menu', { name: 'Type tools' });
-  await expect(typeMenu).toBeVisible();
-  await expect(page.locator('.tool-family[data-family="type"] [data-family-current]')).toBeEnabled();
-  const areaType = typeMenu.getByRole('menuitem', { name: 'Area Type Tool' });
-  await expect(areaType).toHaveAttribute('aria-disabled', 'true');
-  await expect(areaType).toHaveAttribute('title', /not implemented/i);
-  await expect(typeMenu.locator('.tool-flyout-note').first()).toBeVisible();
-  await page.keyboard.press('Escape');
-
-  await page.getByRole('button', { name: 'More Transform tools' }).click();
-  const transformMenu = page.getByRole('menu', { name: 'Transform tools' });
-  await expect(transformMenu.getByRole('menuitem', { name: 'Scissors Tool' })).toBeVisible();
-  await expect(transformMenu.getByRole('menuitem', { name: 'Scissors Tool' })).toHaveAttribute('aria-disabled', 'true');
+  // Every flyout entry is enabled or disabled according to the catalog.
+  const families = await page.evaluate(async () => (await import('/src/engine/toolCatalog.js')).toolFamilies);
+  for (const family of families) {
+    await page.locator(`.tool-family[data-family="${family.id}"] .tool-flyout-trigger`).click();
+    const current = await page.locator(`.tool-family[data-family="${family.id}"] [data-family-current]`).getAttribute('data-tool-id');
+    for (const tool of family.tools.filter((item) => item.id !== current)) {
+      const entry = page.locator(`[data-flyout-item="${tool.id}"]`);
+      if (tool.status === 'ready') await expect(entry).toHaveAttribute('data-tool', tool.id);
+      else await expect(entry).toHaveAttribute('aria-disabled', 'true');
+    }
+    await page.keyboard.press('Escape');
+  }
 });
 
 test('remembered subtool rebinds the family button and persists for the editor session', async ({ page }) => {

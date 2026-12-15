@@ -8,8 +8,11 @@
  */
 
 import { escapeHtml } from '../utils/html.js';
+import { widthOutline } from './widthProfile.js';
+import { meshFacets } from './mesh.js';
+import { layoutText, needsLayout } from './textLayout.js';
 
-export function exportSvg(doc) {
+export function exportSvg(doc, frame = doc.artboards?.[0] || { x: 0, y: 0, width: doc.width, height: doc.height }) {
   const collect = (nodes) => nodes.flatMap((node) => node.kind === 'group' ? collect(node.children || []) : [node]);
   const shapes = doc.layers.filter((layer) => layer.visible).flatMap((layer) => collect(layer.shapes).filter((shape) => shape.visible));
   const gradientId = (shape) => `vectorize-gradient-${String(shape.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
@@ -19,6 +22,9 @@ export function exportSvg(doc) {
     const stops = gradient.stops.map((stop) =>
       `<stop offset="${stop.offset * 100}%" stop-color="${escapeHtml(stop.color)}" stop-opacity="${stop.opacity ?? 1}"/>`
     ).join('');
+    const { from, to } = gradient;
+    if (from && to && gradient.type === 'radial') return `<radialGradient id="${id}" cx="${from.x * 100}%" cy="${from.y * 100}%" r="${Math.hypot(to.x - from.x, to.y - from.y) * 100}%">${stops}</radialGradient>`;
+    if (from && to) return `<linearGradient id="${id}" x1="${from.x * 100}%" y1="${from.y * 100}%" x2="${to.x * 100}%" y2="${to.y * 100}%">${stops}</linearGradient>`;
     if (gradient.type === 'radial') return `<radialGradient id="${id}" cx="50%" cy="50%" r="50%">${stops}</radialGradient>`;
     const angle = (gradient.angle || 0) * Math.PI / 180;
     const x1 = 50 - Math.cos(angle) * 50, y1 = 50 - Math.sin(angle) * 50;
@@ -59,11 +65,31 @@ export function exportSvg(doc) {
       };
       for (let i = 1; i < g.points.length; i++) append(g.points[i - 1], g.points[i]);
       if (g.closed && g.points.length > 1) { append(g.points.at(-1), g.points[0]); d += ' Z'; }
+      if (g.widths?.length) {
+        return `<g opacity="${Number.isFinite(s.opacity) ? s.opacity : 1}" style="mix-blend-mode:${s.blendMode || 'normal'}"><path d="${d}" fill="${escapeHtml(fill)}" stroke="none"/><path d="${widthOutline(node)}" fill="${escapeHtml(s.stroke || 'none')}" stroke="none"/></g>`;
+      }
       return `<path d="${d}" ${paint}/>`;
     }
     if (node.kind === 'text') {
       const anchor = g.anchor === 'middle' ? 'middle' : g.anchor === 'end' ? 'end' : 'start';
-      return `<text x="${g.x}" y="${g.y}" font-family="${escapeHtml(g.fontFamily || 'Arial, Helvetica, sans-serif')}" font-size="${g.fontSize || 16}" font-weight="${g.fontWeight || 400}" letter-spacing="${g.letterSpacing || 0}" text-anchor="${anchor}" ${paint}>${escapeHtml(g.text || '')}</text>`;
+      const transform = g.matrix ? ` transform="matrix(${g.matrix.join(' ')})"` : '';
+      if (needsLayout(g)) {
+        const spans = layoutText(g).map((glyph) => `<tspan x="${glyph.x}" y="${glyph.y}" rotate="${glyph.rotate}" font-size="${glyph.size}">${escapeHtml(glyph.ch)}</tspan>`).join('');
+        return `<text xml:space="preserve" font-family="${escapeHtml(g.fontFamily || 'Arial, Helvetica, sans-serif')}" font-weight="${g.fontWeight || 400}"${transform} ${paint}>${spans}</text>`;
+      }
+      return `<text${transform} x="${g.x}" y="${g.y}" font-family="${escapeHtml(g.fontFamily || 'Arial, Helvetica, sans-serif')}" font-size="${g.fontSize || 16}" font-weight="${g.fontWeight || 400}" letter-spacing="${g.letterSpacing || 0}" text-anchor="${anchor}" ${paint}>${escapeHtml(g.text || '')}</text>`;
+    }
+    if (node.kind === 'mesh') {
+      const clipId = `vectorize-mesh-${String(node.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+      const clip = g.clip;
+      let d = `M ${clip[0].x} ${clip[0].y}`;
+      for (let i = 1; i <= clip.length; i += 1) {
+        const from = clip[i - 1], to = clip[i % clip.length];
+        const c1 = from.outHandle || from, c2 = to.inHandle || to;
+        d += from.outHandle || to.inHandle ? ` C ${c1.x} ${c1.y} ${c2.x} ${c2.y} ${to.x} ${to.y}` : ` L ${to.x} ${to.y}`;
+      }
+      const facets = meshFacets(g).map((facet) => `<path d="M ${facet.points.map((p) => `${p.x} ${p.y}`).join(' L ')} Z" fill="${facet.color}" stroke="${facet.color}" stroke-width="0.5"/>`).join('');
+      return `<g opacity="${Number.isFinite(s.opacity) ? s.opacity : 1}"><clipPath id="${clipId}"><path d="${d} Z"/></clipPath><g clip-path="url(#${clipId})">${facets}</g><path d="${d} Z" fill="none" stroke="${escapeHtml(s.stroke || 'none')}" stroke-width="${Number(s.strokeWidth) || 0}"/></g>`;
     }
     if (node.kind === 'compound') {
       let d = '';
@@ -79,5 +105,5 @@ export function exportSvg(doc) {
     return '';
   };
   const nodes = doc.layers.filter((layer) => layer.visible).flatMap((layer) => layer.shapes).map(renderNode).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${doc.width}" height="${doc.height}" viewBox="0 0 ${doc.width} ${doc.height}"><defs>${defs}</defs>${nodes}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${frame.width}" height="${frame.height}" viewBox="${frame.x} ${frame.y} ${frame.width} ${frame.height}"><defs>${defs}</defs>${nodes}</svg>`;
 }
