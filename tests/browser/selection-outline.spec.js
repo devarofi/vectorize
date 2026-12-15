@@ -22,8 +22,10 @@ test('the trace stays on the shape while dragging and after release', async ({ p
   await open(page);
   await add(page, rect);
   await click(page, 160, 140);
-  const x = async (selector) => (await page.locator(selector).boundingBox()).x;
+  // The outline is rebuilt on every redraw, so a read can land between two builds: report NaN and let the poll retry.
+  const x = async (selector) => (await page.locator(selector).boundingBox({ timeout: 1000 }).catch(() => null))?.x ?? Number.NaN;
   const shape = '#editor-canvas g.scene [data-id]';
+  await expect.poll(() => x(line)).not.toBeNaN();
   const before = await x(line);
   await page.mouse.move(...await at(page, 160, 140));
   await page.mouse.down();
