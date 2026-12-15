@@ -8,6 +8,12 @@ import { parseSvgTransform, multiplyMatrix, applyMatrixToShape, IDENTITY_MATRIX 
 import { toolFamilies, findTool, currentToolOfFamily, toolFamilyOf } from './engine/toolCatalog.js';
 import { buildContextualActions, selectionDescriptor } from './engine/contextualActions.js';
 import { escapeHtml } from './utils/html.js';
+
+/** The first drawable object inside a selection item (groups are looked into). */
+function firstLeaf(shape) {
+  while (shape?.kind === 'group') shape = shape.children?.[0];
+  return shape;
+}
 import { exportSvg } from './core/svgExport.js';
 import {
   getChromeContrast,
@@ -295,7 +301,7 @@ function renderEditor() {
             </section>
 
             <section class="panel-section selection-properties" id="object-properties">
-              <div class="section-heading"><h3>Transform</h3><button class="panel-more" type="button" title="More transform options" disabled>···</button></div>
+              <div class="section-heading"><h3>Transform</h3></div>
               <div class="transform-grid">
                 <label class="property-field"><span>X</span><input id="prop-x" data-transform="x" type="number" step="any" value="—" disabled /></label>
                 <label class="property-field"><span>Y</span><input id="prop-y" data-transform="y" type="number" step="any" value="—" disabled /></label>
@@ -308,10 +314,11 @@ function renderEditor() {
               <div class="icon-action-grid transform-actions"><button type="button" data-reflect="horizontal" title="Flip horizontal">⇋</button><button type="button" data-reflect="vertical" title="Flip vertical">⇵</button><button type="button" data-action="transform-again" title="Repeat the last transform (Ctrl+Shift+D)">⟲</button><button type="button" data-action="transform-each" title="Transform each selected object on its own">⧅</button></div>
               <div class="property-inline-row"><button type="button" class="mini-icon-button" id="constrain-proportions" aria-pressed="false" title="Constrain width and height proportions">↔</button><span class="muted">Constrain proportions</span><button type="button" class="mini-icon-button" title="More transform options (not implemented)" disabled>⌗</button></div>
               <div class="property-row" id="corner-radius-row" hidden><label for="prop-corner-radius">Corner radius</label><input id="prop-corner-radius" class="compact-number" type="number" min="0" step="any" value="0" /></div>
+              <div class="transform-grid corner-grid" id="corner-radii-row" hidden aria-label="Individual corner radii">${['top-left', 'top-right', 'bottom-right', 'bottom-left'].map((name, i) => `<label class="property-field"><span title="${name}">${['↖', '↗', '↘', '↙'][i]}</span><input id="prop-corner-${i}" data-corner="${i}" type="number" min="0" step="any" value="0" /></label>`).join('')}</div>
             </section>
 
             <section class="panel-section selection-properties" id="appearance-properties">
-              <div class="section-heading"><h3>Appearance</h3><button class="panel-more" type="button" title="More appearance options" disabled>···</button></div>
+              <div class="section-heading"><h3>Appearance</h3></div>
               <div class="appearance-row">
                 <label class="appearance-label" for="fill-color"><span class="appearance-chip fill-chip">F</span>Fill</label>
                 <div class="appearance-control color-field"><input id="fill-color" type="color" value="#4f8ef7" /><span id="fill-value">#4F8EF7</span></div>
@@ -328,7 +335,7 @@ function renderEditor() {
             </section>
 
             <section class="panel-section selection-properties" id="stroke-properties">
-              <div class="section-heading"><h3>Stroke</h3><button class="panel-more" type="button" title="More stroke options" disabled>···</button></div>
+              <div class="section-heading"><h3>Stroke</h3></div>
               <div class="property-row"><label for="prop-stroke-width">Weight</label><input id="prop-stroke-width" class="compact-number" type="number" min="0" step="any" value="2" /></div>
               <div class="property-row"><label for="prop-linecap">Cap</label><select id="prop-linecap" class="compact-select"><option value="butt">Butt</option><option value="round">Round</option><option value="square">Projecting</option><option value="mixed" disabled>Mixed</option></select></div>
               <div class="property-row"><label for="prop-linejoin">Join</label><select id="prop-linejoin" class="compact-select"><option value="miter">Miter</option><option value="round">Round</option><option value="bevel">Bevel</option><option value="mixed" disabled>Mixed</option></select></div>
@@ -343,7 +350,7 @@ function renderEditor() {
             </section>
 
             <section class="panel-section selection-properties" id="align-properties">
-              <div class="section-heading"><h3>Align</h3><button class="panel-more" type="button" title="More alignment options" disabled>···</button></div>
+              <div class="section-heading"><h3>Align</h3></div>
               <div class="icon-action-grid">
                 <button type="button" data-align="left" title="Align left">⇤</button><button type="button" data-align="center-x" title="Horizontal center">↔</button><button type="button" data-align="right" title="Align right">⇥</button>
                 <button type="button" data-align="top" title="Align top">⇡</button><button type="button" data-align="center-y" title="Vertical center">↕</button><button type="button" data-align="bottom" title="Align bottom">⇣</button>
@@ -355,20 +362,19 @@ function renderEditor() {
             </section>
 
             <section class="panel-section selection-properties" id="pathfinder-properties">
-              <div class="section-heading"><h3>Pathfinder</h3><button class="panel-more" type="button" title="More pathfinder options" disabled>···</button></div>
+              <div class="section-heading"><h3>Pathfinder</h3></div>
               <div class="icon-action-grid pathfinder-grid">
                 <button type="button" data-action="pf-unite" title="Unite shapes">◧</button><button type="button" data-action="pf-minus" title="Minus front">◩</button><button type="button" data-action="pf-intersect" title="Intersect">◪</button><button type="button" data-action="pf-exclude" title="Exclude">▧</button><button type="button" data-action="pf-divide" title="Divide into regions">⬒</button><button type="button" data-action="pf-trim" title="Trim hidden parts">✂</button><button type="button" data-action="pf-merge" title="Merge same-style areas">⧉</button><button type="button" data-action="pf-crop" title="Crop with the top object">⬓</button><button type="button" data-action="pf-outline" title="Outline into edges">⌗</button><button type="button" data-action="make-compound" title="Make compound path (Ctrl+8)">❐</button><button type="button" data-action="release-compound" title="Release compound path">⎌</button><button type="button" data-action="make-clipping" title="Make clipping mask (Ctrl+Alt+7)">◫</button><button type="button" data-action="release-clipping" title="Release clipping mask">⎅</button>
               </div>
             </section>
 
             <section class="panel-section selection-properties" id="color-properties">
-              <div class="section-heading"><h3>Color</h3><button class="panel-more" type="button" title="More color options" disabled>···</button></div>
+              <div class="section-heading"><h3>Color</h3></div>
               <div class="color-spectrum" aria-label="Color spectrum preview"></div>
-              <div class="property-row"><span>Color mode</span><span class="muted">RGB · HEX input</span></div>
             </section>
 
             <section class="panel-section selection-properties" id="gradient-properties">
-              <div class="section-heading"><h3>Gradient</h3><button class="panel-more" type="button" title="More gradient options" disabled>···</button></div>
+              <div class="section-heading"><h3>Gradient</h3></div>
               <div class="gradient-preview" id="gradient-preview"></div>
               <div id="gradient-stops"></div>
               <div class="property-row"><label for="prop-gradient-type">Type</label><select id="prop-gradient-type" class="compact-select"><option value="solid">Solid</option><option value="linear">Linear</option><option value="radial">Radial</option><option value="mixed" disabled>Mixed</option></select></div>
@@ -379,17 +385,19 @@ function renderEditor() {
               <div class="section-heading"><h3>Transparency</h3></div>
               <div class="property-row"><span>Opacity</span><span id="opacity-summary" class="muted">100%</span></div>
               <div class="property-row"><label for="prop-blend">Blend mode</label><select id="prop-blend" class="compact-select"><option value="normal">Normal</option><option value="multiply">Multiply</option><option value="screen">Screen</option><option value="overlay">Overlay</option><option value="darken">Darken</option><option value="lighten">Lighten</option><option value="color-dodge">Color Dodge</option><option value="color-burn">Color Burn</option><option value="difference">Difference</option><option value="exclusion">Exclusion</option><option value="mixed" disabled>Mixed</option></select></div>
-              <div class="property-row"><span>Isolate blending</span><span class="muted">Off</span></div>
+              <div class="property-row"><label for="prop-isolate">Isolate blending</label><input id="prop-isolate" type="checkbox" title="Blend the group's contents only with each other (groups)" /></div>
             </section>
 
             <section class="panel-section selection-properties" id="type-properties">
-              <div class="section-heading"><h3>Character &amp; Paragraph</h3><button class="panel-more" type="button" title="More typography options" disabled>···</button></div>
+              <div class="section-heading"><h3>Character &amp; Paragraph</h3></div>
                             <div class="property-row"><label for="prop-type-content">Content</label><input id="prop-type-content" class="compact-select" type="text" maxlength="200" /></div>
               <div class="property-row"><label for="prop-type-family">Family</label><select id="prop-type-family" class="compact-select"><option value="Arial, Helvetica, sans-serif">Arial</option><option value="Bahnschrift, &apos;DIN Alternate&apos;, &apos;Segoe UI&apos;, sans-serif">Bahnschrift (DIN)</option><option value="Georgia, serif">Georgia</option><option value="&apos;Times New Roman&apos;, serif">Times New Roman</option><option value="&apos;Courier New&apos;, monospace">Courier New</option><option value="Impact, sans-serif">Impact</option></select></div>
               <div class="transform-grid type-controls">
                 <label class="property-field"><span>Size</span><input id="prop-type-size" type="number" min="4" max="400" step="1" /></label>
                 <label class="property-field"><span>Weight</span><select id="prop-type-weight" class="compact-select"><option value="400">Regular</option><option value="700">Bold</option><option value="900">Black</option></select></label>
                 <label class="property-field"><span>Tracking</span><input id="prop-type-tracking" type="number" min="-10" max="60" step="0.5" /></label>
+                <label class="property-field"><span>Style</span><select id="prop-type-style" class="compact-select"><option value="normal">Normal</option><option value="italic">Italic</option></select></label>
+                <label class="property-field"><span>Line</span><select id="prop-type-decoration" class="compact-select"><option value="none">None</option><option value="underline">Underline</option><option value="line-through">Strikethrough</option></select></label>
                 <label class="property-field"><span>Align</span><select id="prop-type-anchor" class="compact-select"><option value="start">Left</option><option value="middle">Center</option><option value="end">Right</option></select></label>
               </div>
             </section>
@@ -856,8 +864,8 @@ function renderEditor() {
   // Inspector edits are committed on change (not every keystroke), so each
   // edit produces one clean Undo/Redo entry.
   document.querySelector('#fill-color').addEventListener('change', (event) => {
-    const first = store.getSelectedShapes()[0];
-    if (first?.style.fillGradient) {
+    const first = firstLeaf(store.getSelectedShapes()[0]);
+    if (first?.style?.fillGradient) {
       const stops = first.style.fillGradient.stops.map((stop, index) =>
         index === 0 ? { ...stop, color: event.target.value } : stop
       );
@@ -889,6 +897,11 @@ function renderEditor() {
     store.reflectSelected(button.dataset.reflect);
     scheduleRender();
   }));
+  document.querySelectorAll('[data-corner]').forEach((input) => input.addEventListener('change', () => {
+    if (input.value.trim() === '' || !Number.isFinite(Number(input.value))) return;
+    store.setSelectedCornerRadius(Number(input.value), Number(input.dataset.corner));
+    scheduleRender();
+  }));
   document.querySelector('#prop-corner-radius').addEventListener('change', (event) => {
     if (event.target.value.trim() === '') return;
     const value = Number(event.target.value);
@@ -909,6 +922,10 @@ function renderEditor() {
       scheduleRender();
     });
   }
+  document.querySelector('#prop-isolate').addEventListener('change', (event) => {
+    store.patchSelectedStyle({ isolateBlending: event.target.checked });
+    scheduleRender();
+  });
   document.querySelector('#prop-miter').addEventListener('change', (event) => {
     const value = Number(event.target.value);
     if (event.target.value.trim() === '' || !Number.isFinite(value)) return;
@@ -924,10 +941,10 @@ function renderEditor() {
     if (type === 'solid') {
       store.patchSelectedStyle({ fillGradient: null });
     } else {
-      const first = store.getSelectedShapes()[0];
-      const current = first?.style.fillGradient;
+      const first = firstLeaf(store.getSelectedShapes()[0]);
+      const current = first?.style?.fillGradient;
       const stops = current?.stops || [
-        { offset: 0, color: first?.style.fill || '#4f8ef7', opacity: 1 },
+        { offset: 0, color: first?.style?.fill || '#4f8ef7', opacity: 1 },
         { offset: 1, color: '#ffffff', opacity: 1 },
       ];
       store.patchSelectedStyle({ fillGradient: { type, angle: current?.angle || 0, stops } });
@@ -938,10 +955,10 @@ function renderEditor() {
     if (event.target.value.trim() === '') return;
     const angle = Math.max(-360, Math.min(360, Number(event.target.value)));
     if (!Number.isFinite(angle)) return;
-    const first = store.getSelectedShapes()[0];
-    const current = first?.style.fillGradient;
+    const first = firstLeaf(store.getSelectedShapes()[0]);
+    const current = first?.style?.fillGradient;
     const stops = current?.stops || [
-      { offset: 0, color: first?.style.fill || '#4f8ef7', opacity: 1 },
+      { offset: 0, color: first?.style?.fill || '#4f8ef7', opacity: 1 },
       { offset: 1, color: '#ffffff', opacity: 1 },
     ];
     store.patchSelectedStyle({ fillGradient: { type: current?.type || 'linear', angle, stops } });
@@ -994,6 +1011,8 @@ function renderEditor() {
   });
   document.querySelector('#prop-type-weight').addEventListener('change', (event) => textPatch({ fontWeight: Number(event.target.value) }));
   document.querySelector('#prop-type-tracking').addEventListener('change', (event) => textPatch({ letterSpacing: Number(event.target.value) }));
+  document.querySelector('#prop-type-style').addEventListener('change', (event) => textPatch({ fontStyle: event.target.value }));
+  document.querySelector('#prop-type-decoration').addEventListener('change', (event) => textPatch({ textDecoration: event.target.value }));
   document.querySelector('#prop-type-anchor').addEventListener('change', (event) => textPatch({ anchor: event.target.value }));
   const updateDocumentSize = () => {
     const width = Number(document.querySelector('#document-width').value);
@@ -1223,12 +1242,21 @@ function updatePanels() {
   const cornerRow = document.querySelector('#corner-radius-row');
   const canEditCorners = shapes.length > 0 && shapes.every((shape) => shape.kind === 'rect');
   cornerRow.hidden = !canEditCorners;
+  document.querySelector('#corner-radii-row').hidden = !canEditCorners;
   if (canEditCorners) {
-    const radii = shapes.map((shape) => shape.geometry.rx || 0);
-    const sameRadius = radii.every((value) => value === radii[0]);
+    const perCorner = (shape) => Array.isArray(shape.geometry.radii) ? shape.geometry.radii : Array(4).fill(shape.geometry.rx || 0);
+    const radii = shapes.map((shape) => (Array.isArray(shape.geometry.radii) && new Set(shape.geometry.radii).size > 1 ? -1 : perCorner(shape)[0]));
+    const sameRadius = radii.every((value) => value === radii[0]) && radii[0] >= 0;
+    document.querySelector('#corner-radii-row').hidden = false;
+    for (let corner = 0; corner < 4; corner += 1) {
+      const input = document.querySelector(`#prop-corner-${corner}`);
+      const values = shapes.map((shape) => perCorner(shape)[corner]);
+      input.disabled = !hasSelection;
+      if (document.activeElement !== input) input.value = values.every((v) => v === values[0]) ? String(Number(values[0].toFixed(3))) : '';
+    }
     const radiusInput = document.querySelector('#prop-corner-radius');
     radiusInput.disabled = !hasSelection;
-    if (document.activeElement !== radiusInput) radiusInput.value = sameRadius ? String(radii[0]) : '';
+    if (document.activeElement !== radiusInput) radiusInput.value = sameRadius ? String(Number(radii[0].toFixed(3))) : '';
   }
   const setField = (selector, value) => {
     const input = document.querySelector(selector);
@@ -1258,6 +1286,8 @@ function updatePanels() {
     setTextField('#prop-type-size', tg.fontSize);
     setTextField('#prop-type-weight', String(tg.fontWeight || 400));
     setTextField('#prop-type-tracking', tg.letterSpacing ?? 0);
+    setTextField('#prop-type-style', tg.fontStyle || 'normal');
+    setTextField('#prop-type-decoration', tg.textDecoration || 'none');
     setTextField('#prop-type-anchor', tg.anchor || 'start');
   }
   const transformAnchor = store.transformAnchor.peek();
@@ -1302,9 +1332,12 @@ function updatePanels() {
   gate('[data-action="make-clipping"]', clipReady);
   gate('[data-action="release-clipping"]', releaseClipReady);
 
+  const leafShapes = shapes.flatMap(function leaves(shape) { return shape.kind === 'group' ? (shape.children || []).flatMap(leaves) : [shape]; });
+  const GROUP_DEFAULTS = { opacity: 1, blendMode: 'normal', isolateBlending: false };
   const uniform = (key) => {
     if (!shapes.length) return null;
-    const values = shapes.map((shape) => shape.style?.[key]);
+    const groupLevel = key in GROUP_DEFAULTS;
+    const values = (groupLevel ? shapes : leafShapes).map((shape) => shape.style?.[key] ?? (groupLevel && shape.kind === 'group' ? GROUP_DEFAULTS[key] : undefined));
     return values.every((value) => value === values[0]) ? values[0] : '__mixed__';
   };
   const current = store.currentStyle.peek();
@@ -1334,6 +1367,9 @@ function updatePanels() {
     element.value = value === '__mixed__' ? 'mixed' : (value || fallback);
   };
   document.querySelector('#prop-dash').disabled = !hasSelection;
+  const isolate = document.querySelector('#prop-isolate');
+  isolate.disabled = !shapes.some((shape) => shape.kind === 'group');
+  isolate.checked = shapes.filter((shape) => shape.kind === 'group').every((shape) => shape.style?.isolateBlending === true) && !isolate.disabled;
   setSelect('#prop-linecap', 'strokeLinecap', 'butt');
   setSelect('#prop-linejoin', 'strokeLinejoin', 'miter');
   setSelect('#prop-blend', 'blendMode', 'normal');
@@ -1368,7 +1404,7 @@ function updatePanels() {
   const gradientStopsHost = document.querySelector('#gradient-stops');
   const stops = firstGradient?.stops || [];
   const applyGradientStops = (nextStops) => {
-    const current = store.getSelectedShapes()[0]?.style.fillGradient;
+    const current = firstLeaf(store.getSelectedShapes()[0])?.style?.fillGradient;
     if (!current) return;
     store.patchSelectedStyle({ fillGradient: { ...current, stops: nextStops } });
     scheduleRender();

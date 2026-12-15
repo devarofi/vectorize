@@ -547,6 +547,7 @@ export function validateDocument(value) {
       node.kind === 'ellipse' ? [g.cx, g.cy, g.rx, g.ry] : [];
     if (nums.some((number) => !finite(number)) || (node.kind === 'rect' && (g.width < 0 || g.height < 0 || (g.rx ?? 0) < 0 || (g.ry ?? 0) < 0)) ||
         (node.kind === 'ellipse' && (g.rx < 0 || g.ry < 0))) throw new TypeError('Invalid shape geometry');
+    if (node.kind === 'rect' && g.radii !== undefined && (!Array.isArray(g.radii) || g.radii.length !== 4 || g.radii.some((r) => !finite(r) || r < 0))) throw new TypeError('Invalid corner radii');
     if (node.kind === 'line' && (!Array.isArray(g.points) || g.points.length !== 2)) throw new TypeError('Invalid line points');
     if (node.kind === 'path' && (!Array.isArray(g.points) || g.points.length < 2 || typeof g.closed !== 'boolean')) throw new TypeError('Invalid path points');
     if (node.kind === 'line' || node.kind === 'path') {

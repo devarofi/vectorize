@@ -12,7 +12,7 @@
  */
 
 import { artboardsOf, findShape, shapeBounds } from '../core/document.js';
-import { shapeToPath } from '../core/freeform.js';
+import { renderableShape, shapeToPath } from '../core/freeform.js';
 import { widthOutline } from '../core/widthProfile.js';
 import { meshFacets } from '../core/mesh.js';
 import { layoutText, needsLayout } from '../core/textLayout.js';
@@ -327,6 +327,8 @@ export class SvgRenderer {
           'font-size': fmt(g.fontSize || 16),
           'font-weight': String(Math.round(g.fontWeight || 400)),
           'letter-spacing': fmt(g.letterSpacing || 0),
+          'font-style': g.fontStyle === 'italic' ? 'italic' : 'normal',
+          'text-decoration': g.textDecoration === 'underline' || g.textDecoration === 'line-through' ? g.textDecoration : 'none',
           'text-anchor': g.anchor === 'middle' ? 'middle' : g.anchor === 'end' ? 'end' : 'start',
           // Laid-out glyphs carry their own positions.
           ...(needsLayout(g) ? { 'letter-spacing': '0', 'text-anchor': 'start' } : {}),
@@ -337,6 +339,7 @@ export class SvgRenderer {
   }
 
   #syncShape(group, shape, vp, isSelected, preview, resizePreview, rotationPreview, liveIds = new Set(), pathEditPreview = null, selectedIds = new Set()) {
+    shape = renderableShape(shape); // per-corner radii draw as a path
     if (pathEditPreview?.shapeId === shape.id) {
       const closed = pathEditPreview.closed ?? shape.geometry.closed;
       shape = { ...shape, kind: 'path', geometry: { closed, points: pathEditPreview.points } };
@@ -377,15 +380,21 @@ export class SvgRenderer {
       } else if (dx || dy) transform = `translate(${fmt(dx)},${fmt(dy)})`;
       const isClip = shape.clip === true;
       const dimmed = Boolean(this._isoIds) && !this._isoIds.has(shape.id);
-      const signature = JSON.stringify([shape.visible, transform, isClip, dimmed]);
+      const groupStyle = shape.style || {};
+      const groupOpacity = (Number.isFinite(groupStyle.opacity) ? groupStyle.opacity : 1) * (dimmed ? 0.25 : 1);
+      const groupBlend = groupStyle.blendMode && groupStyle.blendMode !== 'normal' ? `mix-blend-mode:${groupStyle.blendMode};` : '';
+      const groupCss = groupBlend + (groupStyle.isolateBlending ? 'isolation:isolate;' : '');
+      const signature = JSON.stringify([shape.visible, transform, isClip, dimmed, groupOpacity, groupCss]);
       if (signature !== entry.sig) {
         entry.sig = signature;
         if (transform) entry.node.setAttribute('transform', transform);
         else entry.node.removeAttribute('transform');
         if (!shape.visible) entry.node.setAttribute('display', 'none');
         else entry.node.removeAttribute('display');
-        if (dimmed) entry.node.setAttribute('opacity', '0.25');
+        if (groupOpacity !== 1) entry.node.setAttribute('opacity', fmt(groupOpacity, 4));
         else entry.node.removeAttribute('opacity');
+        if (groupCss) entry.node.setAttribute('style', groupCss);
+        else entry.node.removeAttribute('style');
         if (isClip) entry.node.setAttribute('clip-path', `url(#vectorize-clip-${String(shape.id).replace(/[^a-zA-Z0-9_-]/g, '_')})`);
         else entry.node.removeAttribute('clip-path');
       }
