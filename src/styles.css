@@ -51,8 +51,12 @@ kbd { padding: 2px 5px; border: 1px solid #3b475b; border-radius: 4px; color: #c
    the artboard is unbounded: pure white and pure dark halos both lose on some
    backdrop, mid grey wins on white, on the pasteboard and over artwork. Halo
    colours live here; widths come from the DOM. */
-.sel-outline { pointer-events: none; }
-.sel-outline-contrast { stroke: #5b6675; }
+/* Shift-click must select objects, not highlight canvas text like page text. */
+#editor-canvas svg, svg#editor-canvas { user-select: none; -webkit-user-select: none; }
+.sel-outline { pointer-events: none; stroke: #2f6bff; stroke-width: 1; }
+.selection-path-halo { fill: none; stroke: rgba(255,255,255,.85); stroke-linejoin: round; }
+.selection-path { fill: none; stroke: #2f6bff; stroke-linejoin: round; }
+.selection-anchor { fill: #2f6bff; stroke: #ffffff; stroke-width: 1; }
 .handle { pointer-events: none; }
 .ghost, .marquee, .pen-preview { pointer-events: none; }
 .marquee { stroke: #7dd3fc; stroke-width: 1px; }
