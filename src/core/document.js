@@ -521,6 +521,8 @@ export function validateDocument(value) {
         !finite(style.opacity) || style.opacity < 0 || style.opacity > 1 ||
         !['butt', 'round', 'square'].includes(style.strokeLinecap || 'butt') ||
         !['miter', 'round', 'bevel'].includes(style.strokeLinejoin || 'miter') ||
+        !finite(style.strokeMiterLimit ?? 10) || (style.strokeMiterLimit ?? 10) < 1 ||
+        !['center', 'inside', 'outside'].includes(style.strokeAlign || 'center') ||
         !['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'difference', 'exclusion'].includes(style.blendMode || 'normal') ||
         (style.strokeDasharray != null && (typeof style.strokeDasharray !== 'string' || !/^[0-9. ]+$/.test(style.strokeDasharray)))) throw new TypeError('Invalid shape appearance');
     const gradient = style.fillGradient;
