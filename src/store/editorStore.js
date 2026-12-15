@@ -1047,13 +1047,44 @@ function pasteContainer(target, entry) {
 }
 
 /** Paste clipboard copies back into their original containers, offset like Duplicate. */
-export function pasteClipboard() {
+export const constrainProportions = stateOf(false);
+
+/** Hide the selected objects (Ctrl+3). */
+export function hideSelected() {
+  const ids = selection.peek();
+  if (!ids.length) return false;
+  transact('Hide', (draft) => {
+    for (const id of ids) { const found = findShape(draft, id); if (found) found.shape.visible = false; }
+  });
+  selection.value = [];
+  return true;
+}
+
+/** Show every hidden object and select it (Ctrl+Alt+3). */
+export function showAll() {
+  const revealed = [];
+  transact('Show all', (draft) => {
+    const visit = (nodes) => {
+      for (const node of nodes) {
+        if (node.visible === false) { node.visible = true; revealed.push(node.id); }
+        if (node.kind === 'group') visit(node.children);
+      }
+    };
+    for (const layer of draft.layers) if (layer.visible) visit(layer.shapes);
+  });
+  if (revealed.length) selection.value = revealed;
+  return revealed.length;
+}
+
+/** mode: 'offset' (default), 'place', 'front' or 'back'. */
+export function pasteClipboard(mode = 'offset') {
   const snapshot = clipboard.peek();
   if (!snapshot?.entries?.length) {
     statusText.value = 'Clipboard is empty';
     return false;
   }
   const pasted = [];
+  const selected = new Set(selection.peek());
   transact(snapshot.entries.length > 1 ? `Paste ${snapshot.entries.length} objects` : 'Paste object', (draft) => {
     for (const entry of snapshot.entries) {
       const siblings = pasteContainer(draft, entry);
@@ -1065,8 +1096,11 @@ export function pasteClipboard() {
       };
       assignIds(copy);
       copy.name = `${entry.shape.name} copy`;
-      translateShape(copy, 12, 12);
-      siblings.push(copy);
+      if (mode === 'offset') translateShape(copy, 12, 12);
+      const chosen = siblings.map((n, i) => (selected.has(n.id) ? i : -1)).filter((i) => i >= 0);
+      if (mode === 'back') siblings.splice(chosen.length ? Math.min(...chosen) : 0, 0, copy);
+      else if (mode === 'front' && chosen.length) siblings.splice(Math.max(...chosen) + 1, 0, copy);
+      else siblings.push(copy);
       pasted.push(copy.id);
     }
   });
@@ -1083,10 +1117,22 @@ export function pasteClipboard() {
 export function arrangeSelected(where) {
   const ids = new Set(selection.peek());
   if (!ids.size) return;
-  transact(where === 'front' ? 'Bring to front' : 'Send to back', (draft) => {
+  const labels = { front: 'Bring to front', back: 'Send to back', forward: 'Bring forward', backward: 'Send backward' };
+  transact(labels[where] || 'Arrange', (draft) => {
     const reorder = (nodes) => {
       const chosen = nodes.filter((node) => ids.has(node.id));
-      if (chosen.length) {
+      if (chosen.length && (where === 'forward' || where === 'backward')) {
+        // One step: each chosen object swaps with the unselected neighbour.
+        if (where === 'forward') {
+          for (let i = nodes.length - 2; i >= 0; i -= 1) {
+            if (ids.has(nodes[i].id) && !ids.has(nodes[i + 1].id)) [nodes[i], nodes[i + 1]] = [nodes[i + 1], nodes[i]];
+          }
+        } else {
+          for (let i = 1; i < nodes.length; i += 1) {
+            if (ids.has(nodes[i].id) && !ids.has(nodes[i - 1].id)) [nodes[i], nodes[i - 1]] = [nodes[i - 1], nodes[i]];
+          }
+        }
+      } else if (chosen.length) {
         const rest = nodes.filter((node) => !ids.has(node.id));
         nodes.splice(0, nodes.length, ...(where === 'front' ? [...rest, ...chosen] : [...chosen, ...rest]));
       }

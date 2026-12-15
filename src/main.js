@@ -174,6 +174,13 @@ const COMMAND_LIST = [
   ['group', 'Group selection'],
   ['ungroup', 'Ungroup selection'],
   ['delete', 'Delete selection'],
+  ['forward', 'Bring forward (Ctrl+])'],
+  ['backward', 'Send backward (Ctrl+[)'],
+  ['hide', 'Hide selection (Ctrl+3)'],
+  ['show-all', 'Show all (Ctrl+Alt+3)'],
+  ['paste-front', 'Paste in front (Ctrl+F)'],
+  ['paste-back', 'Paste in back (Ctrl+B)'],
+  ['paste-place', 'Paste in place (Ctrl+Shift+V)'],
   ['front', 'Bring to front'],
   ['back', 'Send to back'],
   ['rotate-90', 'Rotate 90 degrees'],
@@ -299,7 +306,7 @@ function renderEditor() {
               <div class="property-row"><label for="prop-shear">Shear</label><input id="prop-shear" class="compact-number" type="number" step="any" value="0" /></div>
               <div class="property-row"><span>Reference point</span><span class="anchor-grid">${[['top-left', '↖'], ['top', '↑'], ['top-right', '↗'], ['left', '←'], ['center', '●'], ['right', '→'], ['bottom-left', '↙'], ['bottom', '↓'], ['bottom-right', '↘']].map(([id, glyph]) => `<button type="button" class="anchor-cell" data-anchor="${id}" title="Reference point ${id}" aria-label="Reference point ${id}">${glyph}</button>`).join('')}</span></div>
               <div class="icon-action-grid transform-actions"><button type="button" data-reflect="horizontal" title="Flip horizontal">⇋</button><button type="button" data-reflect="vertical" title="Flip vertical">⇵</button><button type="button" data-action="transform-again" title="Repeat the last transform (Ctrl+Shift+D)">⟲</button><button type="button" data-action="transform-each" title="Transform each selected object on its own">⧅</button></div>
-              <div class="property-inline-row"><button type="button" class="mini-icon-button" title="Constrain proportions (not implemented)" disabled>↔</button><span class="muted">Constrain proportions</span><button type="button" class="mini-icon-button" title="More transform options (not implemented)" disabled>⌗</button></div>
+              <div class="property-inline-row"><button type="button" class="mini-icon-button" id="constrain-proportions" aria-pressed="false" title="Constrain width and height proportions">↔</button><span class="muted">Constrain proportions</span><button type="button" class="mini-icon-button" title="More transform options (not implemented)" disabled>⌗</button></div>
               <div class="property-row" id="corner-radius-row" hidden><label for="prop-corner-radius">Corner radius</label><input id="prop-corner-radius" class="compact-number" type="number" min="0" step="any" value="0" /></div>
             </section>
 
@@ -326,6 +333,8 @@ function renderEditor() {
               <div class="property-row"><label for="prop-linecap">Cap</label><select id="prop-linecap" class="compact-select"><option value="butt">Butt</option><option value="round">Round</option><option value="square">Projecting</option><option value="mixed" disabled>Mixed</option></select></div>
               <div class="property-row"><label for="prop-linejoin">Join</label><select id="prop-linejoin" class="compact-select"><option value="miter">Miter</option><option value="round">Round</option><option value="bevel">Bevel</option><option value="mixed" disabled>Mixed</option></select></div>
               <div class="property-row"><label for="prop-dash">Dash</label><input id="prop-dash" class="compact-number" type="text" placeholder="e.g. 8 4" /></div>
+              <div class="property-row"><label for="prop-stroke-align">Align</label><select id="prop-stroke-align" class="compact-select"><option value="center">Center</option><option value="inside">Inside</option><option value="outside">Outside</option><option value="mixed" disabled>Mixed</option></select></div>
+              <div class="property-row"><label for="prop-miter">Miter limit</label><input id="prop-miter" class="compact-number" type="number" min="1" step="any" value="10" /></div>
               <div class="property-row"><span>Profile</span><span class="muted">Uniform</span></div>
             </section>
 
@@ -564,8 +573,8 @@ function renderEditor() {
 
   const menuItems = {
     File: [['New', 'new'], ['Open JSON…', 'open'], ['Import SVG…', 'open-svg'], ['Save JSON', 'save'], ['Export SVG', 'svg'], ['Export PNG (1×)', 'png']],
-    Edit: [['Undo', 'undo'], ['Redo', 'redo'], ['Cut', 'cut'], ['Copy', 'copy'], ['Paste', 'paste'], ['Select all', 'select-all'], ['Deselect', 'deselect'], ['Duplicate', 'duplicate'], ['Delete', 'delete']],
-    Object: [['Group', 'group'], ['Ungroup', 'ungroup'], ['Bring to front', 'front'], ['Send to back', 'back'], ['Rotate 90°', 'rotate-90'], ['Flip horizontal', 'flip-horizontal'], ['Flip vertical', 'flip-vertical'], ['Align left', 'align-left'], ['Center horizontally', 'align-center-x'], ['Align right', 'align-right'], ['Align top', 'align-top'], ['Center vertically', 'align-center-y'], ['Align bottom', 'align-bottom'], ['Distribute horizontally', 'distribute-x'], ['Distribute vertically', 'distribute-y']],
+    Edit: [['Undo', 'undo'], ['Redo', 'redo'], ['Cut', 'cut'], ['Copy', 'copy'], ['Paste', 'paste'], ['Paste in front', 'paste-front'], ['Paste in back', 'paste-back'], ['Paste in place', 'paste-place'], ['Select all', 'select-all'], ['Deselect', 'deselect'], ['Duplicate', 'duplicate'], ['Delete', 'delete']],
+    Object: [['Group', 'group'], ['Ungroup', 'ungroup'], ['Bring to front', 'front'], ['Bring forward', 'forward'], ['Send backward', 'backward'], ['Send to back', 'back'], ['Hide', 'hide'], ['Show all', 'show-all'], ['Rotate 90°', 'rotate-90'], ['Flip horizontal', 'flip-horizontal'], ['Flip vertical', 'flip-vertical'], ['Align left', 'align-left'], ['Center horizontally', 'align-center-x'], ['Align right', 'align-right'], ['Align top', 'align-top'], ['Center vertically', 'align-center-y'], ['Align bottom', 'align-bottom'], ['Distribute horizontally', 'distribute-x'], ['Distribute vertically', 'distribute-y']],
     Type: [['Create text', 'unsupported-type']],
     Select: [['Select all', 'select-all'], ['Deselect', 'deselect']],
     Effect: [['Effects are not available for current geometry model', 'noop']],
@@ -599,6 +608,13 @@ function renderEditor() {
       case 'swap-colors': store.swapSelectedFillStroke(); break;
       case 'none-fill': store.patchSelectedStyle({ fill: null }); break;
       case 'delete': store.deleteSelected(); break;
+      case 'forward': store.arrangeSelected('forward'); break;
+      case 'backward': store.arrangeSelected('backward'); break;
+      case 'hide': store.hideSelected(); break;
+      case 'show-all': store.showAll(); break;
+      case 'paste-front': store.pasteClipboard('front'); break;
+      case 'paste-back': store.pasteClipboard('back'); break;
+      case 'paste-place': store.pasteClipboard('place'); break;
       case 'front': store.arrangeSelected('front'); break;
       case 'back': store.arrangeSelected('back'); break;
       case 'rotate-90': store.rotateSelectedBy(90); break;
@@ -883,12 +899,22 @@ function renderEditor() {
     store.patchSelectedStyle({ strokeWidth: Math.max(0, value) });
     scheduleRender();
   });
-  for (const [selector, key] of [['#prop-linecap', 'strokeLinecap'], ['#prop-linejoin', 'strokeLinejoin'], ['#prop-blend', 'blendMode']]) {
+  for (const [selector, key] of [['#prop-linecap', 'strokeLinecap'], ['#prop-linejoin', 'strokeLinejoin'], ['#prop-blend', 'blendMode'], ['#prop-stroke-align', 'strokeAlign']]) {
     document.querySelector(selector).addEventListener('change', (event) => {
       store.patchSelectedStyle({ [key]: event.target.value });
       scheduleRender();
     });
   }
+  document.querySelector('#prop-miter').addEventListener('change', (event) => {
+    const value = Number(event.target.value);
+    if (event.target.value.trim() === '' || !Number.isFinite(value)) return;
+    store.patchSelectedStyle({ strokeMiterLimit: Math.max(1, value) });
+    scheduleRender();
+  });
+  document.querySelector('#constrain-proportions').addEventListener('click', (event) => {
+    store.constrainProportions.value = !store.constrainProportions.peek();
+    event.currentTarget.setAttribute('aria-pressed', String(store.constrainProportions.peek()));
+  });
   document.querySelector('#prop-gradient-type').addEventListener('change', (event) => {
     const type = event.target.value;
     if (type === 'solid') {
@@ -967,6 +993,11 @@ function renderEditor() {
         input.dataset.transform === 'width' || input.dataset.transform === 'height' ? 0 : -Infinity,
         value
       ) };
+      const key = input.dataset.transform;
+      if (store.constrainProportions.peek() && (key === 'width' || key === 'height') && bounds.width > 0 && bounds.height > 0) {
+        if (key === 'width') next.height = next.width * bounds.height / bounds.width;
+        else next.width = next.height * bounds.width / bounds.height;
+      }
       store.setSelectionBounds(next);
       scheduleRender();
     });
@@ -1283,6 +1314,9 @@ function updatePanels() {
   setSelect('#prop-linecap', 'strokeLinecap', 'butt');
   setSelect('#prop-linejoin', 'strokeLinejoin', 'miter');
   setSelect('#prop-blend', 'blendMode', 'normal');
+  setSelect('#prop-stroke-align', 'strokeAlign', 'center');
+  const miter = uniform('strokeMiterLimit');
+  setField('#prop-miter', miter === '__mixed__' ? '' : miter == null ? 10 : numberText(miter));
   const gradients = shapes.map((shape) => shape.style?.fillGradient || null);
   const firstGradient = gradients[0] || null;
   const sameGradient = gradients.every((gradient) => JSON.stringify(gradient) === JSON.stringify(firstGradient));
@@ -1389,6 +1423,7 @@ function importSvgDocument(source, filename = 'Imported SVG') {
       opacity: Math.max(0, Math.min(1, Number.parseFloat(get('opacity', '1')) || 0)),
       strokeLinecap: ['butt', 'round', 'square'].includes(get('stroke-linecap', 'butt')) ? get('stroke-linecap', 'butt') : 'butt',
       strokeLinejoin: ['miter', 'round', 'bevel'].includes(get('stroke-linejoin', 'miter')) ? get('stroke-linejoin', 'miter') : 'miter',
+      strokeMiterLimit: Math.max(1, Number.parseFloat(get('stroke-miterlimit', '10')) || 10),
       strokeDasharray: get('stroke-dasharray', 'none') === 'none' ? null : get('stroke-dasharray', 'none').replace(/[^0-9. ]/g, ''),
     };
   };

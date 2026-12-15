@@ -46,13 +46,25 @@ export function exportSvg(doc, frame = doc.artboards?.[0] || { x: 0, y: 0, width
     }
     const s = node.style || {};
     const fill = s.fillGradient ? `url(#${gradientId(node)})` : (s.fill || 'none');
-    const paint = `fill="${escapeHtml(fill)}" stroke="${escapeHtml(s.stroke || 'none')}" stroke-width="${Number(s.strokeWidth) || 0}" stroke-linecap="${s.strokeLinecap || 'butt'}" stroke-linejoin="${s.strokeLinejoin || 'miter'}" stroke-dasharray="${s.strokeDasharray || 'none'}" opacity="${Number.isFinite(s.opacity) ? s.opacity : 1}" style="mix-blend-mode:${s.blendMode || 'normal'}"`;
+    const paint = `fill="${escapeHtml(fill)}" stroke="${escapeHtml(s.stroke || 'none')}" stroke-width="${Number(s.strokeWidth) || 0}" stroke-linecap="${s.strokeLinecap || 'butt'}" stroke-linejoin="${s.strokeLinejoin || 'miter'}" stroke-miterlimit="${Number(s.strokeMiterLimit ?? 10)}" stroke-dasharray="${s.strokeDasharray || 'none'}" opacity="${Number.isFinite(s.opacity) ? s.opacity : 1}" style="mix-blend-mode:${s.blendMode || 'normal'}"`;
     const g = node.geometry;
-    if (node.kind === 'rect') return `<rect x="${g.x}" y="${g.y}" width="${g.width}" height="${g.height}" rx="${g.rx || 0}" ry="${g.ry || 0}" ${paint}/>`;
+    // Inside/outside stroke: a doubled stroke kept to one side by a clip or mask.
+    const aligned = (draw, closed = true) => {
+      const mode = s.strokeAlign;
+      const width = Number(s.strokeWidth) || 0;
+      if ((mode !== 'inside' && mode !== 'outside') || !closed || !s.stroke || width <= 0) return draw(paint);
+      const id = `vectorize-align-${String(node.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+      const doubled = paint.replace(/stroke-width="[^"]*"/, `stroke-width="${width * 2}"`);
+      if (mode === 'inside') return `<clipPath id="${id}">${draw('clip-rule="evenodd"')}</clipPath>${draw(`${doubled} clip-path="url(#${id})"`)}`;
+      const opacity = Number.isFinite(s.opacity) ? s.opacity : 1;
+      const strokeOnly = `fill="none" stroke="${escapeHtml(s.stroke)}" stroke-width="${width * 2}" stroke-linecap="${s.strokeLinecap || 'butt'}" stroke-linejoin="${s.strokeLinejoin || 'miter'}" stroke-miterlimit="${Number(s.strokeMiterLimit ?? 10)}" stroke-dasharray="${s.strokeDasharray || 'none'}" mask="url(#${id})"`;
+      return `<mask id="${id}" maskUnits="userSpaceOnUse" x="-100000" y="-100000" width="200000" height="200000"><rect x="-100000" y="-100000" width="200000" height="200000" fill="#fff"/>${draw('fill="#000" stroke="none"')}</mask><g opacity="${opacity}" style="mix-blend-mode:${s.blendMode || 'normal'}">${draw(`fill="${escapeHtml(fill)}" stroke="none"`)}${draw(strokeOnly)}</g>`;
+    };
+    if (node.kind === 'rect') return aligned((p) => `<rect x="${g.x}" y="${g.y}" width="${g.width}" height="${g.height}" rx="${g.rx || 0}" ry="${g.ry || 0}" ${p}/>`);
     if (node.kind === 'ellipse') {
       const rotation = Number(g.rotation || 0);
       const rotate = Math.abs(rotation) > 1e-9 ? ` transform="rotate(${rotation} ${g.cx} ${g.cy})"` : '';
-      return `<ellipse cx="${g.cx}" cy="${g.cy}" rx="${g.rx}" ry="${g.ry}"${rotate} ${paint}/>`;
+      return aligned((p) => `<ellipse cx="${g.cx}" cy="${g.cy}" rx="${g.rx}" ry="${g.ry}"${rotate} ${p}/>`);
     }
     if (node.kind === 'line') return `<line x1="${g.points[0].x}" y1="${g.points[0].y}" x2="${g.points[1].x}" y2="${g.points[1].y}" ${paint}/>`;
     if (node.kind === 'path') {
@@ -68,7 +80,7 @@ export function exportSvg(doc, frame = doc.artboards?.[0] || { x: 0, y: 0, width
       if (g.widths?.length) {
         return `<g opacity="${Number.isFinite(s.opacity) ? s.opacity : 1}" style="mix-blend-mode:${s.blendMode || 'normal'}"><path d="${d}" fill="${escapeHtml(fill)}" stroke="none"/><path d="${widthOutline(node)}" fill="${escapeHtml(s.stroke || 'none')}" stroke="none"/></g>`;
       }
-      return `<path d="${d}" ${paint}/>`;
+      return aligned((p) => `<path d="${d}" ${p}/>`, Boolean(g.closed));
     }
     if (node.kind === 'text') {
       const anchor = g.anchor === 'middle' ? 'middle' : g.anchor === 'end' ? 'end' : 'start';
@@ -100,7 +112,7 @@ export function exportSvg(doc, frame = doc.artboards?.[0] || { x: 0, y: 0, width
         for (let i = 1; i < pts.length; i += 1) d += ` L ${pts[i].x} ${pts[i].y}`;
         if (ring.closed !== false) d += ' Z';
       }
-      return `<path d="${d}" fill-rule="evenodd" ${paint}/>`;
+      return aligned((p) => `<path d="${d}" fill-rule="evenodd" ${p}/>`);
     }
     return '';
   };

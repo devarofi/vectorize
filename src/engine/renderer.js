@@ -223,6 +223,9 @@ export class SvgRenderer {
       opacity: fmt(s.opacity),
       'stroke-linecap': s.strokeLinecap || 'butt',
       'stroke-linejoin': s.strokeLinejoin || 'miter',
+      'stroke-miterlimit': fmt(s.strokeMiterLimit ?? 10),
+      'clip-path': 'none',
+      mask: 'none',
       'stroke-dasharray': s.strokeDasharray || 'none',
       'fill-rule': shape.kind === 'compound' ? 'evenodd' : 'nonzero',
       style: s.blendMode && s.blendMode !== 'normal' ? `mix-blend-mode:${s.blendMode}` : '',
@@ -338,14 +341,15 @@ export class SvgRenderer {
     liveIds.add(shape.id);
     let entry = this.nodes.get(shape.id);
     const profiled = shape.kind === 'path' && Boolean(shape.geometry.widths?.length);
-    const kindTag = profiled ? 'profiled' : shape.kind;
+    const outside = !profiled && this.#alignMode(shape) === 'outside';
+    const kindTag = profiled ? 'profiled' : outside ? 'outside' : shape.kind;
     if (!entry || entry.kindTag !== kindTag) {
       // A shape may change SVG element type when converted to editable path
       // geometry (for example, rotating a rectangle). Remove the previous
       // node first; otherwise stale nodes with the same data-id remain visible
       // and browser queries can observe the uncommitted element.
       entry?.node.remove();
-      const tag = shape.kind === 'group' || shape.kind === 'mesh' || profiled ? 'g' : (shape.kind === 'path' || shape.kind === 'compound') ? 'path' : shape.kind;
+      const tag = shape.kind === 'group' || shape.kind === 'mesh' || profiled || outside ? 'g' : (shape.kind === 'path' || shape.kind === 'compound') ? 'path' : shape.kind;
       const node = el(tag, { 'data-id': shape.id });
       entry = { node, kindTag, sig: '' };
       this.nodes.set(shape.id, entry);
@@ -420,6 +424,11 @@ export class SvgRenderer {
       this.#syncProfiled(entry, shape, geo, paint, liveTransform);
       return;
     }
+    this.#applyStrokeAlign(shape, geo, paint);
+    if (outside) {
+      this.#syncOutside(entry, shape, geo, paint, liveTransform);
+      return;
+    }
     const matrix = shape.kind === 'text' && shape.geometry.matrix;
     if (matrix) liveTransform = `${liveTransform} matrix(${matrix.map((v) => fmt(v, 6)).join(' ')})`.trim();
     if (shape.kind === 'text') this.#syncText(entry, shape.geometry);
@@ -434,6 +443,73 @@ export class SvgRenderer {
       else entry.node.removeAttribute('display');
     }
     void isSelected; // selection styling lives in the overlay, not per-node
+  }
+
+  /**
+   * Inside/outside stroke: draw a stroke twice as wide and keep only the half
+   * that is inside (clip) or outside (mask) the object's own outline.
+   */
+  #alignMode(shape) {
+    const mode = shape.style?.strokeAlign;
+    const closed = shape.kind === 'rect' || shape.kind === 'ellipse' || shape.kind === 'compound' ||
+      (shape.kind === 'path' && shape.geometry.closed);
+    const width = Number(shape.style?.strokeWidth) || 0;
+    if ((mode !== 'inside' && mode !== 'outside') || !closed || !shape.style.stroke || width <= 0) return null;
+    return mode;
+  }
+
+  /** Outside strokes are a fill plus a masked stroke, so the mask never hides the fill. */
+  #syncOutside(entry, shape, geo, paint, transform) {
+    const signature = JSON.stringify([geo, paint, shape.visible, transform]);
+    if (signature === entry.sig) return;
+    entry.sig = signature;
+    const tag = shape.kind === 'path' || shape.kind === 'compound' ? 'path' : shape.kind;
+    const rule = shape.kind === 'compound' ? { 'fill-rule': 'evenodd' } : {};
+    const fill = el(tag, { ...geo, ...rule, fill: paint.fill, stroke: 'none' });
+    const stroke = el(tag, {
+      ...geo, fill: 'none', stroke: paint.stroke, 'stroke-width': paint['stroke-width'],
+      'stroke-linecap': paint['stroke-linecap'], 'stroke-linejoin': paint['stroke-linejoin'],
+      'stroke-miterlimit': paint['stroke-miterlimit'], 'stroke-dasharray': paint['stroke-dasharray'], mask: paint.mask,
+    });
+    entry.node.replaceChildren(fill, stroke);
+    entry.node.setAttribute('opacity', paint.opacity);
+    entry.node.setAttribute('style', paint.style);
+    if (transform) entry.node.setAttribute('transform', transform);
+    else entry.node.removeAttribute('transform');
+    if (shape.visible) entry.node.removeAttribute('display');
+    else entry.node.setAttribute('display', 'none');
+  }
+
+  #applyStrokeAlign(shape, geo, paint) {
+    const mode = this.#alignMode(shape);
+    const width = Number(shape.style?.strokeWidth) || 0;
+    const existing = this.clipNodes.get(shape.id);
+    if (!mode) {
+      existing?.remove();
+      this.clipNodes.delete(shape.id);
+      return;
+    }
+    const id = `vectorize-align-${String(shape.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+    const tag = mode === 'inside' ? 'clipPath' : 'mask';
+    let def = existing;
+    if (!def || def.tagName !== tag) {
+      def?.remove();
+      def = el(tag, tag === 'mask'
+        ? { id, maskUnits: 'userSpaceOnUse', x: -100000, y: -100000, width: 200000, height: 200000 }
+        : { id, clipPathUnits: 'userSpaceOnUse' });
+      this.clipNodes.set(shape.id, def);
+      this.defs.append(def);
+    }
+    const elementTag = shape.kind === 'path' || shape.kind === 'compound' ? 'path' : shape.kind;
+    const outline = el(elementTag, {
+      ...geo, 'fill-rule': 'evenodd', 'clip-rule': 'evenodd',
+      ...(tag === 'mask' ? { fill: '#000', stroke: 'none' } : {}),
+    });
+    def.replaceChildren(...(tag === 'mask'
+      ? [el('rect', { x: -100000, y: -100000, width: 200000, height: 200000, fill: '#fff' }), outline]
+      : [outline]));
+    paint['stroke-width'] = fmt(width * 2);
+    paint[tag === 'mask' ? 'mask' : 'clip-path'] = `url(#${id})`;
   }
 
   /** A fill path plus the variable-width stroke drawn as its own outline. */

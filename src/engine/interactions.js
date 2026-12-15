@@ -1078,6 +1078,30 @@ export class InteractionController {
       this.renderer.render();
       return;
     }
+    if (mod && e.code === 'KeyV' && (e.shiftKey || e.altKey)) {
+      e.preventDefault();
+      store.pasteClipboard('place');
+      this.renderer.render();
+      return;
+    }
+    if (mod && !e.shiftKey && !e.altKey && (e.code === 'KeyF' || e.code === 'KeyB')) {
+      e.preventDefault();
+      store.pasteClipboard(e.code === 'KeyF' ? 'front' : 'back');
+      this.renderer.render();
+      return;
+    }
+    if (mod && e.code === 'Digit3') {
+      e.preventDefault();
+      if (e.altKey) store.showAll(); else store.hideSelected();
+      this.renderer.render();
+      return;
+    }
+    if (mod && !e.shiftKey && (e.code === 'BracketRight' || e.code === 'BracketLeft')) {
+      e.preventDefault();
+      store.arrangeSelected(e.code === 'BracketRight' ? 'forward' : 'backward');
+      this.renderer.render();
+      return;
+    }
     if (mod && !e.shiftKey && e.code === 'KeyV') {
       e.preventDefault();
       store.pasteClipboard();
@@ -1134,6 +1158,12 @@ export class InteractionController {
       e.preventDefault();
       if (e.altKey) store.unlockAll();
       else store.lockSelected();
+      this.renderer.render();
+      return;
+    }
+    if (mod && e.shiftKey && e.code === 'KeyA') {
+      e.preventDefault();
+      store.clearSelection();
       this.renderer.render();
       return;
     }
