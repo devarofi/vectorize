@@ -221,6 +221,7 @@ export class InteractionController {
       const { ids: a, dx: x, dy: y } = this._pendingPreview;
       this._pendingPreview = null;
       store.previewTransform(a, x, y); // cheap state; renderer patches attrs
+      this.renderer.render(); // draw this frame's offset now, not on the next event
     });
   }
 

@@ -18,6 +18,7 @@ import { meshFacets } from '../core/mesh.js';
 import { layoutText, needsLayout } from '../core/textLayout.js';
 import { worldHandleAnchors } from '../core/hitTest.js';
 import { regionKeyOf } from '../core/regions.js';
+import { selectionContours } from '../core/selectionOutline.js';
 import { fmt } from '../utils/format.js';
 import { screenToWorld, worldToScreen } from '../core/viewport.js';
 import { chromeHaloAttrs, haloClassFor, syncOverlayHalos } from './overlayContrast.js';
@@ -25,6 +26,10 @@ import { isHighChromeContrast } from '../ui/chromeContrast.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const HANDLE_SIZE = 8; // screen px
+const SELECTION_ANCHOR_SIZE = 5; // screen px
+const SELECTION_ANCHOR_SPACING = 7; // dense polylines show a thinned set
+const SELECTION_ANCHOR_LIMIT = 1500;
+const PATH_TOOLS = ['directSelect', 'anchor', 'addAnchor', 'deleteAnchor'];
 
 /** Minimal element helper (SVG needs createElementNS). */
 function el(tag, attrs = {}) {
@@ -59,7 +64,7 @@ export class SvgRenderer {
     this.overlay = {
       // Every glyph below is two-tone: a live colour with a dark halo painted
       // under it (paint-order: stroke), so it survives white art and dark canvas.
-      outline: el('rect', { class: haloClassFor('sel-outline'), fill: 'none', stroke: '#7dd3fc', 'stroke-width': 1, visibility: 'hidden', ...chromeHaloAttrs() }),
+      outline: el('rect', { class: 'sel-outline', fill: 'none', visibility: 'hidden' }),
       handles: {},
       rotationControls: el('g', { class: 'rotation-controls', 'pointer-events': 'none', display: 'none' }),
       rotationStem: el('line', { class: 'rotation-stem' }),
@@ -95,8 +100,10 @@ export class SvgRenderer {
       this.handleGroup.append(h);
     }
     this.pathEditingRoot = el('g', { class: 'path-editing-anchors', 'pointer-events': 'none' });
+    // Traces of the selected objects themselves, under the box and handles.
+    this.selectionRoot = el('g', { class: 'selection-paths', 'pointer-events': 'none' });
     this.overlayRoot.prepend(this.overlay.brushCursorRing);
-    this.overlayRoot.append(this.overlay.outline, this.handleGroup, this.overlay.rotationControls, this.overlay.ghost, this.overlay.ghostEllipse, this.overlay.ghostLine, this.overlay.ghostPath, this.overlay.marquee, this.overlay.penPath, this.overlay.penAnchors, this.overlay.penCursor, this.overlay.guides, this.overlay.anchors, this.overlay.brushCursor, this.overlay.dimensions, this.overlay.regions, this.pathEditingRoot);
+    this.overlayRoot.append(this.selectionRoot, this.overlay.outline, this.handleGroup, this.overlay.rotationControls, this.overlay.ghost, this.overlay.ghostEllipse, this.overlay.ghostLine, this.overlay.ghostPath, this.overlay.marquee, this.overlay.penPath, this.overlay.penAnchors, this.overlay.penCursor, this.overlay.guides, this.overlay.anchors, this.overlay.brushCursor, this.overlay.dimensions, this.overlay.regions, this.pathEditingRoot);
   }
 
   /* ---------------------------------------------------------------- */
@@ -162,6 +169,7 @@ export class SvgRenderer {
     // Overlay (screen space). During a move preview the selection box rides
     // along with the shapes via a screen-space offset.
     const overlayOffset = preview && preview.ids.length ? { x: preview.dx, y: preview.dy } : null;
+    this.#renderSelectionPaths(doc, vp, selected, { preview, resizePreview, rotationPreview, pathEditPreview });
     this.#renderOverlay(doc, vp, selected, overlayOffset, resizePreview, rotationPreview);
     this.#renderPathEditing(doc, vp, selected, pathEditPreview);
 
@@ -515,9 +523,86 @@ export class SvgRenderer {
     }));
   }
 
+  /** Outline and anchor points of every selected object, following previews. */
+  #renderSelectionPaths(doc, vp, selected, { preview, resizePreview, rotationPreview, pathEditPreview }) {
+    const nodes = [];
+    const anchors = [];
+    // Path tools draw their own, editable anchors.
+    const showAnchors = !PATH_TOOLS.includes(this.store.activeTool.peek());
+    let d = '';
+    for (const id of selected) {
+      const found = findShape(doc, id);
+      if (!found || found.layer?.visible === false) continue;
+      let shape = this._draft?.replace?.get(id) || found.shape;
+      if (pathEditPreview?.shapeId === id) {
+        const closed = pathEditPreview.closed ?? shape.geometry.closed;
+        shape = { ...shape, kind: 'path', geometry: { closed, points: pathEditPreview.points } };
+      }
+      const toScreen = this.#previewMapper(id, vp, preview, resizePreview, rotationPreview);
+      const at = (p) => { const s = toScreen(p); return `${fmt(s.x)} ${fmt(s.y)}`; };
+      for (const { points, closed } of selectionContours(shape)) {
+        d += `M ${at(points[0])}`;
+        const count = closed ? points.length : points.length - 1;
+        for (let i = 0; i < count; i += 1) {
+          const from = points[i], to = points[(i + 1) % points.length];
+          d += from.outHandle || to.inHandle
+            ? ` C ${at(from.outHandle || from)} ${at(to.inHandle || to)} ${at(to)}`
+            : ` L ${at(to)}`;
+        }
+        if (closed) d += ' Z';
+        if (!showAnchors) continue;
+        let last = null;
+        for (const point of points) {
+          if (anchors.length >= SELECTION_ANCHOR_LIMIT) break;
+          const s = toScreen(point);
+          if (last && Math.hypot(s.x - last.x, s.y - last.y) < SELECTION_ANCHOR_SPACING) continue;
+          anchors.push(s);
+          last = s;
+        }
+      }
+    }
+    if (d) {
+      // A white underlay keeps the blue line readable on blue or dark artwork.
+      const high = isHighChromeContrast();
+      nodes.push(
+        el('path', { class: 'selection-path-halo', d, 'stroke-width': high ? 4 : 3 }),
+        el('path', { class: 'selection-path', d, 'stroke-width': high ? 2 : 1.25 }),
+      );
+      for (const point of anchors) {
+        nodes.push(el('rect', {
+          class: 'selection-anchor', width: SELECTION_ANCHOR_SIZE, height: SELECTION_ANCHOR_SIZE,
+          x: fmt(point.x - SELECTION_ANCHOR_SIZE / 2), y: fmt(point.y - SELECTION_ANCHOR_SIZE / 2),
+        }));
+      }
+    }
+    this.selectionRoot.replaceChildren(...nodes);
+  }
+
+  /** World point -> screen point, including any move/resize/rotate in progress. */
+  #previewMapper(id, vp, preview, resizePreview, rotationPreview) {
+    if (rotationPreview?.ids.includes(id)) {
+      const { center, angle } = rotationPreview;
+      const t = angle * Math.PI / 180, c = Math.cos(t), s = Math.sin(t);
+      return (p) => worldToScreen(vp, {
+        x: center.x + (p.x - center.x) * c - (p.y - center.y) * s,
+        y: center.y + (p.x - center.x) * s + (p.y - center.y) * c,
+      });
+    }
+    if (resizePreview?.ids.includes(id)) {
+      const a = resizePreview.startBox, b = resizePreview.endBox;
+      const sx = a.width === 0 ? 1 : b.width / a.width;
+      const sy = a.height === 0 ? 1 : b.height / a.height;
+      return (p) => worldToScreen(vp, { x: b.x + (p.x - a.x) * sx, y: b.y + (p.y - a.y) * sy });
+    }
+    if (preview?.ids.includes(id)) {
+      return (p) => { const s = worldToScreen(vp, p); return { x: s.x + preview.dx, y: s.y + preview.dy }; };
+    }
+    return (p) => worldToScreen(vp, p);
+  }
+
   #renderPathEditing(doc, vp, selected, pathEditPreview) {
     this.pathEditingRoot.replaceChildren();
-    if (!['directSelect', 'anchor', 'addAnchor', 'deleteAnchor'].includes(this.store.activeTool.peek())) return;
+    if (!PATH_TOOLS.includes(this.store.activeTool.peek())) return;
     for (const id of selected) {
       const shape = findShape(doc, id)?.shape;
       const outline = shapeToPath(shape);
