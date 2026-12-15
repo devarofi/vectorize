@@ -7,6 +7,8 @@
  * compound paths serialize with the export-wide even-odd fill rule.
  */
 
+import { renderableShape } from './freeform.js';
+import { arrowheadsOf, arrowMarkerMarkup } from './arrowheads.js';
 import { escapeHtml } from '../utils/html.js';
 import { widthOutline } from './widthProfile.js';
 import { meshFacets } from './mesh.js';
@@ -31,7 +33,8 @@ export function exportSvg(doc, frame = doc.artboards?.[0] || { x: 0, y: 0, width
     const x2 = 50 + Math.cos(angle) * 50, y2 = 50 + Math.sin(angle) * 50;
     return `<linearGradient id="${id}" x1="${x1}%" y1="${y1}%" x2="${x2}%" y2="${y2}%">${stops}</linearGradient>`;
   }).join('');
-  const renderNode = (node) => {
+  const renderNode = (rawNode) => {
+    const node = renderableShape(rawNode);
     if (!node.visible) return '';
     if (node.kind === 'group') {
       const children = node.children || [];
@@ -42,7 +45,9 @@ export function exportSvg(doc, frame = doc.artboards?.[0] || { x: 0, y: 0, width
         const mask = children[children.length - 1];
         return `<g id="${id}" aria-label="${label}" clip-path="url(#${clipId})"><clipPath id="${clipId}">${renderNode({ ...mask, visible: true })}</clipPath>${children.slice(0, -1).map(renderNode).join('')}</g>`;
       }
-      return `<g id="${id}" aria-label="${label}">${children.map(renderNode).join('')}</g>`;
+      const gs = node.style || {};
+      const groupAttrs = `${Number.isFinite(gs.opacity) && gs.opacity !== 1 ? ` opacity="${gs.opacity}"` : ''}${(gs.blendMode && gs.blendMode !== 'normal') || gs.isolateBlending ? ` style="${gs.blendMode && gs.blendMode !== 'normal' ? `mix-blend-mode:${gs.blendMode};` : ''}${gs.isolateBlending ? 'isolation:isolate;' : ''}"` : ''}`;
+      return `<g id="${id}" aria-label="${label}"${groupAttrs}>${children.map(renderNode).join('')}</g>`;
     }
     const s = node.style || {};
     const fill = s.fillGradient ? `url(#${gradientId(node)})` : (s.fill || 'none');
@@ -66,7 +71,10 @@ export function exportSvg(doc, frame = doc.artboards?.[0] || { x: 0, y: 0, width
       const rotate = Math.abs(rotation) > 1e-9 ? ` transform="rotate(${rotation} ${g.cx} ${g.cy})"` : '';
       return aligned((p) => `<ellipse cx="${g.cx}" cy="${g.cy}" rx="${g.rx}" ry="${g.ry}"${rotate} ${p}/>`);
     }
-    if (node.kind === 'line') return `<line x1="${g.points[0].x}" y1="${g.points[0].y}" x2="${g.points[1].x}" y2="${g.points[1].y}" ${paint}/>`;
+    const heads = arrowheadsOf(node);
+    const headAttrs = heads.map((h) => ` marker-${h.end}="url(#${h.id})"`).join('');
+    const headDefs = heads.map(arrowMarkerMarkup).join('');
+    if (node.kind === 'line') return `${headDefs}<line x1="${g.points[0].x}" y1="${g.points[0].y}" x2="${g.points[1].x}" y2="${g.points[1].y}" ${paint}${headAttrs}/>`;
     if (node.kind === 'path') {
       let d = g.points.length ? `M ${g.points[0].x} ${g.points[0].y}` : '';
       const append = (from, to) => {
@@ -80,7 +88,7 @@ export function exportSvg(doc, frame = doc.artboards?.[0] || { x: 0, y: 0, width
       if (g.widths?.length) {
         return `<g opacity="${Number.isFinite(s.opacity) ? s.opacity : 1}" style="mix-blend-mode:${s.blendMode || 'normal'}"><path d="${d}" fill="${escapeHtml(fill)}" stroke="none"/><path d="${widthOutline(node)}" fill="${escapeHtml(s.stroke || 'none')}" stroke="none"/></g>`;
       }
-      return aligned((p) => `<path d="${d}" ${p}/>`, Boolean(g.closed));
+      return headDefs + aligned((p) => `<path d="${d}" ${p}${headAttrs}/>`, Boolean(g.closed));
     }
     if (node.kind === 'text') {
       const anchor = g.anchor === 'middle' ? 'middle' : g.anchor === 'end' ? 'end' : 'start';
@@ -89,7 +97,7 @@ export function exportSvg(doc, frame = doc.artboards?.[0] || { x: 0, y: 0, width
         const spans = layoutText(g).map((glyph) => `<tspan x="${glyph.x}" y="${glyph.y}" rotate="${glyph.rotate}" font-size="${glyph.size}">${escapeHtml(glyph.ch)}</tspan>`).join('');
         return `<text xml:space="preserve" font-family="${escapeHtml(g.fontFamily || 'Arial, Helvetica, sans-serif')}" font-weight="${g.fontWeight || 400}"${transform} ${paint}>${spans}</text>`;
       }
-      return `<text${transform} x="${g.x}" y="${g.y}" font-family="${escapeHtml(g.fontFamily || 'Arial, Helvetica, sans-serif')}" font-size="${g.fontSize || 16}" font-weight="${g.fontWeight || 400}" letter-spacing="${g.letterSpacing || 0}" text-anchor="${anchor}" ${paint}>${escapeHtml(g.text || '')}</text>`;
+      return `<text${transform} x="${g.x}" y="${g.y}" font-family="${escapeHtml(g.fontFamily || 'Arial, Helvetica, sans-serif')}" font-size="${g.fontSize || 16}" font-weight="${g.fontWeight || 400}"${g.fontStyle === 'italic' ? ' font-style="italic"' : ''}${g.textDecoration === 'underline' || g.textDecoration === 'line-through' ? ` text-decoration="${g.textDecoration}"` : ''} letter-spacing="${g.letterSpacing || 0}" text-anchor="${anchor}" ${paint}>${escapeHtml(g.text || '')}</text>`;
     }
     if (node.kind === 'mesh') {
       const clipId = `vectorize-mesh-${String(node.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;

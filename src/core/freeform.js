@@ -46,6 +46,35 @@ export function autoSmooth(points, closed = false, only = null) {
   });
 }
 
+/** Per-corner radii [top-left, top-right, bottom-right, bottom-left], shrunk so neighbours never overlap. */
+export function cornerRadii(g) {
+  const raw = Array.isArray(g.radii) ? g.radii : [g.rx || 0, g.rx || 0, g.rx || 0, g.rx || 0];
+  const [tl, tr, br, bl] = raw.map((r) => Math.max(0, Number(r) || 0));
+  const factor = Math.min(1,
+    tl + tr > 0 ? g.width / (tl + tr) : 1, bl + br > 0 ? g.width / (bl + br) : 1,
+    tl + bl > 0 ? g.height / (tl + bl) : 1, tr + br > 0 ? g.height / (tr + br) : 1);
+  return [tl, tr, br, bl].map((r) => r * factor);
+}
+
+function roundedRectPoints(g) {
+  const { x, y, width: w, height: h } = g;
+  const [tl, tr, br, bl] = cornerRadii(g);
+  const k = (r) => r * KAPPA;
+  const pts = [];
+  const add = (px, py, inH, outH) => pts.push({ x: px, y: py, ...(inH ? { inHandle: { x: inH[0], y: inH[1] } } : {}), ...(outH ? { outHandle: { x: outH[0], y: outH[1] } } : {}) });
+  if (tl) { add(x, y + tl, null, [x, y + tl - k(tl)]); add(x + tl, y, [x + tl - k(tl), y], null); } else add(x, y);
+  if (tr) { add(x + w - tr, y, null, [x + w - tr + k(tr), y]); add(x + w, y + tr, [x + w, y + tr - k(tr)], null); } else add(x + w, y);
+  if (br) { add(x + w, y + h - br, null, [x + w, y + h - br + k(br)]); add(x + w - br, y + h, [x + w - br + k(br), y + h], null); } else add(x + w, y + h);
+  if (bl) { add(x + bl, y + h, null, [x + bl - k(bl), y + h]); add(x, y + h - bl, [x, y + h - bl + k(bl)], null); } else add(x, y + h);
+  return pts;
+}
+
+/** A rectangle with per-corner radii draws and exports as a path; everything else is unchanged. */
+export function renderableShape(shape) {
+  if (shape?.kind !== 'rect' || !Array.isArray(shape.geometry.radii)) return shape;
+  return { ...shape, kind: 'path', geometry: { closed: true, points: roundedRectPoints(shape.geometry) } };
+}
+
 /** Editable anchor outline of a rect, ellipse, line or path (null otherwise). */
 export function shapeToPath(shape) {
   const g = shape?.geometry;
@@ -53,6 +82,7 @@ export function shapeToPath(shape) {
   if (shape.kind === 'path') return { points: g.points, closed: !!g.closed };
   if (shape.kind === 'line') return { points: g.points.map(xy), closed: false };
   if (shape.kind === 'rect') {
+    if (Array.isArray(g.radii)) return { closed: true, points: roundedRectPoints(g) };
     const { x, y, width: w, height: h } = g;
     const rx = Math.min(g.rx || 0, w / 2), ry = Math.min(g.ry || g.rx || 0, h / 2);
     if (!rx || !ry) {

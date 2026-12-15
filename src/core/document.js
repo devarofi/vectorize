@@ -521,6 +521,9 @@ export function validateDocument(value) {
         !finite(style.opacity) || style.opacity < 0 || style.opacity > 1 ||
         !['butt', 'round', 'square'].includes(style.strokeLinecap || 'butt') ||
         !['miter', 'round', 'bevel'].includes(style.strokeLinejoin || 'miter') ||
+        !['none', 'triangle', 'open', 'circle', 'square', 'diamond', 'bar'].includes(style.strokeArrowStart || 'none') ||
+        !['none', 'triangle', 'open', 'circle', 'square', 'diamond', 'bar'].includes(style.strokeArrowEnd || 'none') ||
+        !finite(style.strokeArrowScale ?? 100) || (style.strokeArrowScale ?? 100) <= 0 ||
         !finite(style.strokeMiterLimit ?? 10) || (style.strokeMiterLimit ?? 10) < 1 ||
         !['center', 'inside', 'outside'].includes(style.strokeAlign || 'center') ||
         !['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'difference', 'exclusion'].includes(style.blendMode || 'normal') ||
@@ -544,6 +547,7 @@ export function validateDocument(value) {
       node.kind === 'ellipse' ? [g.cx, g.cy, g.rx, g.ry] : [];
     if (nums.some((number) => !finite(number)) || (node.kind === 'rect' && (g.width < 0 || g.height < 0 || (g.rx ?? 0) < 0 || (g.ry ?? 0) < 0)) ||
         (node.kind === 'ellipse' && (g.rx < 0 || g.ry < 0))) throw new TypeError('Invalid shape geometry');
+    if (node.kind === 'rect' && g.radii !== undefined && (!Array.isArray(g.radii) || g.radii.length !== 4 || g.radii.some((r) => !finite(r) || r < 0))) throw new TypeError('Invalid corner radii');
     if (node.kind === 'line' && (!Array.isArray(g.points) || g.points.length !== 2)) throw new TypeError('Invalid line points');
     if (node.kind === 'path' && (!Array.isArray(g.points) || g.points.length < 2 || typeof g.closed !== 'boolean')) throw new TypeError('Invalid path points');
     if (node.kind === 'line' || node.kind === 'path') {

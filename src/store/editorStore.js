@@ -333,6 +333,8 @@ export function movePathHandle(shapeId, index, handle, position, options) {
 }
 
 /** Patch the style of every selected shape (one undo step). */
+export const GROUP_STYLE_KEYS = new Set(['opacity', 'blendMode', 'isolateBlending']);
+
 export function patchSelectedStyle(patch) {
   setCurrentStyle(patch);
   const ids = selection.peek();
@@ -341,11 +343,18 @@ export function patchSelectedStyle(patch) {
     for (const id of ids) {
       const found = findShape(draft, id);
       if (!found) continue;
-      const apply = (node) => {
-        if (node.kind === 'group') node.children.forEach(apply);
-        else Object.assign(node.style, patch);
+      // Opacity, blend mode and isolation belong to the group as a whole;
+      // everything else (fill, stroke, ...) reaches the objects inside.
+      const groupPatch = {};
+      const leafPatch = {};
+      for (const [key, value] of Object.entries(patch)) (GROUP_STYLE_KEYS.has(key) ? groupPatch : leafPatch)[key] = value;
+      const apply = (node, top) => {
+        if (node.kind === 'group') {
+          if (Object.keys(groupPatch).length) node.style = { ...(node.style || {}), ...groupPatch };
+          node.children.forEach((child) => apply(child, false));
+        } else Object.assign(node.style, top ? patch : leafPatch); // a plain object takes every key
       };
-      apply(found.shape);
+      apply(found.shape, true);
     }
   });
 }
@@ -383,6 +392,7 @@ export function distributeSelected(axis = 'x') {
 function shapePointsForTransform(shape) {
   const g = shape.geometry;
   if (shape.kind === 'rect') {
+    if (Array.isArray(g.radii)) return flattenOutline(shapeToPath(shape).points, true);
     const rx = Math.min(g.rx || 0, g.width / 2), ry = Math.min(g.ry || 0, g.height / 2);
     if (rx > 0 && ry > 0) {
       const corners = [
@@ -567,7 +577,7 @@ export function reflectSelected(axis = 'horizontal') {
 }
 
 /** Set a uniform corner radius on selected rectangle primitives. */
-export function setSelectedCornerRadius(radius) {
+export function setSelectedCornerRadius(radius, corner = null) {
   const ids = selection.peek();
   const value = Math.max(0, Number(radius) || 0);
   if (!ids.some((id) => findShape(doc.peek(), id)?.shape.kind === 'rect')) return;
@@ -575,9 +585,19 @@ export function setSelectedCornerRadius(radius) {
     for (const id of ids) {
       const shape = findShape(draft, id)?.shape;
       if (shape?.kind !== 'rect') continue;
-      const max = Math.min(shape.geometry.width, shape.geometry.height) / 2;
-      shape.geometry.rx = Math.min(value, max);
-      shape.geometry.ry = Math.min(value, max);
+      const g = shape.geometry;
+      const max = Math.min(g.width, g.height) / 2;
+      if (corner === null) {
+        // All corners: back to the plain uniform rectangle.
+        delete g.radii;
+        g.rx = Math.min(value, max);
+        g.ry = g.rx;
+      } else {
+        const radii = Array.isArray(g.radii) ? [...g.radii] : Array(4).fill(g.rx || 0);
+        radii[corner] = Math.min(value, max);
+        g.radii = radii;
+        g.rx = 0; g.ry = 0;
+      }
     }
   });
 }
@@ -650,6 +670,7 @@ export function applyBoxToShape(shape, box) {
       g.x = box.x; g.y = box.y; g.width = box.width; g.height = box.height;
       if (Number.isFinite(g.rx)) g.rx *= Math.abs(sx);
       if (Number.isFinite(g.ry)) g.ry *= Math.abs(sy);
+      if (Array.isArray(g.radii)) g.radii = g.radii.map((r) => r * Math.min(Math.abs(sx), Math.abs(sy)));
       break;
     }
     case 'ellipse': {
@@ -1173,7 +1194,7 @@ export function alignSelected(mode) {
   });
 }
 
-const TEXT_FIELDS = ['text', 'fontFamily', 'fontSize', 'fontWeight', 'letterSpacing', 'anchor', 'measuredWidth'];
+const TEXT_FIELDS = ['text', 'fontFamily', 'fontSize', 'fontWeight', 'letterSpacing', 'anchor', 'measuredWidth', 'fontStyle', 'textDecoration'];
 
 /** Patch typing properties on the selected text shapes. */
 export function updateTextGeometry(patch) {
@@ -1184,6 +1205,8 @@ export function updateTextGeometry(patch) {
   if (clean.fontSize != null) clean.fontSize = Math.max(1, Number(clean.fontSize) || 1);
   if (clean.letterSpacing != null) clean.letterSpacing = Number(clean.letterSpacing) || 0;
   if (clean.anchor != null && !['start', 'middle', 'end'].includes(clean.anchor)) delete clean.anchor;
+  if (clean.fontStyle != null && !['normal', 'italic'].includes(clean.fontStyle)) delete clean.fontStyle;
+  if (clean.textDecoration != null && !['none', 'underline', 'line-through'].includes(clean.textDecoration)) delete clean.textDecoration;
   if (clean.text != null) clean.text = String(clean.text).slice(0, 2000);
   if (!Object.keys(clean).length) return;
   transact('Edit text', (draft) => {

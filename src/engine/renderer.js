@@ -12,12 +12,13 @@
  */
 
 import { artboardsOf, findShape, shapeBounds } from '../core/document.js';
-import { shapeToPath } from '../core/freeform.js';
+import { renderableShape, shapeToPath } from '../core/freeform.js';
 import { widthOutline } from '../core/widthProfile.js';
 import { meshFacets } from '../core/mesh.js';
 import { layoutText, needsLayout } from '../core/textLayout.js';
 import { worldHandleAnchors } from '../core/hitTest.js';
 import { regionKeyOf } from '../core/regions.js';
+import { arrowheadsOf } from '../core/arrowheads.js';
 import { selectionContours } from '../core/selectionOutline.js';
 import { fmt } from '../utils/format.js';
 import { screenToWorld, worldToScreen } from '../core/viewport.js';
@@ -58,6 +59,7 @@ export class SvgRenderer {
     this.defs = el('defs');
     this.gradientNodes = new Map();
     this.clipNodes = new Map();
+    this.markerNodes = new Map(); // shape id -> markers in <defs>
     this._isoIds = null;
     this.svg.append(this.defs, this.artboardRect, this.sceneRoot, this.overlayRoot);
 
@@ -226,6 +228,8 @@ export class SvgRenderer {
       'stroke-miterlimit': fmt(s.strokeMiterLimit ?? 10),
       'clip-path': 'none',
       mask: 'none',
+      'marker-start': 'none',
+      'marker-end': 'none',
       'stroke-dasharray': s.strokeDasharray || 'none',
       'fill-rule': shape.kind === 'compound' ? 'evenodd' : 'nonzero',
       style: s.blendMode && s.blendMode !== 'normal' ? `mix-blend-mode:${s.blendMode}` : '',
@@ -323,6 +327,8 @@ export class SvgRenderer {
           'font-size': fmt(g.fontSize || 16),
           'font-weight': String(Math.round(g.fontWeight || 400)),
           'letter-spacing': fmt(g.letterSpacing || 0),
+          'font-style': g.fontStyle === 'italic' ? 'italic' : 'normal',
+          'text-decoration': g.textDecoration === 'underline' || g.textDecoration === 'line-through' ? g.textDecoration : 'none',
           'text-anchor': g.anchor === 'middle' ? 'middle' : g.anchor === 'end' ? 'end' : 'start',
           // Laid-out glyphs carry their own positions.
           ...(needsLayout(g) ? { 'letter-spacing': '0', 'text-anchor': 'start' } : {}),
@@ -333,6 +339,7 @@ export class SvgRenderer {
   }
 
   #syncShape(group, shape, vp, isSelected, preview, resizePreview, rotationPreview, liveIds = new Set(), pathEditPreview = null, selectedIds = new Set()) {
+    shape = renderableShape(shape); // per-corner radii draw as a path
     if (pathEditPreview?.shapeId === shape.id) {
       const closed = pathEditPreview.closed ?? shape.geometry.closed;
       shape = { ...shape, kind: 'path', geometry: { closed, points: pathEditPreview.points } };
@@ -373,15 +380,21 @@ export class SvgRenderer {
       } else if (dx || dy) transform = `translate(${fmt(dx)},${fmt(dy)})`;
       const isClip = shape.clip === true;
       const dimmed = Boolean(this._isoIds) && !this._isoIds.has(shape.id);
-      const signature = JSON.stringify([shape.visible, transform, isClip, dimmed]);
+      const groupStyle = shape.style || {};
+      const groupOpacity = (Number.isFinite(groupStyle.opacity) ? groupStyle.opacity : 1) * (dimmed ? 0.25 : 1);
+      const groupBlend = groupStyle.blendMode && groupStyle.blendMode !== 'normal' ? `mix-blend-mode:${groupStyle.blendMode};` : '';
+      const groupCss = groupBlend + (groupStyle.isolateBlending ? 'isolation:isolate;' : '');
+      const signature = JSON.stringify([shape.visible, transform, isClip, dimmed, groupOpacity, groupCss]);
       if (signature !== entry.sig) {
         entry.sig = signature;
         if (transform) entry.node.setAttribute('transform', transform);
         else entry.node.removeAttribute('transform');
         if (!shape.visible) entry.node.setAttribute('display', 'none');
         else entry.node.removeAttribute('display');
-        if (dimmed) entry.node.setAttribute('opacity', '0.25');
+        if (groupOpacity !== 1) entry.node.setAttribute('opacity', fmt(groupOpacity, 4));
         else entry.node.removeAttribute('opacity');
+        if (groupCss) entry.node.setAttribute('style', groupCss);
+        else entry.node.removeAttribute('style');
         if (isClip) entry.node.setAttribute('clip-path', `url(#vectorize-clip-${String(shape.id).replace(/[^a-zA-Z0-9_-]/g, '_')})`);
         else entry.node.removeAttribute('clip-path');
       }
@@ -425,6 +438,7 @@ export class SvgRenderer {
       return;
     }
     this.#applyStrokeAlign(shape, geo, paint);
+    this.#applyArrowheads(shape, paint);
     if (outside) {
       this.#syncOutside(entry, shape, geo, paint, liveTransform);
       return;
@@ -478,6 +492,26 @@ export class SvgRenderer {
     else entry.node.removeAttribute('transform');
     if (shape.visible) entry.node.removeAttribute('display');
     else entry.node.setAttribute('display', 'none');
+  }
+
+  #applyArrowheads(shape, paint) {
+    const heads = arrowheadsOf(shape);
+    const existing = this.markerNodes.get(shape.id) || [];
+    for (const marker of existing) marker.remove();
+    if (!heads.length) { this.markerNodes.delete(shape.id); return; }
+    const markers = heads.map((head) => {
+      const flip = head.end === 'start' ? 'scale(-1 1) ' : '';
+      const art = el('path', {
+        transform: `${flip}scale(${fmt(head.scale, 4)})`, d: head.d,
+        ...(head.filled ? { fill: head.color, stroke: 'none' } : { fill: 'none', stroke: head.color, 'stroke-width': 1, 'stroke-linejoin': 'miter' }),
+      });
+      const marker = el('marker', { id: head.id, orient: 'auto', markerUnits: 'strokeWidth', markerWidth: 10, markerHeight: 10, refX: 0, refY: 0, overflow: 'visible' });
+      marker.append(art);
+      this.defs.append(marker);
+      paint[`marker-${head.end}`] = `url(#${head.id})`;
+      return marker;
+    });
+    this.markerNodes.set(shape.id, markers);
   }
 
   #applyStrokeAlign(shape, geo, paint) {
@@ -569,6 +603,9 @@ export class SvgRenderer {
   #pruneNodes(liveIds) {
     for (const [id, gradient] of this.gradientNodes) {
       if (!liveIds.has(id)) { gradient.remove(); this.gradientNodes.delete(id); }
+    }
+    for (const [id, markers] of this.markerNodes) {
+      if (!liveIds.has(id)) { markers.forEach((m) => m.remove()); this.markerNodes.delete(id); }
     }
     for (const [id, clip] of this.clipNodes) {
       if (!liveIds.has(id)) { clip.remove(); this.clipNodes.delete(id); }
