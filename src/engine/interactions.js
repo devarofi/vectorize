@@ -19,6 +19,7 @@ import { boxFromCorners, resizeBox, snapToGrid } from '../utils/geometry.js';
 import { hitTest, shapesInMarquee, pickHandle, pickRotationHandle, HANDLE_CURSORS } from '../core/hitTest.js';
 import { screenToWorld, worldToScreen, wheelZoomFactor } from '../core/viewport.js';
 import { magnetMove } from '../core/magnet.js';
+import { lazyFollow, relax, widthStopsFor } from '../core/strokeShaping.js';
 import { snapAngle, constrainDirection, squareDelta, SHIFT_ROTATE_STEP } from '../core/constraints.js';
 import { nextId } from '../core/id.js';
 import * as store from '../store/editorStore.js';
@@ -390,7 +391,9 @@ export class InteractionController {
       return;
     }
     if (tool === 'pencil' || tool === 'brush') {
-      this.gesture = { mode: 'freehand', profile: this.activeProfile, points: [this.#snap(point)], last: point, kind: tool };
+      const start = { ...this.#snap(point), pressure: this.#pressure(e) };
+      this.gesture = { mode: 'freehand', profile: this.activeProfile, points: [start], last: point, kind: tool, brushAt: start, options: this.#drawingOptions() };
+      if (tool === 'brush') this.brushWidth = this.gesture.options.width;
       return;
     }
     if (CREATE_TOOLS.includes(tool)) {
@@ -723,9 +726,16 @@ export class InteractionController {
         break;
       }
       case 'freehand': {
-        const p = this.#snap(this.#world(e), g.profile);
+        const scale = store.viewport.peek().scale;
+        const raw = { ...this.#snap(this.#world(e), g.profile), pressure: this.#pressure(e) };
+        g.rawLast = raw;
+        // Stabiliser: the pen trails the pointer by a "string" whose length grows with Smoothing.
+        const string = g.options.smoothing / 100 * 36 / scale;
+        const follow = lazyFollow(g.brushAt, raw, string);
+        const p = { ...follow, pressure: raw.pressure };
+        g.brushAt = p;
         const last = g.points[g.points.length - 1];
-        if (Math.hypot(p.x - last.x, p.y - last.y) >= 1.5 / store.viewport.peek().scale) {
+        if (Math.hypot(p.x - last.x, p.y - last.y) >= 1.5 / scale) {
           g.points.push(p);
           this.feedback.showPath(g.points, p, g.profile);
           if (g.profile.preview.brushCursor) this.feedback.showBrushCursor(p, 2.5, g.profile);
@@ -1080,7 +1090,7 @@ export class InteractionController {
     if (e.key === '[' || e.key === ']') {
       const step = e.key === ']' ? 1 : -1;
       const tool = store.activeTool.peek();
-      if (tool === 'brush') this.brushWidth = Math.max(1, this.brushWidth + step);
+      if (tool === 'brush') { this.brushWidth = Math.max(1, this.brushWidth + step); store.setDrawingOptions?.({ width: this.brushWidth }); }
       if (tool === 'eraser') this.eraserRadius = Math.max(2, this.eraserRadius + step * 2);
       if (tool === 'brush' || tool === 'eraser') {
         store.statusText.value = tool === 'brush' ? `Brush width ${this.brushWidth}` : `Eraser size ${this.eraserRadius * 2}`;
@@ -1447,23 +1457,47 @@ export class InteractionController {
   /* Freehand, resize and shape creation                               */
   /* ---------------------------------------------------------------- */
 
+  #drawingOptions() {
+    const stored = store.drawingOptions?.peek?.();
+    return { smoothing: 0, taper: 'none', taperAmount: 0.3, pressure: true, width: this.brushWidth, ...(stored || {}) };
+  }
+
+  /** Pen pressure for pen input; mouse and touch report none. */
+  #pressure(e) {
+    return e.pointerType === 'pen' && e.pressure > 0 ? e.pressure : null;
+  }
+
   #finishFreehand(g) {
     const scale = store.viewport.peek().scale;
     const brush = g.kind === 'brush';
+    const options = g.options;
     let points = g.points;
+    // The stabiliser lags behind the pointer; finish the line where the pointer ended.
+    if (g.rawLast && points.length > 1 && options.smoothing > 0) {
+      const last = points[points.length - 1];
+      if (Math.hypot(g.rawLast.x - last.x, g.rawLast.y - last.y) > 0.5 / scale) points = [...points, g.rawLast];
+    }
     if (points.length < 2) {
       if (!brush) return;
       points = [points[0], points[0]]; // a brush tap leaves a dot
     }
+    const samples = points.map((p) => ({ x: p.x, y: p.y, pressure: p.pressure ?? null }));
     const first = points[0], last = points[points.length - 1];
-    const closed = !brush && points.length > 4 && Math.hypot(first.x - last.x, first.y - last.y) * scale <= 8;
+    const closed = !brush && options.taper === 'none' && points.length > 4 && Math.hypot(first.x - last.x, first.y - last.y) * scale <= 8;
     if (closed) points = points.slice(0, -1);
-    if (points.length > 2) points = simplifyPoints(points, 1.5 / scale);
+    points = points.map(({ x, y }) => ({ x, y }));
+    if (options.smoothing > 0) points = relax(points, Math.round(options.smoothing / 12));
+    if (points.length > 2) points = simplifyPoints(points, (1.5 + options.smoothing / 40) / scale);
     if (points.length > 2) points = autoSmooth(points, closed);
+    const base = brush ? options.width : store.newStyle({ open: true }).strokeWidth;
     const shape = createPath(points, { closed: closed && points.length > 2 }, {
-      ...store.newStyle({ open: true, strokeWidth: brush ? this.brushWidth : undefined }),
+      ...store.newStyle({ open: true, strokeWidth: brush ? options.width : undefined }),
       strokeLinecap: 'round', strokeLinejoin: 'round',
     });
+    const widths = closed ? null : widthStopsFor({
+      samples, base: Math.max(base, 1), taper: options.taper, taperAmount: options.taperAmount, usePressure: options.pressure,
+    });
+    if (widths) shape.geometry.widths = widths;
     shape.name = brush ? 'Brush stroke' : 'Pencil path';
     store.addShape(shape);
     this.renderer.render();

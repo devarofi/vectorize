@@ -276,3 +276,15 @@ kbd { border-color: var(--ui-line); border-radius: 2px; color: var(--ui-text-dim
 .swatch-none { background: linear-gradient(135deg, #fff 45%, #e0301e 46%, #e0301e 54%, #fff 55%) !important; }
 /* Only the ring of the stroke swatch is clickable, so the fill swatch under its hollow centre stays reachable. */
 .footer-stroke { clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 5px 5px, 5px calc(100% - 5px), calc(100% - 5px) calc(100% - 5px), calc(100% - 5px) 5px, 5px 5px); }
+
+/* ---- Drawing options (Pencil / Paintbrush) in the control bar ---------------- */
+.brush-options { display: flex; align-items: center; gap: 12px; margin-left: auto; padding-left: 10px; border-left: 1px solid var(--ui-line-soft); color: var(--ui-text-dim); font-size: 11px; white-space: nowrap; }
+.brush-options[hidden] { display: none; }
+.brush-option { display: inline-flex; align-items: center; gap: 5px; }
+.brush-option input[type='range'] { width: 70px; accent-color: var(--ui-accent); }
+.brush-option .compact-number { width: 48px; }
+.brush-option output { min-width: 20px; color: var(--ui-text); }
+.contextual-action.active, .contextual-action[aria-pressed='true'] { color: #fff; background: #1473e6; }
+.brush-command { height: 24px; padding: 0 9px; border: 1px solid transparent; border-radius: 3px; color: var(--ui-text); background: transparent; font-size: var(--ui-size); }
+.brush-command:hover { border-color: var(--ui-line-soft); color: #fff; background: var(--ui-bg-raised); }
+.brush-command.active, .brush-command[aria-pressed='true'] { color: #fff; background: #1473e6; }
