@@ -41,7 +41,7 @@ export function buildContextualActions(context) {
   const actions = [];
 
   if (selectionCount > 0) {
-    const allGroups = selectedKinds.length > 0 && selectedKinds.every((kind) => kind === 'group');
+    const allGroups = selectedKinds.length > 0 && selectedKinds.every((kind) => kind === 'group' || kind === 'compound');
     const hasPath = selectedKinds.includes('path');
 
     const groupEnabled = selectionCount >= 2 && canGroup;
@@ -50,7 +50,7 @@ export function buildContextualActions(context) {
       : (groupBlockReason || 'Selected objects must share the same parent');
     actions.push(action('group', 'Group', groupEnabled, groupEnabled ? '' : groupReason));
 
-    actions.push(action('ungroup', 'Ungroup', allGroups, 'Select a group to ungroup'));
+    actions.push(action('ungroup', 'Ungroup', allGroups, 'Select a group or compound path to ungroup'));
 
     if (hasPath) {
       actions.push(action('smooth', 'Smooth path', hasOpenPath, 'Select an open path with 3+ anchors to smooth'));
