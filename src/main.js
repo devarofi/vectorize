@@ -10,6 +10,20 @@ import { buildContextualActions, selectionDescriptor } from './engine/contextual
 import { escapeHtml } from './utils/html.js';
 
 /** The first drawable object inside a selection item (groups are looked into). */
+let colorTarget = 'fill';
+/** Illustrator gives a stroke a 1pt weight when a colour lands on a stroke-less object. */
+function withVisibleStroke(patch) {
+  if (!patch.stroke) return patch;
+  const leaves = store.getSelectedShapes().map(firstLeaf).filter(Boolean);
+  const needsWeight = leaves.some((leaf) => !(leaf.style?.strokeWidth > 0) || !leaf.style?.stroke);
+  return needsWeight && leaves.some((leaf) => !(leaf.style?.strokeWidth > 0)) ? { ...patch, strokeWidth: 1 } : patch;
+}
+function syncColorTarget() {
+  document.querySelectorAll('[data-color-target]').forEach((button) => {
+    button.classList.toggle('active', button.dataset.colorTarget === colorTarget);
+    button.setAttribute('aria-pressed', String(button.dataset.colorTarget === colorTarget));
+  });
+}
 function firstLeaf(shape) {
   while (shape?.kind === 'group') shape = shape.children?.[0];
   return shape;
@@ -276,7 +290,11 @@ function renderEditor() {
         <aside class="tool-rail" aria-label="Illustration tools">
           ${toolRailHtml()}
           <div class="tool-footer">
-            <button type="button" class="color-swatch-button" data-action="none-fill" title="Set fill to none"><span class="swatch-fill"></span><span class="swatch-stroke"></span></button>
+            <div class="color-swatch-button" role="group" aria-label="Fill and stroke">
+              <button type="button" class="footer-swatch footer-fill" id="footer-fill" data-color-target="fill" title="Fill (X). Click to select, click again to edit"><span class="swatch-fill"></span></button>
+              <button type="button" class="footer-swatch footer-stroke" id="footer-stroke" data-color-target="stroke" title="Stroke (X). Click to select, click again to edit"><span class="swatch-stroke"></span></button>
+              <button type="button" class="footer-none" data-action="none-fill" title="None (/)">⁄</button>
+            </div>
             <button type="button" class="tool-button tool-footer-button" data-action="default-colors" title="Default fill and stroke">↺</button>
             <button type="button" class="tool-button tool-footer-button" data-action="swap-colors" title="Swap fill and stroke">⇄</button>
           </div>
@@ -324,7 +342,7 @@ function renderEditor() {
               <div class="appearance-row">
                 <label class="appearance-label" for="fill-color"><span class="appearance-chip fill-chip">F</span>Fill</label>
                 <div class="appearance-control color-field"><input id="fill-color" type="color" value="#4f8ef7" /><span id="fill-value">#4F8EF7</span></div>
-              <div class="swatch-row" aria-label="Fill color swatches">${['#4f8ef7', '#1e3a8a', '#f5b942', '#e2574c', '#22c55e', '#a855f7', '#0ea5e9', '#111827'].map((color) => `<button type="button" class="swatch" data-swatch="${color}" style="background:${color}" title="Set fill ${color}" aria-label="Set fill ${color}"></button>`).join('')}</div>
+              <div class="swatch-row" aria-label="Color swatches (applied to the active fill or stroke)"><button type="button" class="swatch swatch-none" data-swatch="none" title="None" aria-label="Set none"></button>${['#4f8ef7', '#1e3a8a', '#f5b942', '#e2574c', '#22c55e', '#a855f7', '#0ea5e9', '#111827'].map((color) => `<button type="button" class="swatch" data-swatch="${color}" style="background:${color}" title="${color}" aria-label="Set color ${color}"></button>`).join('')}</div>
               </div>
               <div class="appearance-row">
                 <label class="appearance-label" for="stroke-color"><span class="appearance-chip stroke-chip">S</span>Stroke</label>
@@ -620,7 +638,7 @@ function renderEditor() {
       case 'smooth': store.smoothSelectedPaths(); break;
       case 'default-colors': store.patchSelectedStyle({ fill: '#4f8ef7', stroke: '#1e3a8a' }); break;
       case 'swap-colors': store.swapSelectedFillStroke(); break;
-      case 'none-fill': store.patchSelectedStyle({ fill: null }); break;
+      case 'none-fill': store.patchSelectedStyle({ [colorTarget]: null }); break;
       case 'delete': store.deleteSelected(); break;
       case 'forward': store.arrangeSelected('forward'); break;
       case 'backward': store.arrangeSelected('backward'); break;
@@ -836,8 +854,17 @@ function renderEditor() {
     store.distributeSelected(button.dataset.distribute); scheduleRender();
   }));
   document.querySelectorAll('[data-swatch]').forEach((button) => button.addEventListener('click', () => {
-    store.patchSelectedStyle({ fill: button.dataset.swatch });
+    const value = button.dataset.swatch === 'none' ? null : button.dataset.swatch;
+    store.patchSelectedStyle(withVisibleStroke({ [colorTarget]: value }));
     scheduleRender();
+  }));
+  document.querySelectorAll('[data-color-target]').forEach((button) => button.addEventListener('click', () => {
+    const target = button.dataset.colorTarget;
+    if (colorTarget === target) document.querySelector(`#${target}-color`).click();
+    else { colorTarget = target; syncColorTarget(); }
+  }));
+  document.querySelectorAll('.appearance-chip').forEach((chip) => chip.addEventListener('click', () => {
+    colorTarget = chip.classList.contains('stroke-chip') ? 'stroke' : 'fill'; syncColorTarget();
   }));
   document.querySelector('#align-target').addEventListener('change', (event) => {
     store.setAlignTarget(event.target.value); scheduleRender();
@@ -865,22 +892,36 @@ function renderEditor() {
   document.querySelector('#fit').addEventListener('click', () => { store.resetView(); scheduleRender(); });
   // Inspector edits are committed on change (not every keystroke), so each
   // edit produces one clean Undo/Redo entry.
-  document.querySelector('#fill-color').addEventListener('change', (event) => {
-    const first = firstLeaf(store.getSelectedShapes()[0]);
-    if (first?.style?.fillGradient) {
-      const stops = first.style.fillGradient.stops.map((stop, index) =>
-        index === 0 ? { ...stop, color: event.target.value } : stop
-      );
-      store.patchSelectedStyle({ fill: event.target.value, fillGradient: { ...first.style.fillGradient, stops } });
-    } else {
-      store.patchSelectedStyle({ fill: event.target.value });
+  // Colour pickers preview live while dragging (one replaceable history step)
+  // and commit when the picker closes.
+  const colorPatch = (target, value) => {
+    colorTarget = target;
+    if (target === 'fill') {
+      const first = firstLeaf(store.getSelectedShapes()[0]);
+      if (first?.style?.fillGradient) {
+        const stops = first.style.fillGradient.stops.map((stop, index) => (index === 0 ? { ...stop, color: value } : stop));
+        return { fill: value, fillGradient: { ...first.style.fillGradient, stops } };
+      }
+      return { fill: value };
     }
-    scheduleRender();
-  });
-  document.querySelector('#stroke-color').addEventListener('change', (event) => {
-    store.patchSelectedStyle({ stroke: event.target.value });
-    scheduleRender();
-  });
+    return withVisibleStroke({ stroke: value });
+  };
+  let liveColorStep = false;
+  for (const target of ['fill', 'stroke']) {
+    const input = document.querySelector(`#${target}-color`);
+    input.addEventListener('input', (event) => {
+      if (!store.getSelectedShapes().length) return;
+      if (liveColorStep) store.undo();
+      store.patchSelectedStyle(colorPatch(target, event.target.value));
+      liveColorStep = true;
+      scheduleRender();
+    });
+    input.addEventListener('change', (event) => {
+      if (!liveColorStep) store.patchSelectedStyle(colorPatch(target, event.target.value));
+      liveColorStep = false;
+      scheduleRender();
+    });
+  }
   document.querySelector('#prop-opacity').addEventListener('change', (event) => {
     if (event.target.value.trim() === '') return;
     const value = Number(event.target.value);
@@ -1359,6 +1400,18 @@ function updatePanels() {
   document.querySelector('#prop-opacity').disabled = !hasSelection;
   if (fill !== '__mixed__' && typeof fill === 'string' && /^#[0-9a-f]{6}$/i.test(fill)) fillInput.value = fill;
   if (stroke !== '__mixed__' && typeof stroke === 'string' && /^#[0-9a-f]{6}$/i.test(stroke)) strokeInput.value = stroke;
+  if (stroke === null) strokeInput.value = '#000000';
+  if (fill === null) fillInput.value = '#000000';
+  const paint = (selector, value) => {
+    const el = document.querySelector(selector);
+    if (!el) return;
+    el.style.background = value === '__mixed__' ? 'repeating-linear-gradient(45deg,#888,#888 2px,#555 2px,#555 4px)' : (typeof value === 'string' ? value : '');
+    el.classList.toggle('is-none', !value);
+  };
+  paint('#footer-fill .swatch-fill', fill);
+  document.querySelector('#footer-stroke .swatch-stroke').style.borderColor = typeof stroke === 'string' && stroke !== '__mixed__' ? stroke : '';
+  document.querySelector('#footer-stroke .swatch-stroke').classList.toggle('is-none', !stroke);
+  syncColorTarget();
   document.querySelector('#fill-value').textContent = fill === '__mixed__' ? 'Mixed' : (fill || 'None').toUpperCase();
   document.querySelector('#stroke-value').textContent = stroke === '__mixed__' ? 'Mixed' : (stroke || 'None').toUpperCase();
   setField('#prop-opacity', opacity === '__mixed__' ? '' : opacity == null ? 100 : numberText(opacity * 100));

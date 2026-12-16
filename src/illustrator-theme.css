@@ -260,3 +260,19 @@ kbd { border-color: var(--ui-line); border-radius: 2px; color: var(--ui-text-dim
 .app-shell, .not-found { background: var(--ui-bg-deep); color: var(--ui-text); font-family: var(--ui-font); }
 .color-field input { border-color: var(--ui-line); border-radius: 2px; background: var(--ui-field); }
 .ui-button.primary { background: #1473e6; border-color: #1473e6; color: #fff; }
+
+/* ---- Fill / stroke widget (tools footer) ----------------------------------- */
+.color-swatch-button { position: relative; display: block; width: 34px; height: 34px; margin: 2px auto; padding: 0; border: 0; background: transparent; }
+.footer-swatch { position: absolute; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.footer-fill { left: 0; top: 0; width: 22px; height: 22px; z-index: 1; }
+.footer-stroke { left: 10px; top: 10px; width: 24px; height: 24px; z-index: 0; }
+.footer-fill.active, .footer-stroke.active { z-index: 2; }
+.footer-fill .swatch-fill { left: 0; top: 0; width: 20px; height: 20px; border: 1px solid #1c1c1c; box-shadow: 0 0 0 1px #8a8a8a; }
+.footer-stroke .swatch-stroke { left: 0; top: 0; width: 22px; height: 22px; border: 5px solid #fff; box-shadow: 0 0 0 1px #1c1c1c, inset 0 0 0 1px #1c1c1c; box-sizing: border-box; }
+.footer-stroke.active .swatch-stroke { box-shadow: 0 0 0 1px #8a8a8a, inset 0 0 0 1px #1c1c1c; }
+.swatch-fill.is-none, .swatch-stroke.is-none { background: linear-gradient(135deg, #fff 45%, #e0301e 46%, #e0301e 54%, #fff 55%) !important; }
+.footer-fill .swatch-fill, .footer-stroke .swatch-stroke { position: absolute; display: block; }
+.footer-none { position: absolute; right: -6px; bottom: -4px; width: 12px; height: 12px; padding: 0; border: 1px solid #1c1c1c; color: #e0301e; background: #fff; font-size: 11px; line-height: 10px; z-index: 3; cursor: pointer; }
+.swatch-none { background: linear-gradient(135deg, #fff 45%, #e0301e 46%, #e0301e 54%, #fff 55%) !important; }
+/* Only the ring of the stroke swatch is clickable, so the fill swatch under its hollow centre stays reachable. */
+.footer-stroke { clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 5px 5px, 5px calc(100% - 5px), calc(100% - 5px) calc(100% - 5px), calc(100% - 5px) 5px, 5px 5px); }
