@@ -202,3 +202,38 @@
 .gradient-preview { border-radius: 2px; border: 1px solid var(--ui-line); }
 .anchor-cell { border-color: var(--ui-line-soft); background: var(--ui-field); }
 .anchor-cell:hover { background: var(--ui-bg-raised); }
+
+/* ---- Layers panel -------------------------------------------------------- */
+#panel-layers .panel-section { padding: 0; border-bottom: 0; }
+#panel-layers .section-heading { margin: 0; padding: 6px 12px; border-bottom: 1px solid var(--ui-line); background: var(--ui-bg); }
+.layer-list { gap: 0; background: var(--ui-bg-deep); }
+.layer-list-row {
+  min-height: 26px; gap: 6px; padding: 0 8px 0 6px; border: 0; border-bottom: 1px solid var(--ui-line);
+  border-radius: 0; background: var(--ui-bg-deep); color: var(--ui-text);
+}
+.layer-list-row:hover { background: #303030; }
+.layer-list-row.active { border-color: var(--ui-line); background: #2f4a68; color: #fff; }
+.layer-visibility, .layer-object-visibility { width: 20px; flex: 0 0 20px; color: var(--ui-text-dim); }
+.layer-visibility:hover, .layer-object-visibility:hover { color: #fff; }
+.layer-select { color: inherit; font-size: 11px; }
+.layer-list-count { color: var(--ui-text-dim); font-size: 10px; }
+.layer-rename, .layer-delete, .layer-object-lock, .layer-object-rename { color: var(--ui-text-dim); border-radius: 2px; }
+.layer-rename:hover, .layer-delete:hover { color: #fff; background: var(--ui-bg-raised); }
+.layer-object-tree { background: var(--ui-bg-deep); border-bottom: 1px solid var(--ui-line); }
+.layer-object-row { min-height: 24px; color: var(--ui-text); border-bottom: 1px solid #242424; }
+.layer-object-row:hover { background: #303030; }
+.layer-object-select { color: var(--ui-text); font-size: 11px; }
+.layer-object-kind { color: var(--ui-text-dim); }
+.layer-object-row.drop-target { outline-color: var(--ui-accent); }
+
+/* ---- Assets / Libraries panel ----------------------------------------------- */
+#panel-assets .panel-section { padding: 0; border-bottom: 0; }
+#panel-assets .section-heading { margin: 0; padding: 6px 12px; border-bottom: 1px solid var(--ui-line); }
+.asset-grid { gap: 4px; padding: 8px; background: var(--ui-bg-deep); }
+.asset-grid button {
+  min-height: 64px; gap: 4px; border: 1px solid transparent; border-radius: 2px;
+  background: var(--ui-bg-deep); color: var(--ui-text); font-size: 10px;
+}
+.asset-grid button:hover { border-color: var(--ui-accent); background: #303030; }
+.asset-thumb { width: 30px; height: 24px; border-color: #d6d6d6; }
+.asset-star { color: #d6d6d6; }

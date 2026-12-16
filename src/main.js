@@ -1239,6 +1239,10 @@ function updatePanels() {
   document.querySelector('#transparency-properties').hidden = selected.length === 0;
   document.querySelector('#type-properties').hidden = selected.length === 0 || shapes[0]?.kind !== 'text';
   document.querySelector('#document-properties').hidden = selected.length > 0;
+  const activePanelTab = document.querySelector('[data-panel-tab].active')?.dataset.panelTab;
+  if (activePanelTab && activePanelTab !== 'properties') {
+    document.querySelectorAll('.inspector-scroll > .panel-section').forEach((panel) => { panel.hidden = true; });
+  }
   const hasSelection = selected.length > 0;
   const bounds = store.selectionBounds();
   const cornerRow = document.querySelector('#corner-radius-row');
