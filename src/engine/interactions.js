@@ -18,6 +18,7 @@ import { autoSmooth, simplifyPoints, flattenOutline, resample, shapeToPath, radi
 import { boxFromCorners, resizeBox, snapToGrid } from '../utils/geometry.js';
 import { hitTest, shapesInMarquee, pickHandle, pickRotationHandle, HANDLE_CURSORS } from '../core/hitTest.js';
 import { screenToWorld, worldToScreen, wheelZoomFactor } from '../core/viewport.js';
+import { magnetMove } from '../core/magnet.js';
 import { snapAngle, constrainDirection, squareDelta, SHIFT_ROTATE_STEP } from '../core/constraints.js';
 import { nextId } from '../core/id.js';
 import * as store from '../store/editorStore.js';
@@ -192,9 +193,35 @@ export class InteractionController {
    * the nearest 45 degree direction by the length of the pointer displacement
    * (distance preserving, like Illustrator).
    */
-  #constrainMove(gesture, point, shiftKey) {
+  #constrainMove(gesture, point, shiftKey, magnet = false) {
     const delta = { x: point.x - gesture.origin.x, y: point.y - gesture.origin.y };
-    return shiftKey ? constrainDirection(delta) : delta;
+    const constrained = shiftKey ? constrainDirection(delta) : delta;
+    if (!magnet) { if (gesture.magnetShown) { this.renderer.hideGuides?.(); gesture.magnetShown = false; } return constrained; }
+    // Magnet (hold Ctrl/Cmd while dragging): attach edges and centres to other objects.
+    if (!gesture.magnetBox) {
+      const doc = store.doc.peek();
+      const moving = new Set(gesture.ids);
+      const boxes = gesture.ids.map((id) => findShape(doc, id)?.shape).filter(Boolean).map(shapeBounds);
+      const x1 = Math.min(...boxes.map((b) => b.x)), y1 = Math.min(...boxes.map((b) => b.y));
+      const x2 = Math.max(...boxes.map((b) => b.x + b.width)), y2 = Math.max(...boxes.map((b) => b.y + b.height));
+      gesture.magnetBox = { x: x1, y: y1, width: x2 - x1, height: y2 - y1 };
+      const inside = (shape, selected) => selected || moving.has(shape.id);
+      const collect = (nodes, selected, out) => {
+        for (const node of nodes || []) {
+          if (node.visible === false) continue;
+          const isMoving = inside(node, selected);
+          if (isMoving) continue;
+          out.push(shapeBounds(node));
+        }
+        return out;
+      };
+      gesture.magnetTargets = doc.layers.filter((layer) => layer.visible).flatMap((layer) => collect(layer.shapes, false, []));
+    }
+    const scale = store.viewport.peek().scale || 1;
+    const result = magnetMove(gesture.magnetBox, constrained, gesture.magnetTargets, 8 / scale);
+    this.feedback.showGuides(result.guides);
+    gesture.magnetShown = true;
+    return { x: result.dx, y: result.dy };
   }
 
   /**
@@ -653,7 +680,7 @@ export class InteractionController {
       }
       case 'move': {
         const p = this.#snap(this.#world(e), g.profile);
-        const { x: dx, y: dy } = this.#constrainMove(g, p, e.shiftKey);
+        const { x: dx, y: dy } = this.#constrainMove(g, p, e.shiftKey, e.ctrlKey || e.metaKey);
         if (Math.abs(dx) + Math.abs(dy) > 1e-9) g.moved = true;
         const vp = store.viewport.peek();
         this.#queuePreview(g.ids, dx * vp.scale, dy * vp.scale);
@@ -854,8 +881,9 @@ export class InteractionController {
           break;
         }
         const p = this.#snap(this.#world(e), g.profile);
-        const { x: dx, y: dy } = this.#constrainMove(g, p, e.shiftKey);
+        const { x: dx, y: dy } = this.#constrainMove(g, p, e.shiftKey, e.ctrlKey || e.metaKey);
         this._pendingPreview = null; // drop queued frames; commit is final
+        this.renderer.hideGuides?.();
         let copies = null;
         store.endTransformGesture((draft, markChanged) => {
           if (!g.moved || (dx === 0 && dy === 0)) return;
