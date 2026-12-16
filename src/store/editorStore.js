@@ -36,6 +36,7 @@ import { joinPaths, offsetRing, strokeOutline, flattenPathPoints } from '../core
 import { shapeToRings, combineRings, booleanOp, divideOperands, trimOperands, cropOperands, outlineSegments, interiorProbePoint, pointInRings, ringComponents } from '../core/booleans.js';
 import { autoSmooth, simplifyPoints, shapeToPath, flattenOutline, dissolveFaces, capsule, distanceToTrail, resample, trailTouchesRings } from '../core/freeform.js';
 import { detectRegions, regionKeyOf } from '../core/regions.js';
+import { outlineStroke, shadeRings } from '../core/strokeShaping.js';
 
 /* ------------------------------------------------------------------ */
 /* Reactive states                                                     */
@@ -211,6 +212,7 @@ export function transact(label, mutate) {
 
 /** Add a shape to a layer (default: top-most visible layer). */
 export function addShape(shape, layerId = null) {
+  if (drawInsideTarget.peek() && addShapeInside(shape)) return;
   transact(`Add ${shape.name}`, (draft) => {
     const requested = layerId || activeLayerId.peek();
     const layer = (requested && draft.layers.find((l) => l.id === requested && l.visible)) ||
@@ -2349,4 +2351,119 @@ export function applyNodes(label, { replace = new Map(), add = [], select: ids =
 /** Edit document-level data (artboards, slices, guides) as one undo step. */
 export function editDocument(label, mutate) {
   return transact(label, mutate);
+}
+
+
+/* ------------------------------------------------------------------ */
+/* Drawing aids: freehand options, outline stroke, shading, Draw Inside */
+/* ------------------------------------------------------------------ */
+
+/** Options for the Pencil and Paintbrush tools. */
+export const drawingOptions = snapshotState({ smoothing: 35, taper: 'none', taperAmount: 0.3, pressure: true, width: 5 });
+export function setDrawingOptions(patch) {
+  drawingOptions.value = { ...drawingOptions.peek(), ...patch };
+}
+
+/** Convert the selected stroked paths into filled shapes (Object > Outline Stroke). */
+export function outlineSelectedStrokes() {
+  const ids = selection.peek();
+  const made = [];
+  transact('Outline stroke', (draft) => {
+    for (const id of ids) {
+      const found = findShape(draft, id);
+      if (!found || found.shape.kind !== 'path') continue;
+      const filled = outlineStroke(found.shape);
+      if (!filled) continue;
+      found.siblings.splice(found.shapeIndex, 1, filled);
+      made.push(filled.id);
+    }
+  });
+  if (!made.length) { statusText.value = 'Outline Stroke: select a path with a stroke'; return false; }
+  selection.value = made;
+  statusText.value = 'Stroke converted to a filled shape';
+  return true;
+}
+
+const shade = (hex, factor) => {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex || '');
+  if (!m) return '#000000';
+  const n = parseInt(m[1], 16);
+  const part = (shift) => Math.round(((n >> shift) & 255) * factor).toString(16).padStart(2, '0');
+  return `#${part(16)}${part(8)}${part(0)}`;
+};
+
+/** Add a shadow crescent inside each selected filled shape (offset toward the lower right by default). */
+export function shadeSelected({ dx = 0, dy = 0, amount = 0.25, layerId = null } = {}) {
+  const shapes = getSelectedShapes().filter((shape) => shape.kind !== 'group' && shape.kind !== 'text');
+  if (!shapes.length) { statusText.value = 'Shade: select a filled shape'; return false; }
+  const added = [];
+  transact('Add shading', (draft) => {
+    for (const shape of shapes) {
+      const found = findShape(draft, shape.id);
+      if (!found) continue;
+      const box = shapeBounds(found.shape);
+      const offX = dx || -box.width * 0.18, offY = dy || -box.height * 0.1;
+      const rings = shadeRings(found.shape, offX, offY);
+      if (!rings) continue;
+      const style = { fill: shade(found.shape.style.fill, 1 - amount), stroke: null, strokeWidth: 0 };
+      const parts = ringComponents(rings).map((part) => (part.length === 1
+        ? createPath(part[0], { closed: true }, style)
+        : createCompound(part.map((points) => ({ points, closed: true })), style)));
+      parts.forEach((part) => { part.name = `${found.shape.name || 'Shape'} shade`; });
+      const shadeLayer = layerId && draft.layers.find((layer) => layer.id === layerId);
+      if (shadeLayer) shadeLayer.shapes.push(...parts);
+      else found.siblings.splice(found.shapeIndex + 1, 0, ...parts);
+      added.push(...parts.map((part) => part.id));
+    }
+  });
+  if (!added.length) { statusText.value = 'Shade: nothing to shade'; return false; }
+  selection.value = added;
+  statusText.value = 'Shading added';
+  return true;
+}
+
+/** Draw Inside: new shapes are clipped to the target object until the mode is turned off. */
+export const drawInsideTarget = stateOf(null);
+
+export function toggleDrawInside() {
+  if (drawInsideTarget.peek()) {
+    drawInsideTarget.value = null;
+    statusText.value = 'Draw Inside off';
+    return false;
+  }
+  const ids = selection.peek();
+  const found = ids.length === 1 ? findShape(doc.peek(), ids[0]) : null;
+  if (!found || !['path', 'rect', 'ellipse', 'compound'].includes(found.shape.kind) && found.shape.clip !== true) {
+    statusText.value = 'Draw Inside: select one shape or clipping group first';
+    return false;
+  }
+  drawInsideTarget.value = ids[0];
+  statusText.value = 'Draw Inside on — new shapes are clipped to the selected object';
+  return true;
+}
+
+function addShapeInside(shape) {
+  const targetId = drawInsideTarget.peek();
+  const found = findShape(doc.peek(), targetId);
+  if (!found) { drawInsideTarget.value = null; return false; }
+  let groupId = targetId;
+  transact(`Draw inside`, (draft) => {
+    const target = findShape(draft, targetId);
+    if (target.shape.kind === 'group' && target.shape.clip === true) {
+      target.shape.children.splice(target.shape.children.length - 1, 0, shape);
+      return;
+    }
+    const mask = structuredClone(target.shape);
+    mask.id = nextId(mask.kind);
+    mask.name = `${target.shape.name || 'Shape'} mask`;
+    mask.style = { ...mask.style, fill: null, fillGradient: null, stroke: null, strokeWidth: 0 };
+    groupId = nextId('group');
+    target.siblings.splice(target.shapeIndex, 1, {
+      id: groupId, kind: 'group', name: 'Draw inside', visible: true, locked: false, clip: true, children: [target.shape, shape, mask],
+    });
+  });
+  drawInsideTarget.value = groupId;
+  selection.value = [shape.id];
+  statusText.value = `${shape.name} drawn inside`;
+  return true;
 }

@@ -285,6 +285,16 @@ function renderEditor() {
       <section class="contextual-taskbar" id="contextual-taskbar" aria-label="Contextual actions">
         <div class="contextual-summary" id="contextual-summary" aria-live="polite">Selection Tool · Choose an object to see actions</div>
         <div class="contextual-actions" id="contextual-actions"></div>
+        <div class="brush-options" id="brush-options" hidden aria-label="Drawing options">
+          <label class="brush-option" id="brush-width-option">Width <input id="opt-width" class="compact-number" type="number" min="0.5" max="200" step="0.5" value="5" /></label>
+          <label class="brush-option">Smoothing <input id="opt-smoothing" type="range" min="0" max="100" value="35" /><output id="opt-smoothing-out">35</output></label>
+          <label class="brush-option">Taper <select id="opt-taper" class="compact-select"><option value="none">None</option><option value="both">Both ends</option><option value="start">Start</option><option value="end">End</option></select></label>
+          <label class="brush-option">Length <input id="opt-taper-length" type="range" min="5" max="50" value="30" /></label>
+          <label class="brush-option"><input id="opt-pressure" type="checkbox" checked /> Pen pressure</label>
+          <button type="button" class="brush-command" data-brush-command="draw-inside" id="opt-draw-inside" aria-pressed="false">Draw inside</button>
+          <button type="button" class="brush-command" data-brush-command="outline-stroke">Outline stroke</button>
+          <button type="button" class="brush-command" data-brush-command="shade">Shade</button>
+        </div>
       </section>
       <main class="workspace">
         <aside class="tool-rail" aria-label="Illustration tools">
@@ -602,11 +612,26 @@ function renderEditor() {
     const action = event.target.closest('[data-context-command]');
     if (action && !action.disabled) runCommand(action.dataset.contextCommand);
   });
+  document.querySelector('#brush-options').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-brush-command]');
+    if (button) { runCommand(button.dataset.brushCommand); scheduleRender(); }
+  });
+  const optionBindings = [
+    ['#opt-width', 'input', (el) => ({ width: Math.max(0.5, Number(el.value) || 5) })],
+    ['#opt-smoothing', 'input', (el) => ({ smoothing: Number(el.value) })],
+    ['#opt-taper', 'change', (el) => ({ taper: el.value })],
+    ['#opt-taper-length', 'input', (el) => ({ taperAmount: Number(el.value) / 100 })],
+    ['#opt-pressure', 'change', (el) => ({ pressure: el.checked })],
+  ];
+  for (const [selector, eventName, patch] of optionBindings) {
+    const el = document.querySelector(selector);
+    el.addEventListener(eventName, () => { store.setDrawingOptions(patch(el)); scheduleRender(); });
+  }
 
   const menuItems = {
     File: [['New', 'new'], ['Open JSON…', 'open'], ['Import SVG…', 'open-svg'], ['Save JSON', 'save'], ['Export SVG', 'svg'], ['Export PNG (1×)', 'png']],
     Edit: [['Undo', 'undo'], ['Redo', 'redo'], ['Cut', 'cut'], ['Copy', 'copy'], ['Paste', 'paste'], ['Paste in front', 'paste-front'], ['Paste in back', 'paste-back'], ['Paste in place', 'paste-place'], ['Select all', 'select-all'], ['Deselect', 'deselect'], ['Duplicate', 'duplicate'], ['Delete', 'delete']],
-    Object: [['Group', 'group'], ['Ungroup', 'ungroup'], ['Bring to front', 'front'], ['Bring forward', 'forward'], ['Send backward', 'backward'], ['Send to back', 'back'], ['Hide', 'hide'], ['Show all', 'show-all'], ['Rotate 90°', 'rotate-90'], ['Flip horizontal', 'flip-horizontal'], ['Flip vertical', 'flip-vertical'], ['Align left', 'align-left'], ['Center horizontally', 'align-center-x'], ['Align right', 'align-right'], ['Align top', 'align-top'], ['Center vertically', 'align-center-y'], ['Align bottom', 'align-bottom'], ['Distribute horizontally', 'distribute-x'], ['Distribute vertically', 'distribute-y']],
+    Object: [['Group', 'group'], ['Ungroup', 'ungroup'], ['Outline stroke', 'outline-stroke'], ['Add shading', 'shade'], ['Draw inside', 'draw-inside'], ['Bring to front', 'front'], ['Bring forward', 'forward'], ['Send backward', 'backward'], ['Send to back', 'back'], ['Hide', 'hide'], ['Show all', 'show-all'], ['Rotate 90°', 'rotate-90'], ['Flip horizontal', 'flip-horizontal'], ['Flip vertical', 'flip-vertical'], ['Align left', 'align-left'], ['Center horizontally', 'align-center-x'], ['Align right', 'align-right'], ['Align top', 'align-top'], ['Center vertically', 'align-center-y'], ['Align bottom', 'align-bottom'], ['Distribute horizontally', 'distribute-x'], ['Distribute vertically', 'distribute-y']],
     Type: [['Create text', 'unsupported-type']],
     Select: [['Select all', 'select-all'], ['Deselect', 'deselect']],
     Effect: [['Effects are not available for current geometry model', 'noop']],
@@ -635,6 +660,9 @@ function renderEditor() {
       case 'duplicate': store.duplicateSelected(); break;
       case 'group': store.groupSelected(); break;
       case 'ungroup': store.ungroupSelected(); break;
+      case 'outline-stroke': store.outlineSelectedStrokes(); break;
+      case 'shade': store.shadeSelected(); break;
+      case 'draw-inside': store.toggleDrawInside(); break;
       case 'smooth': store.smoothSelectedPaths(); break;
       case 'default-colors': store.patchSelectedStyle({ fill: '#4f8ef7', stroke: '#1e3a8a' }); break;
       case 'swap-colors': store.swapSelectedFillStroke(); break;
@@ -1260,6 +1288,26 @@ function updatePanels() {
   contextualSummary.textContent = selected.length
     ? `${selected.length} ${selected.length === 1 ? 'object' : 'objects'} selected · ${selectionDescriptor({ selectionCount: selected.length, selectedKinds })}`
     : `${activeToolName} · Select artwork to see object actions`;
+  const brushOptions = document.querySelector('#brush-options');
+  const drawing = ['pencil', 'brush'].includes(store.activeTool.peek());
+  brushOptions.hidden = !drawing && !store.drawInsideTarget.peek();
+  if (!brushOptions.hidden) {
+    const options = store.drawingOptions.peek();
+    const sync = (selector, value, prop = 'value') => {
+      const el = document.querySelector(selector);
+      if (document.activeElement !== el && el[prop] !== value) el[prop] = value;
+    };
+    sync('#opt-width', String(options.width));
+    sync('#opt-smoothing', String(options.smoothing));
+    sync('#opt-taper', options.taper);
+    sync('#opt-taper-length', String(Math.round(options.taperAmount * 100)));
+    sync('#opt-pressure', options.pressure, 'checked');
+    document.querySelector('#opt-smoothing-out').textContent = String(options.smoothing);
+    document.querySelector('#brush-width-option').hidden = store.activeTool.peek() !== 'brush';
+    const inside = document.querySelector('#opt-draw-inside');
+    inside.setAttribute('aria-pressed', String(Boolean(store.drawInsideTarget.peek())));
+    inside.classList.toggle('active', Boolean(store.drawInsideTarget.peek()));
+  }
   // Rebuild the action strip only when the model changes; rebuilding it on
   // every frame swallowed in-flight clicks and destroyed keyboard focus.
   const actionsHtml = actions.map(({ id, label, enabled, reason }) =>

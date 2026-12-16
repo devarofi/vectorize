@@ -18,6 +18,8 @@ export function createEditorTestContext() {
   store.resizePreview.value = null;
   store.rotationPreview.value = null;
   store.isGesturing.value = false;
+  store.setDrawingOptions({ smoothing: 0, taper: 'none', taperAmount: 0.3, pressure: true, width: 5 });
+  store.drawInsideTarget.value = null;
 
   return {
     store,

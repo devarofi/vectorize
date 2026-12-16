@@ -22,10 +22,10 @@ export function widthAt(stops, base, t) {
   return a.width + (b.width - a.width) * ((t - a.t) / (b.t - a.t || 1));
 }
 
-/** SVG path data of the stroked area of `shape` (needs geometry.widths). */
-export function widthOutline(shape) {
-  const { points, closed, widths } = shape.geometry;
-  const samples = lengthSamples(points, closed);
+/** Left/right edge points of the stroked area of a path shape. */
+export function widthEdges(shape, step = 3) {
+  const { points, closed, widths = [] } = shape.geometry;
+  const samples = lengthSamples(points, closed, step);
   const count = samples.length;
   const left = [], right = [];
   samples.forEach((p, i) => {
@@ -37,6 +37,12 @@ export function widthOutline(shape) {
     left.push({ x: p.x + nx, y: p.y + ny });
     right.push({ x: p.x - nx, y: p.y - ny });
   });
+  return { left, right, closed };
+}
+
+/** SVG path data of the stroked area of `shape` (needs geometry.widths). */
+export function widthOutline(shape) {
+  const { left, right, closed } = widthEdges(shape);
   const line = (list) => list.map((p, i) => `${i ? 'L' : 'M'} ${fmt(p.x)} ${fmt(p.y)}`).join(' ');
   if (closed) return `${line(left)} Z ${line(right.reverse())} Z`;
   return `${line([...left, ...right.reverse()])} Z`;
