@@ -237,3 +237,26 @@
 .asset-grid button:hover { border-color: var(--ui-accent); background: #303030; }
 .asset-thumb { width: 30px; height: 24px; border-color: #d6d6d6; }
 .asset-star { color: #d6d6d6; }
+
+/* ---- Menus, command palette, leftovers ------------------------------------- */
+.menu-popover {
+  min-width: 240px; padding: 4px 0; border: 1px solid #1a1a1a; border-radius: 3px;
+  background: #383838; box-shadow: 0 6px 18px rgba(0,0,0,.55);
+}
+.menu-item { padding: 5px 24px 5px 26px; border-radius: 0; color: var(--ui-text); font-size: 12px; }
+.menu-item:hover, .menu-item:focus-visible { color: #fff; background: var(--ui-accent); outline: 0; }
+.menu-item:disabled { color: #777; background: transparent; }
+.menu-item[aria-checked="true"] { position: relative; }
+.menu-item[aria-checked="true"]::after { content: none; }
+.menu-item[aria-checked="true"]::before { content: '✓'; position: absolute; left: 8px; color: currentColor; }
+.menu-separator { margin: 4px 0; background: #2a2a2a; border-bottom: 1px solid #444; height: 0; }
+.command-palette-backdrop { background: rgba(0,0,0,.35); }
+.command-palette { background: #383838; border: 1px solid #1a1a1a; border-radius: 3px; box-shadow: 0 8px 28px rgba(0,0,0,.6); color: var(--ui-text); }
+.command-palette input { border-bottom: 1px solid #1a1a1a; background: var(--ui-field); color: var(--ui-text); font-size: 13px; }
+.command-palette-item { border-radius: 0; font-size: 12px; }
+.command-palette-item:hover, .command-palette-item.active { background: var(--ui-accent); }
+.command-palette-empty { color: var(--ui-text-dim); }
+kbd { border-color: var(--ui-line); border-radius: 2px; color: var(--ui-text-dim); background: var(--ui-field); }
+.app-shell, .not-found { background: var(--ui-bg-deep); color: var(--ui-text); font-family: var(--ui-font); }
+.color-field input { border-color: var(--ui-line); border-radius: 2px; background: var(--ui-field); }
+.ui-button.primary { background: #1473e6; border-color: #1473e6; color: #fff; }
