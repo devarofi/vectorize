@@ -7,6 +7,7 @@
  */
 
 import { nextId } from './id.js';
+import { validEffects } from './effects.js';
 import { round } from '../utils/format.js';
 import { boxFromCorners, unionAll } from '../utils/geometry.js';
 import { glyphCorners, layoutText, needsLayout } from './textLayout.js';
@@ -527,6 +528,7 @@ export function validateDocument(value) {
         !finite(style.strokeMiterLimit ?? 10) || (style.strokeMiterLimit ?? 10) < 1 ||
         !['center', 'inside', 'outside'].includes(style.strokeAlign || 'center') ||
         !['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'color-burn', 'difference', 'exclusion'].includes(style.blendMode || 'normal') ||
+        !validEffects(style) ||
         (style.strokeDasharray != null && (typeof style.strokeDasharray !== 'string' || !/^[0-9. ]+$/.test(style.strokeDasharray)))) throw new TypeError('Invalid shape appearance');
     const gradient = style.fillGradient;
     if (gradient != null && (!['linear', 'radial'].includes(gradient.type) || !finite(gradient.angle) ||

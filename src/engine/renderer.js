@@ -14,6 +14,7 @@
 import { artboardsOf, findShape, shapeBounds } from '../core/document.js';
 import { renderableShape, shapeToPath } from '../core/freeform.js';
 import { widthOutline } from '../core/widthProfile.js';
+import { filterCss } from '../core/effects.js';
 import { meshFacets } from '../core/mesh.js';
 import { layoutText, needsLayout } from '../core/textLayout.js';
 import { worldHandleAnchors } from '../core/hitTest.js';
@@ -232,7 +233,7 @@ export class SvgRenderer {
       'marker-end': 'none',
       'stroke-dasharray': s.strokeDasharray || 'none',
       'fill-rule': shape.kind === 'compound' ? 'evenodd' : 'nonzero',
-      style: s.blendMode && s.blendMode !== 'normal' ? `mix-blend-mode:${s.blendMode}` : '',
+      style: (s.blendMode && s.blendMode !== 'normal' ? `mix-blend-mode:${s.blendMode};` : '') + filterCss(s),
     };
   }
 
@@ -383,7 +384,7 @@ export class SvgRenderer {
       const groupStyle = shape.style || {};
       const groupOpacity = (Number.isFinite(groupStyle.opacity) ? groupStyle.opacity : 1) * (dimmed ? 0.25 : 1);
       const groupBlend = groupStyle.blendMode && groupStyle.blendMode !== 'normal' ? `mix-blend-mode:${groupStyle.blendMode};` : '';
-      const groupCss = groupBlend + (groupStyle.isolateBlending ? 'isolation:isolate;' : '');
+      const groupCss = groupBlend + (groupStyle.isolateBlending ? 'isolation:isolate;' : '') + filterCss(groupStyle);
       const signature = JSON.stringify([shape.visible, transform, isClip, dimmed, groupOpacity, groupCss]);
       if (signature !== entry.sig) {
         entry.sig = signature;

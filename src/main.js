@@ -415,6 +415,14 @@ function renderEditor() {
               <div class="section-heading"><h3>Transparency</h3></div>
               <div class="property-row"><span>Opacity</span><span id="opacity-summary" class="muted">100%</span></div>
               <div class="property-row"><label for="prop-blend">Blend mode</label><select id="prop-blend" class="compact-select"><option value="normal">Normal</option><option value="multiply">Multiply</option><option value="screen">Screen</option><option value="overlay">Overlay</option><option value="darken">Darken</option><option value="lighten">Lighten</option><option value="color-dodge">Color Dodge</option><option value="color-burn">Color Burn</option><option value="difference">Difference</option><option value="exclusion">Exclusion</option><option value="mixed" disabled>Mixed</option></select></div>
+              <div class="property-row"><label for="prop-blur">Blur / feather (px)</label><input id="prop-blur" class="compact-number" type="number" min="0" max="500" step="0.5" value="0" /></div>
+              <div class="transform-grid shadow-grid" aria-label="Drop shadow">
+                <label class="property-field"><span>Sh X</span><input id="prop-shadow-x" type="number" step="1" value="0" /></label>
+                <label class="property-field"><span>Sh Y</span><input id="prop-shadow-y" type="number" step="1" value="0" /></label>
+                <label class="property-field"><span>Blur</span><input id="prop-shadow-blur" type="number" min="0" step="1" value="0" /></label>
+                <label class="property-field"><span>Opac.</span><input id="prop-shadow-opacity" type="number" min="0" max="100" step="5" value="50" /></label>
+                <label class="property-field"><span>Color</span><input id="prop-shadow-color" type="color" value="#000000" /></label>
+              </div>
               <div class="property-row"><label for="prop-isolate">Isolate blending</label><input id="prop-isolate" type="checkbox" title="Blend the group's contents only with each other (groups)" /></div>
             </section>
 
@@ -959,6 +967,24 @@ function renderEditor() {
     store.patchSelectedStyle({ opacity: Math.max(0, Math.min(100, value)) / 100 });
     scheduleRender();
   });
+  document.querySelector('#prop-blur').addEventListener('change', (event) => {
+    const value = Number(event.target.value);
+    if (!Number.isFinite(value) || value < 0) return;
+    store.patchSelectedStyle({ blur: Math.min(500, value) });
+    scheduleRender();
+  });
+  const commitShadow = () => {
+    const num = (id, fallback = 0) => { const v = Number(document.querySelector(id).value); return Number.isFinite(v) ? v : fallback; };
+    const shadow = {
+      dx: num('#prop-shadow-x'), dy: num('#prop-shadow-y'), blur: Math.max(0, num('#prop-shadow-blur')),
+      color: document.querySelector('#prop-shadow-color').value, opacity: Math.min(1, Math.max(0, num('#prop-shadow-opacity', 50) / 100)),
+    };
+    store.patchSelectedStyle({ shadow: shadow.dx || shadow.dy || shadow.blur ? shadow : null });
+    scheduleRender();
+  };
+  for (const id of ['#prop-shadow-x', '#prop-shadow-y', '#prop-shadow-blur', '#prop-shadow-opacity', '#prop-shadow-color']) {
+    document.querySelector(id).addEventListener('change', commitShadow);
+  }
   document.querySelector('#prop-rotation').addEventListener('change', (event) => {
     if (event.target.value.trim() === '') return;
     const value = Number(event.target.value);
@@ -1430,7 +1456,7 @@ function updatePanels() {
   gate('[data-action="release-clipping"]', releaseClipReady);
 
   const leafShapes = shapes.flatMap(function leaves(shape) { return shape.kind === 'group' ? (shape.children || []).flatMap(leaves) : [shape]; });
-  const GROUP_DEFAULTS = { opacity: 1, blendMode: 'normal', isolateBlending: false };
+  const GROUP_DEFAULTS = { opacity: 1, blendMode: 'normal', isolateBlending: false, blur: 0, shadow: null };
   const uniform = (key) => {
     if (!shapes.length) return null;
     const groupLevel = key in GROUP_DEFAULTS;
@@ -1482,6 +1508,17 @@ function updatePanels() {
   setSelect('#prop-linecap', 'strokeLinecap', 'butt');
   setSelect('#prop-linejoin', 'strokeLinejoin', 'miter');
   setSelect('#prop-blend', 'blendMode', 'normal');
+  {
+    const blur = uniform('blur');
+    setField('#prop-blur', blur === '__mixed__' ? '' : numberText(blur ?? 0));
+    const first = shapes[0]?.style?.shadow || {};
+    setField('#prop-shadow-x', numberText(first.dx ?? 0));
+    setField('#prop-shadow-y', numberText(first.dy ?? 0));
+    setField('#prop-shadow-blur', numberText(first.blur ?? 0));
+    setField('#prop-shadow-opacity', numberText((first.opacity ?? 0.5) * 100));
+    const color = document.querySelector('#prop-shadow-color');
+    if (document.activeElement !== color) color.value = first.color || '#000000';
+  }
   setSelect('#prop-stroke-align', 'strokeAlign', 'center');
   setSelect('#prop-arrow-start', 'strokeArrowStart', 'none');
   setSelect('#prop-arrow-end', 'strokeArrowEnd', 'none');
