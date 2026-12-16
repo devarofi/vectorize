@@ -71,8 +71,8 @@ test.describe('fill and stroke colours', () => {
     await page.mouse.move(700, 500);
     await expect(page.locator('#prop-opacity')).toBeEnabled();
     await page.locator('#stroke-color').fill('#ff00ff');
-    const strokes = await page.evaluate(() => [...document.querySelectorAll('#editor-canvas g.scene [data-id]')].filter((n) => n.tagName !== 'g').map((n) => n.getAttribute('stroke')));
-    expect(strokes.length).toBeGreaterThanOrEqual(2);
-    expect(new Set(strokes)).toEqual(new Set(['#ff00ff']));
+    const strokes = () => page.evaluate(() => [...document.querySelectorAll('#editor-canvas g.scene [data-id]')].filter((n) => n.tagName !== 'g').map((n) => n.getAttribute('stroke')));
+    await expect.poll(async () => [...new Set(await strokes())]).toEqual(['#ff00ff']);
+    expect((await strokes()).length).toBeGreaterThanOrEqual(2);
   });
 });
