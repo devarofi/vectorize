@@ -9,7 +9,7 @@
  * The store never sees PointerEvent objects.
  */
 
-import { findShape, shapeBounds, translateShape } from '../core/document.js';
+import { findShape, shapeBounds, translateShape, artboardsOf } from '../core/document.js';
 import { createRect, createEllipse, createLine, createPath, createText, rectFromDrag } from '../core/document.js';
 import { pointInRings, shapeToRings } from '../core/booleans.js';
 import { regionKeyOf } from '../core/regions.js';
@@ -215,7 +215,10 @@ export class InteractionController {
         }
         return out;
       };
-      gesture.magnetTargets = doc.layers.filter((layer) => layer.visible).flatMap((layer) => collect(layer.shapes, false, []));
+      gesture.magnetTargets = [
+        ...artboardsOf(doc).map((a) => ({ x: a.x, y: a.y, width: a.width, height: a.height })),
+        ...doc.layers.filter((layer) => layer.visible).flatMap((layer) => collect(layer.shapes, false, [])),
+      ];
     }
     const scale = store.viewport.peek().scale || 1;
     const result = magnetMove(gesture.magnetBox, constrained, gesture.magnetTargets, 8 / scale);
@@ -464,11 +467,11 @@ export class InteractionController {
       // selection, an already-selected object becomes the key object.
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey) {
         if (selIds.includes(hit.id)) {
+          // Becomes the key object, and the same press may still start a
+          // (magnet) drag of the selection.
           store.setKeyObject(hit.id);
           this.renderer.render();
-          return;
-        }
-        if (selIds.length) {
+        } else if (selIds.length) {
           store.select([...selIds, hit.id]);
           this.renderer.render();
           return;
@@ -680,7 +683,7 @@ export class InteractionController {
       }
       case 'move': {
         const p = this.#snap(this.#world(e), g.profile);
-        const { x: dx, y: dy } = this.#constrainMove(g, p, e.shiftKey, e.ctrlKey || e.metaKey);
+        const { x: dx, y: dy } = this.#constrainMove(g, p, e.shiftKey, store.snapToObjects.peek() !== (e.ctrlKey || e.metaKey));
         if (Math.abs(dx) + Math.abs(dy) > 1e-9) g.moved = true;
         const vp = store.viewport.peek();
         this.#queuePreview(g.ids, dx * vp.scale, dy * vp.scale);
@@ -881,7 +884,7 @@ export class InteractionController {
           break;
         }
         const p = this.#snap(this.#world(e), g.profile);
-        const { x: dx, y: dy } = this.#constrainMove(g, p, e.shiftKey, e.ctrlKey || e.metaKey);
+        const { x: dx, y: dy } = this.#constrainMove(g, p, e.shiftKey, store.snapToObjects.peek() !== (e.ctrlKey || e.metaKey));
         this._pendingPreview = null; // drop queued frames; commit is final
         this.renderer.hideGuides?.();
         let copies = null;

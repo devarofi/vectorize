@@ -31,3 +31,25 @@ test.describe('magnet snapping while dragging', () => {
     expect((await geometry(page, moving)).x).toBeCloseTo(316, 0);
   });
 });
+
+test.describe('persistent snap to objects', () => {
+  test('View > Snap to objects attaches without the key, and Ctrl then bypasses it', async ({ page }) => {
+    await open(page);
+    await add(page, "model.createRect(400,100,100,100,{fill:'#aaa'})");
+    const moving = await add(page, "model.createRect(100,100,80,80,{fill:'#e2574c'})");
+    await page.locator('[data-menu="View"]').click();
+    await page.locator('[data-command="snap-objects"]').click();
+    await drag(page, [140, 140], [140 + 216, 140]);
+    expect((await geometry(page, moving)).x + 80).toBeCloseTo(400, 5);
+    await page.locator('#undo').click();
+    await drag(page, [140, 140], [140 + 216, 140], 'Control');
+    expect((await geometry(page, moving)).x).toBeCloseTo(316, 0);
+  });
+
+  test('objects also attach to the artboard edges', async ({ page }) => {
+    await open(page);
+    const moving = await add(page, "model.createRect(100,100,80,80,{fill:'#e2574c'})");
+    await drag(page, [140, 140], [140 - 96, 140], 'Control'); // left edge ends at 4 -> artboard left (0)
+    expect((await geometry(page, moving)).x).toBeCloseTo(0, 5);
+  });
+});

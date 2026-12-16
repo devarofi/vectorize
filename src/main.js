@@ -611,7 +611,7 @@ function renderEditor() {
     Select: [['Select all', 'select-all'], ['Deselect', 'deselect']],
     Effect: [['Effects are not available for current geometry model', 'noop']],
     // A '---*' command paints a separator instead of an item.
-    View: [['Fit artboard', 'fit'], ['Zoom in', 'zoom-in'], ['Zoom out', 'zoom-out'], ['---1', '---'], ['High-contrast chrome', 'contrast-cycle'], ['Artboard background…', 'artboard-background']],
+    View: [['Fit artboard', 'fit'], ['Zoom in', 'zoom-in'], ['Zoom out', 'zoom-out'], ['---1', '---'], ['Snap to objects', 'snap-objects'], ['High-contrast chrome', 'contrast-cycle'], ['Artboard background…', 'artboard-background']],
     Window: [['Properties panel', 'panel-properties'], ['Layers panel', 'panel-layers'], ['Assets panel', 'panel-assets']],
     Help: [['Keyboard shortcuts', 'shortcuts'], ['Feature support', 'support']],
   };
@@ -685,6 +685,7 @@ function renderEditor() {
       case 'fit': store.resetView(); break;
       case 'zoom-in': store.zoom(1.25); break;
       case 'zoom-out': store.zoom(0.8); break;
+      case 'snap-objects': store.snapToObjects.value = !store.snapToObjects.peek(); store.statusText.value = store.snapToObjects.peek() ? 'Snap to objects on (hold Ctrl/Cmd to bypass)' : 'Snap to objects off (hold Ctrl/Cmd to snap)'; break;
       case 'contrast-cycle': applyChromeContrast(nextChromeContrast()); break;
       case 'contrast-auto': applyChromeContrast('auto'); break;
       case 'contrast-high': applyChromeContrast('high'); break;
@@ -789,6 +790,7 @@ function renderEditor() {
       menuPopover.style.top = `${button.offsetTop + button.offsetHeight}px`;
       // Stateful entries show their current value instead of a checkmark.
       const contrastOn = getChromeContrast() === 'high' || (getChromeContrast() === 'auto' && isHighChromeContrast());
+      menuPopover.querySelector('[data-command="snap-objects"]')?.setAttribute('aria-checked', String(store.snapToObjects.peek()));
       menuPopover.querySelector('[data-command="contrast-cycle"]')?.setAttribute('aria-checked', String(contrastOn));
       menuPopover.querySelector('[data-command="artboard-background"]')?.setAttribute('aria-checked', String(store.artboardBackground.peek() !== '#ffffff'));
       for (const item of menuPopover.querySelectorAll('[data-command]')) {

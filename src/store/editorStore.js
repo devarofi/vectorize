@@ -137,6 +137,9 @@ function loadArtboardBackground() {
  * artwork: never serialised and never in history — but a backdrop close to the
  * artwork colour would erase it, so this stays user-controlled.
  */
+/** Persistent magnet: drags attach to other objects without holding a key. */
+export const snapToObjects = stateOf(false);
+
 export const artboardBackground = stateOf(loadArtboardBackground());
 
 /** Paint the artboard; empty input restores the default white. */
