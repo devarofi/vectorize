@@ -946,15 +946,24 @@ export function groupSelected(name = 'Group') {
 /** Ungroup selected group nodes, preserving their stacking order. */
 export function ungroupSelected() {
   const ids = selection.peek();
-  const groups = ids.map((id) => findShape(doc.peek(), id)).filter((item) => item?.shape.kind === 'group');
-  if (!groups.length) return false;
+  const releasable = (item) => item && (item.shape.kind === 'group' || item.shape.kind === 'compound');
+  const targets = ids.map((id) => findShape(doc.peek(), id)).filter(releasable);
+  if (!targets.length) return false;
   const restored = [];
   transact('Ungroup objects', (draft) => {
     for (const id of ids) {
       const found = findShape(draft, id);
-      if (!found || found.shape.kind !== 'group') continue;
+      if (!releasable(found)) continue;
       const index = found.shapeIndex;
-      const children = found.shape.children;
+      // A group gives back its children; a compound path (e.g. a Pathfinder
+      // result) is split into its separate sub-paths.
+      const children = found.shape.kind === 'group'
+        ? found.shape.children
+        : found.shape.geometry.subpaths.map((ring) => {
+          const path = createPath(ring.points, { closed: ring.closed }, { ...found.shape.style });
+          path.name = 'Compound element';
+          return path;
+        });
       found.siblings.splice(index, 1, ...children);
       restored.push(...children.map((child) => child.id));
     }
