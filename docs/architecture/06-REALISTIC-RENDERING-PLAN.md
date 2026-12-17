@@ -1,6 +1,6 @@
 # Realistic Rendering (Fur) — Gap Analysis and Plan
 
-> Status: **In progress** (2026-12-17). Each feature below ships as its own commit on `feat/realistic-fur`.
+> Status: **F1–F4 implemented** (2026-12-17), each as its own commit on `feat/realistic-fur`. Proof: rabbit redrawn with these commands.
 >
 > Driver: drawing a convincing rabbit (fur, soft shading, fuzzy edges) with Vectorize alone.
 
