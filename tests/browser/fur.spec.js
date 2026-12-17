@@ -15,3 +15,14 @@ test('Add fur covers a shape with clipped, tapered hairs in one undo step', asyn
   await page.keyboard.press('Control+z');
   expect(await editor(page, 'return store.doc.peek().layers.flatMap((l) => l.shapes).length;')).toBe(1);
 });
+
+test('soft shading and highlights are feathered multiply/screen shapes', async ({ page }) => {
+  await open(page);
+  const id = await add(page, "model.createRect(200,150,240,180,{fill:'#c9a27e',stroke:null,strokeWidth:0})");
+  await editor(page, 'store.select([arg]); store.shadeSelected({ feather: 10, amount: .3 }); store.select([arg]); store.shadeSelected({ mode: "highlight", feather: 8, amount: .2 });', id);
+  const shapes = await editor(page, 'return store.doc.peek().layers.flatMap((l) => l.shapes).map((s) => ({ n: s.name, b: s.style.blur, m: s.style.blendMode, f: s.style.fill }));');
+  const shade = shapes.find((s) => /shade/.test(s.n)), light = shapes.find((s) => /highlight/.test(s.n));
+  expect(shade).toMatchObject({ b: 10, m: 'multiply' });
+  expect(light).toMatchObject({ b: 8, m: 'screen' });
+  expect(light.f > shade.f).toBe(true);
+});

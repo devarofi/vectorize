@@ -2428,7 +2428,7 @@ const shade = (hex, factor) => {
 };
 
 /** Add a shadow crescent inside each selected filled shape (offset toward the lower right by default). */
-export function shadeSelected({ dx = 0, dy = 0, amount = 0.25, layerId = null } = {}) {
+export function shadeSelected({ dx = 0, dy = 0, amount = 0.25, layerId = null, mode = 'shade', feather = 0 } = {}) {
   const shapes = getSelectedShapes().filter((shape) => shape.kind !== 'group' && shape.kind !== 'text');
   if (!shapes.length) { statusText.value = 'Shade: select a filled shape'; return false; }
   const added = [];
@@ -2437,14 +2437,21 @@ export function shadeSelected({ dx = 0, dy = 0, amount = 0.25, layerId = null } 
       const found = findShape(draft, shape.id);
       if (!found) continue;
       const box = shapeBounds(found.shape);
-      const offX = dx || -box.width * 0.18, offY = dy || -box.height * 0.1;
+      // Highlights sit on the side opposite to where shade would fall.
+      const flip = mode === 'highlight' ? -1 : 1;
+      const offX = flip * (dx || -box.width * 0.18), offY = flip * (dy || -box.height * 0.1);
       const rings = shadeRings(found.shape, offX, offY);
       if (!rings) continue;
-      const style = { fill: shade(found.shape.style.fill, 1 - amount), stroke: null, strokeWidth: 0 };
+      const style = {
+        fill: mode === 'highlight' ? toneColor(found.shape.style.fill, Math.min(1, amount * 3)) : shade(found.shape.style.fill, 1 - amount),
+        stroke: null, strokeWidth: 0,
+        ...(feather > 0 ? { blur: feather } : {}),
+        ...(feather > 0 ? { blendMode: mode === 'highlight' ? 'screen' : 'multiply' } : {}),
+      };
       const parts = ringComponents(rings).map((part) => (part.length === 1
         ? createPath(part[0], { closed: true }, style)
         : createCompound(part.map((points) => ({ points, closed: true })), style)));
-      parts.forEach((part) => { part.name = `${found.shape.name || 'Shape'} shade`; });
+      parts.forEach((part) => { part.name = `${found.shape.name || 'Shape'} ${mode === 'highlight' ? 'highlight' : 'shade'}`; });
       const shadeLayer = layerId && draft.layers.find((layer) => layer.id === layerId);
       if (shadeLayer) shadeLayer.shapes.push(...parts);
       else found.siblings.splice(found.shapeIndex + 1, 0, ...parts);
