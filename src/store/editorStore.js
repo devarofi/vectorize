@@ -36,7 +36,8 @@ import { joinPaths, offsetRing, strokeOutline, flattenPathPoints } from '../core
 import { shapeToRings, combineRings, booleanOp, divideOperands, trimOperands, cropOperands, outlineSegments, interiorProbePoint, pointInRings, ringComponents } from '../core/booleans.js';
 import { autoSmooth, simplifyPoints, shapeToPath, flattenOutline, dissolveFaces, capsule, distanceToTrail, resample, trailTouchesRings } from '../core/freeform.js';
 import { detectRegions, regionKeyOf } from '../core/regions.js';
-import { outlineStroke, shadeRings } from '../core/strokeShaping.js';
+import { outlineStroke, shadeRings, widthStopsFor } from '../core/strokeShaping.js';
+import { generateHairs, toneColor } from '../core/fur.js';
 
 /* ------------------------------------------------------------------ */
 /* Reactive states                                                     */
@@ -2499,5 +2500,58 @@ function addShapeInside(shape) {
   drawInsideTarget.value = groupId;
   selection.value = [shape.id];
   statusText.value = `${shape.name} drawn inside`;
+  return true;
+}
+
+/* ------------------------------------------------------------------ */
+/* Fur                                                                  */
+/* ------------------------------------------------------------------ */
+
+export const furOptions = snapshotState({ count: 400, length: 24, width: 1.6, angle: 90, spread: 18, curl: 0.35, flow: 'uniform', seed: 1, tone: 0.35 });
+
+export function setFurOptions(patch) {
+  furOptions.value = { ...furOptions.peek(), ...patch };
+}
+
+/** Fill each selected shape with tapered hair strokes, clipped to its outline. */
+export function addFurToSelected(patch = null) {
+  if (patch) setFurOptions(patch);
+  const o = furOptions.peek();
+  const targets = getSelectedShapes().filter((shape) => ['path', 'rect', 'ellipse', 'compound'].includes(shape.kind));
+  if (!targets.length) { statusText.value = 'Add fur: select a filled shape'; return false; }
+  const made = [];
+  transact('Add fur', (draft) => {
+    targets.forEach((target, n) => {
+      const found = findShape(draft, target.id);
+      if (!found) return;
+      const base = found.shape.style.fill || '#cccccc';
+      const rings = shapeToRings(found.shape);
+      if (!rings.ok) return;
+      const hairs = generateHairs(rings.rings, { ...o, seed: o.seed + n });
+      if (!hairs.length) return;
+      const children = hairs.map((hair) => {
+        const pts = autoSmooth(hair.points, false);
+        const path = createPath(pts, { closed: false }, {
+          fill: null, stroke: toneColor(base, hair.tone * o.tone), strokeWidth: hair.width, strokeLinecap: 'round', strokeLinejoin: 'round',
+        });
+        const widths = widthStopsFor({ samples: hair.points, base: hair.width, taper: 'end', taperAmount: 0.9 });
+        if (widths) path.geometry.widths = widths;
+        path.name = 'Hair';
+        return path;
+      });
+      const mask = structuredClone(found.shape);
+      mask.id = nextId(mask.kind);
+      mask.name = `${found.shape.name || 'Shape'} mask`;
+      mask.style = { ...mask.style, fill: null, fillGradient: null, stroke: null, strokeWidth: 0 };
+      const groupId = nextId('group');
+      found.siblings.splice(found.shapeIndex + 1, 0, {
+        id: groupId, kind: 'group', name: 'Fur', visible: true, locked: false, clip: true, children: [...children, mask],
+      });
+      made.push(groupId);
+    });
+  });
+  if (!made.length) { statusText.value = 'Add fur: nothing to cover'; return false; }
+  selection.value = made;
+  statusText.value = 'Fur added';
   return true;
 }

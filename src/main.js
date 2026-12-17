@@ -434,6 +434,22 @@ function renderEditor() {
               <div class="property-row"><label for="prop-isolate">Isolate blending</label><input id="prop-isolate" type="checkbox" title="Blend the group's contents only with each other (groups)" /></div>
             </section>
 
+            <section class="panel-section selection-properties" id="fur-properties">
+              <div class="section-heading"><h3>Fur &amp; Edges</h3></div>
+              <div class="transform-grid fur-grid" aria-label="Fur">
+                <label class="property-field"><span>Count</span><input id="fur-count" type="number" min="10" max="4000" step="50" value="400" /></label>
+                <label class="property-field"><span>Length</span><input id="fur-length" type="number" min="2" max="300" step="2" value="24" /></label>
+                <label class="property-field"><span>Width</span><input id="fur-width" type="number" min="0.2" max="20" step="0.2" value="1.6" /></label>
+                <label class="property-field"><span>Angle</span><input id="fur-angle" type="number" min="-360" max="360" step="5" value="90" /></label>
+                <label class="property-field"><span>Spread</span><input id="fur-spread" type="number" min="0" max="180" step="2" value="18" /></label>
+                <label class="property-field"><span>Curl</span><input id="fur-curl" type="number" min="0" max="2" step="0.05" value="0.35" /></label>
+                <label class="property-field"><span>Tone</span><input id="fur-tone" type="number" min="0" max="1" step="0.05" value="0.35" /></label>
+                <label class="property-field"><span>Seed</span><input id="fur-seed" type="number" min="0" max="9999" step="1" value="1" /></label>
+              </div>
+              <div class="property-row"><label for="fur-flow">Flow</label><select id="fur-flow" class="compact-select"><option value="uniform">Uniform</option><option value="radial">Radial</option></select></div>
+              <div class="property-row"><button type="button" class="ui-button" id="fur-apply">Add fur</button></div>
+            </section>
+
             <section class="panel-section selection-properties" id="type-properties">
               <div class="section-heading"><h3>Character &amp; Paragraph</h3></div>
                             <div class="property-row"><label for="prop-type-content">Content</label><input id="prop-type-content" class="compact-select" type="text" maxlength="200" /></div>
@@ -651,7 +667,7 @@ function renderEditor() {
   const menuItems = {
     File: [['New', 'new'], ['Open JSON…', 'open'], ['Import SVG…', 'open-svg'], ['Save JSON', 'save'], ['Export SVG', 'svg'], ['Export PNG (1×)', 'png']],
     Edit: [['Undo', 'undo'], ['Redo', 'redo'], ['Cut', 'cut'], ['Copy', 'copy'], ['Paste', 'paste'], ['Paste in front', 'paste-front'], ['Paste in back', 'paste-back'], ['Paste in place', 'paste-place'], ['Select all', 'select-all'], ['Deselect', 'deselect'], ['Duplicate', 'duplicate'], ['Delete', 'delete']],
-    Object: [['Group', 'group'], ['Ungroup', 'ungroup'], ['Outline stroke', 'outline-stroke'], ['Add shading', 'shade'], ['Draw inside', 'draw-inside'], ['Bring to front', 'front'], ['Bring forward', 'forward'], ['Send backward', 'backward'], ['Send to back', 'back'], ['Hide', 'hide'], ['Show all', 'show-all'], ['Rotate 90°', 'rotate-90'], ['Flip horizontal', 'flip-horizontal'], ['Flip vertical', 'flip-vertical'], ['Align left', 'align-left'], ['Center horizontally', 'align-center-x'], ['Align right', 'align-right'], ['Align top', 'align-top'], ['Center vertically', 'align-center-y'], ['Align bottom', 'align-bottom'], ['Distribute horizontally', 'distribute-x'], ['Distribute vertically', 'distribute-y']],
+    Object: [['Group', 'group'], ['Ungroup', 'ungroup'], ['Outline stroke', 'outline-stroke'], ['Add shading', 'shade'], ['Add fur', 'add-fur'], ['Draw inside', 'draw-inside'], ['Bring to front', 'front'], ['Bring forward', 'forward'], ['Send backward', 'backward'], ['Send to back', 'back'], ['Hide', 'hide'], ['Show all', 'show-all'], ['Rotate 90°', 'rotate-90'], ['Flip horizontal', 'flip-horizontal'], ['Flip vertical', 'flip-vertical'], ['Align left', 'align-left'], ['Center horizontally', 'align-center-x'], ['Align right', 'align-right'], ['Align top', 'align-top'], ['Center vertically', 'align-center-y'], ['Align bottom', 'align-bottom'], ['Distribute horizontally', 'distribute-x'], ['Distribute vertically', 'distribute-y']],
     Type: [['Create text', 'unsupported-type']],
     Select: [['Select all', 'select-all'], ['Deselect', 'deselect']],
     Effect: [['Effects are not available for current geometry model', 'noop']],
@@ -682,6 +698,7 @@ function renderEditor() {
       case 'ungroup': store.ungroupSelected(); break;
       case 'outline-stroke': store.outlineSelectedStrokes(); break;
       case 'shade': store.shadeSelected(); break;
+      case 'add-fur': store.addFurToSelected(); break;
       case 'draw-inside': store.toggleDrawInside(); break;
       case 'smooth': store.smoothSelectedPaths(); break;
       case 'default-colors': store.patchSelectedStyle({ fill: '#4f8ef7', stroke: '#1e3a8a' }); break;
@@ -979,6 +996,15 @@ function renderEditor() {
     store.patchSelectedStyle({ opacity: Math.max(0, Math.min(100, value)) / 100 });
     scheduleRender();
   });
+  const furFields = { count: 'count', length: 'length', width: 'width', angle: 'angle', spread: 'spread', curl: 'curl', tone: 'tone', seed: 'seed' };
+  for (const [key, field] of Object.entries(furFields)) {
+    document.querySelector(`#fur-${key}`).addEventListener('change', (event) => {
+      const value = Number(event.target.value);
+      if (Number.isFinite(value)) store.setFurOptions({ [field]: value });
+    });
+  }
+  document.querySelector('#fur-flow').addEventListener('change', (event) => store.setFurOptions({ flow: event.target.value }));
+  document.querySelector('#fur-apply').addEventListener('click', () => store.addFurToSelected());
   document.querySelector('#prop-blur').addEventListener('change', (event) => {
     const value = Number(event.target.value);
     if (!Number.isFinite(value) || value < 0) return;
@@ -1378,6 +1404,7 @@ function updatePanels() {
   document.querySelector('#color-properties').hidden = selected.length === 0;
   document.querySelector('#gradient-properties').hidden = selected.length === 0;
   document.querySelector('#transparency-properties').hidden = selected.length === 0;
+  document.querySelector('#fur-properties').hidden = selected.length === 0;
   document.querySelector('#type-properties').hidden = selected.length === 0 || shapes[0]?.kind !== 'text';
   document.querySelector('#document-properties').hidden = selected.length > 0;
   const activePanelTab = document.querySelector('[data-panel-tab].active')?.dataset.panelTab;
