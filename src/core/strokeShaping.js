@@ -36,14 +36,14 @@ export function relax(points, passes = 1) {
 export const TAPER_MODES = ['none', 'both', 'start', 'end'];
 
 /** Width multiplier (0..1) at position t along the stroke for a taper mode. */
-export function taperFactor(t, mode = 'none', amount = 0.3) {
+export function taperFactor(t, mode = 'none', amount = 0.3, floor = 0.04) {
   if (mode === 'none') return 1;
   const length = Math.min(0.5, Math.max(0.02, amount));
   const ease = (x) => x * x * (3 - 2 * x); // smoothstep
   let factor = 1;
   if (mode === 'both' || mode === 'start') factor = Math.min(factor, ease(Math.min(1, t / length)));
   if (mode === 'both' || mode === 'end') factor = Math.min(factor, ease(Math.min(1, (1 - t) / length)));
-  return Math.max(0.04, factor);
+  return Math.max(floor, factor);
 }
 
 /** Pen pressure (0..1) to a width factor; 0.5 keeps the nominal width. */
@@ -59,6 +59,8 @@ export function widthStopsFor({ samples, base, taper = 'none', taperAmount = 0.3
   const lengths = [0];
   for (let i = 1; i < samples.length; i += 1) lengths.push(lengths[i - 1] + Math.hypot(samples[i].x - samples[i - 1].x, samples[i].y - samples[i - 1].y));
   const total = lengths.at(-1) || 1;
+  // Short strokes (nose, lower lids) keep a visible tip instead of fading away entirely.
+  const floor = total < base * 6 ? 0.3 : 0.04;
   const pressureAt = (t) => {
     const target = t * total;
     let i = 1;
@@ -71,7 +73,7 @@ export function widthStopsFor({ samples, base, taper = 'none', taperAmount = 0.3
   return Array.from({ length: stops + 1 }, (_, i) => {
     const t = i / stops;
     const p = pressured ? pressureFactor(pressureAt(t)) : 1;
-    return { t, width: Math.round(base * p * taperFactor(t, taper, taperAmount) * 100) / 100 };
+    return { t, width: Math.round(base * p * taperFactor(t, taper, taperAmount, floor) * 100) / 100 };
   });
 }
 

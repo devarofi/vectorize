@@ -32,7 +32,7 @@ test('pressure maps 0.5 to the nominal width', () => {
 });
 
 test('widthStopsFor returns null for a plain stroke and stops for taper or pressure', () => {
-  const flat = [0, 1, 2, 3].map((x) => ({ x: x * 10, y: 0, pressure: 0.5 }));
+  const flat = [0, 1, 2, 3].map((x) => ({ x: x * 30, y: 0, pressure: 0.5 }));
   assert.equal(widthStopsFor({ samples: flat, base: 6 }), null);
   assert.equal(widthStopsFor({ samples: flat, base: 6, usePressure: true }), null); // constant pressure (mouse)
   const tapered = widthStopsFor({ samples: flat, base: 6, taper: 'both' });
@@ -41,6 +41,12 @@ test('widthStopsFor returns null for a plain stroke and stops for taper or press
   const pen = flat.map((p, i) => ({ ...p, pressure: i / 3 }));
   const stops = widthStopsFor({ samples: pen, base: 6, usePressure: true });
   assert.ok(stops.at(-1).width > stops[0].width);
+});
+
+test('short strokes keep a visible tip when tapered', () => {
+  const short = [0, 1, 2, 3].map((x) => ({ x: x * 4, y: 0, pressure: 0.5 }));
+  const stops = widthStopsFor({ samples: short, base: 6, taper: 'both' });
+  assert.ok(stops[0].width >= 1.5);
 });
 
 test('outlineStroke makes a filled shape from a tapered stroke', () => {

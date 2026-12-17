@@ -338,12 +338,24 @@ export function movePathHandle(shapeId, index, handle, position, options) {
 }
 
 /** Patch the style of every selected shape (one undo step). */
-export const GROUP_STYLE_KEYS = new Set(['opacity', 'blendMode', 'isolateBlending']);
+export const GROUP_STYLE_KEYS = new Set(['opacity', 'blendMode', 'isolateBlending', 'blur', 'shadow']);
 
 export function patchSelectedStyle(patch) {
   setCurrentStyle(patch);
   const ids = selection.peek();
   if (!ids.length) return;
+  // Re-applying the values an object already has (e.g. a field that fires
+  // `change` twice) must not leave an empty undo step behind.
+  const unchanged = (node, top) => {
+    if (node.kind === 'group') {
+      const own = Object.entries(patch).filter(([key]) => GROUP_STYLE_KEYS.has(key));
+      return own.every(([key, value]) => JSON.stringify(node.style?.[key] ?? null) === JSON.stringify(value ?? null))
+        && (node.children || []).every((child) => unchanged(child, false));
+    }
+    const own = Object.entries(patch).filter(([key]) => top || !GROUP_STYLE_KEYS.has(key));
+    return own.every(([key, value]) => JSON.stringify(node.style?.[key] ?? null) === JSON.stringify(value ?? null));
+  };
+  if (ids.every((id) => { const found = findShape(doc.peek(), id); return found && unchanged(found.shape, true); })) return;
   transact('Update style', (draft) => {
     for (const id of ids) {
       const found = findShape(draft, id);

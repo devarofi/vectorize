@@ -11,6 +11,7 @@ import { renderableShape } from './freeform.js';
 import { arrowheadsOf, arrowMarkerMarkup } from './arrowheads.js';
 import { escapeHtml } from '../utils/html.js';
 import { widthOutline } from './widthProfile.js';
+import { filterCss } from './effects.js';
 import { meshFacets } from './mesh.js';
 import { layoutText, needsLayout } from './textLayout.js';
 
@@ -46,12 +47,13 @@ export function exportSvg(doc, frame = doc.artboards?.[0] || { x: 0, y: 0, width
         return `<g id="${id}" aria-label="${label}" clip-path="url(#${clipId})"><clipPath id="${clipId}">${renderNode({ ...mask, visible: true })}</clipPath>${children.slice(0, -1).map(renderNode).join('')}</g>`;
       }
       const gs = node.style || {};
-      const groupAttrs = `${Number.isFinite(gs.opacity) && gs.opacity !== 1 ? ` opacity="${gs.opacity}"` : ''}${(gs.blendMode && gs.blendMode !== 'normal') || gs.isolateBlending ? ` style="${gs.blendMode && gs.blendMode !== 'normal' ? `mix-blend-mode:${gs.blendMode};` : ''}${gs.isolateBlending ? 'isolation:isolate;' : ''}"` : ''}`;
+      const groupCss = `${gs.blendMode && gs.blendMode !== 'normal' ? `mix-blend-mode:${gs.blendMode};` : ''}${gs.isolateBlending ? 'isolation:isolate;' : ''}${filterCss(gs)}`;
+      const groupAttrs = `${Number.isFinite(gs.opacity) && gs.opacity !== 1 ? ` opacity="${gs.opacity}"` : ''}${groupCss ? ` style="${groupCss}"` : ''}`;
       return `<g id="${id}" aria-label="${label}"${groupAttrs}>${children.map(renderNode).join('')}</g>`;
     }
     const s = node.style || {};
     const fill = s.fillGradient ? `url(#${gradientId(node)})` : (s.fill || 'none');
-    const paint = `fill="${escapeHtml(fill)}" stroke="${escapeHtml(s.stroke || 'none')}" stroke-width="${Number(s.strokeWidth) || 0}" stroke-linecap="${s.strokeLinecap || 'butt'}" stroke-linejoin="${s.strokeLinejoin || 'miter'}" stroke-miterlimit="${Number(s.strokeMiterLimit ?? 10)}" stroke-dasharray="${s.strokeDasharray || 'none'}" opacity="${Number.isFinite(s.opacity) ? s.opacity : 1}" style="mix-blend-mode:${s.blendMode || 'normal'}"`;
+    const paint = `fill="${escapeHtml(fill)}" stroke="${escapeHtml(s.stroke || 'none')}" stroke-width="${Number(s.strokeWidth) || 0}" stroke-linecap="${s.strokeLinecap || 'butt'}" stroke-linejoin="${s.strokeLinejoin || 'miter'}" stroke-miterlimit="${Number(s.strokeMiterLimit ?? 10)}" stroke-dasharray="${s.strokeDasharray || 'none'}" opacity="${Number.isFinite(s.opacity) ? s.opacity : 1}" style="mix-blend-mode:${s.blendMode || 'normal'};${filterCss(s)}"`;
     const g = node.geometry;
     // Inside/outside stroke: a doubled stroke kept to one side by a clip or mask.
     const aligned = (draw, closed = true) => {
@@ -63,7 +65,7 @@ export function exportSvg(doc, frame = doc.artboards?.[0] || { x: 0, y: 0, width
       if (mode === 'inside') return `<clipPath id="${id}">${draw('clip-rule="evenodd"')}</clipPath>${draw(`${doubled} clip-path="url(#${id})"`)}`;
       const opacity = Number.isFinite(s.opacity) ? s.opacity : 1;
       const strokeOnly = `fill="none" stroke="${escapeHtml(s.stroke)}" stroke-width="${width * 2}" stroke-linecap="${s.strokeLinecap || 'butt'}" stroke-linejoin="${s.strokeLinejoin || 'miter'}" stroke-miterlimit="${Number(s.strokeMiterLimit ?? 10)}" stroke-dasharray="${s.strokeDasharray || 'none'}" mask="url(#${id})"`;
-      return `<mask id="${id}" maskUnits="userSpaceOnUse" x="-100000" y="-100000" width="200000" height="200000"><rect x="-100000" y="-100000" width="200000" height="200000" fill="#fff"/>${draw('fill="#000" stroke="none"')}</mask><g opacity="${opacity}" style="mix-blend-mode:${s.blendMode || 'normal'}">${draw(`fill="${escapeHtml(fill)}" stroke="none"`)}${draw(strokeOnly)}</g>`;
+      return `<mask id="${id}" maskUnits="userSpaceOnUse" x="-100000" y="-100000" width="200000" height="200000"><rect x="-100000" y="-100000" width="200000" height="200000" fill="#fff"/>${draw('fill="#000" stroke="none"')}</mask><g opacity="${opacity}" style="mix-blend-mode:${s.blendMode || 'normal'};${filterCss(s)}">${draw(`fill="${escapeHtml(fill)}" stroke="none"`)}${draw(strokeOnly)}</g>`;
     };
     if (node.kind === 'rect') return aligned((p) => `<rect x="${g.x}" y="${g.y}" width="${g.width}" height="${g.height}" rx="${g.rx || 0}" ry="${g.ry || 0}" ${p}/>`);
     if (node.kind === 'ellipse') {
@@ -86,7 +88,7 @@ export function exportSvg(doc, frame = doc.artboards?.[0] || { x: 0, y: 0, width
       for (let i = 1; i < g.points.length; i++) append(g.points[i - 1], g.points[i]);
       if (g.closed && g.points.length > 1) { append(g.points.at(-1), g.points[0]); d += ' Z'; }
       if (g.widths?.length) {
-        return `<g opacity="${Number.isFinite(s.opacity) ? s.opacity : 1}" style="mix-blend-mode:${s.blendMode || 'normal'}"><path d="${d}" fill="${escapeHtml(fill)}" stroke="none"/><path d="${widthOutline(node)}" fill="${escapeHtml(s.stroke || 'none')}" stroke="none"/></g>`;
+        return `<g opacity="${Number.isFinite(s.opacity) ? s.opacity : 1}" style="mix-blend-mode:${s.blendMode || 'normal'};${filterCss(s)}"><path d="${d}" fill="${escapeHtml(fill)}" stroke="none"/><path d="${widthOutline(node)}" fill="${escapeHtml(s.stroke || 'none')}" stroke="none"/></g>`;
       }
       return headDefs + aligned((p) => `<path d="${d}" ${p}${headAttrs}/>`, Boolean(g.closed));
     }
