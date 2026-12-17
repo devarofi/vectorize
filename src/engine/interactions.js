@@ -16,6 +16,7 @@ import { regionKeyOf } from '../core/regions.js';
 import { cubicPoint, moveAnchor, moveAnchorHandle, filletAnchor, cornerWidgetGeometry, handleVisibleSet, anchorsInBox, nearestSegment, bendSegment } from '../core/pathEditing.js';
 import { autoSmooth, simplifyPoints, flattenOutline, resample, shapeToPath, radialPoints, quarterArc } from '../core/freeform.js';
 import { boxFromCorners, resizeBox, snapToGrid } from '../utils/geometry.js';
+import { CURSORS } from './cursors.js';
 import { hitTest, shapesInMarquee, pickHandle, pickRotationHandle, HANDLE_CURSORS } from '../core/hitTest.js';
 import { screenToWorld, worldToScreen, wheelZoomFactor } from '../core/viewport.js';
 import { magnetMove } from '../core/magnet.js';
@@ -134,7 +135,8 @@ export class InteractionController {
       this._disposers.push(() => target.removeEventListener(type, fn, opts));
     };
 
-    on(this.svg, 'pointerdown', (e) => this.#onPointerDown(e));
+    on(this.svg, 'pointerdown', (e) => { this.renderer.showHover?.(null); this.#onPointerDown(e); });
+    on(this.svg, 'pointerleave', () => { if (!this.gesture) this.renderer.showHover?.(null); });
     on(window, 'pointermove', (e) => this.#onPointerMove(e));
     on(window, 'pointerup', (e) => this.#onPointerUp(e));
     on(window, 'pointercancel', () => this.#onPointerCancel());
@@ -777,25 +779,91 @@ export class InteractionController {
     }
   }
 
+  /**
+   * Cursor, hover outline and label for the pointer at rest, by tool. Mirrors
+   * Illustrator's feedback: the object under the pointer lights up, Smart-Guide
+   * labels name what is there ("anchor", "path"), and Pen/Direct cursors say
+   * what the next click will do.
+   */
   #updateHoverCursor(e) {
     const tool = store.activeTool.peek();
-    if (this.spaceDown) { this.#setCursor('grab'); return; }
-    if (tool !== 'select') { this.#setCursor(getToolProfile(tool).cursor); return; }
-    const point = this.#world(e);
     const vp = store.viewport.peek();
+    const point = this.#world(e);
+    const screen = this.#toCanvasPoint(e);
+    const doc = store.doc.peek();
+    const hover = (shape, text = null) => this.renderer.showHover?.(shape, text ? { text, at: screen } : null);
+    if (this.spaceDown) { this.#setCursor('grab'); hover(null); return; }
+
+    const selectedPaths = () => store.getSelectedShapes().filter((s) => shapeToPath(s));
+    const near = (a, b) => Math.hypot(point.x - a.x, point.y - a.y) * vp.scale;
+    const anchorHit = (shapes) => {
+      for (const shape of shapes) {
+        const path = shapeToPath(shape);
+        const idx = path.points.findIndex((p) => near(p, point) <= 7);
+        if (idx >= 0) return { shape, path, index: idx };
+      }
+      return null;
+    };
+    const segmentHit = (shapes) => {
+      for (const shape of shapes) {
+        const path = shapeToPath(shape);
+        const seg = nearestSegment(path.points, point, { closed: path.closed, tolerance: 6 / vp.scale });
+        if (seg) return { shape, path, seg };
+      }
+      return null;
+    };
+
+    if (tool === 'pen' || tool === 'addAnchor' || tool === 'deleteAnchor') {
+      hover(null);
+      if (this.penPoints.length) {
+        const first = this.penPoints[0];
+        this.#setCursor(this.penPoints.length > 2 && near(first, point) <= 8 ? CURSORS.penClose : getToolProfile(tool).cursor);
+        return;
+      }
+      const paths = selectedPaths();
+      const a = anchorHit(paths);
+      if (a) {
+        const last = a.path.points.length - 1;
+        const endpoint = !a.path.closed && (a.index === 0 || a.index === last);
+        this.#setCursor(tool === 'addAnchor' ? 'not-allowed' : endpoint && tool === 'pen' ? CURSORS.penContinue : CURSORS.penDelete);
+        return;
+      }
+      if (tool !== 'deleteAnchor' && segmentHit(paths)) { this.#setCursor(CURSORS.penAdd); return; }
+      this.#setCursor(getToolProfile(tool).cursor);
+      return;
+    }
+    if (tool === 'directSelect' || tool === 'anchor') {
+      const paths = selectedPaths();
+      const a = anchorHit(paths);
+      if (a) { hover(null, 'anchor'); this.#setCursor(CURSORS.directAnchor); return; }
+      const sg = segmentHit(paths);
+      if (sg) { hover(null, 'path'); this.#setCursor(CURSORS.directSegment); return; }
+      const leaf = hitTest(store.selectableShapes(), point, 6, vp.scale);
+      hover(leaf, leaf ? 'path' : null);
+      this.#setCursor(CURSORS.direct);
+      return;
+    }
+    if (tool !== 'select') { hover(null); this.#setCursor(getToolProfile(tool).cursor); return; }
+
     const selIds = store.selection.peek();
     if (selIds.length) {
       const shapes = store.selectableShapes();
       const selShapes = selIds.map((id) => shapes.find((s) => s.id === id)).filter(Boolean);
       const box = selShapes.length ? unionBoundsOf(selShapes) : null;
       if (box) {
-        if (pickRotationHandle(box, point, vp.scale)) { this.#setCursor('grab'); return; }
+        if (pickRotationHandle(box, point, vp.scale)) { hover(null); this.#setCursor('grab'); return; }
         const h = pickHandle(box, point, vp.scale);
-        if (h) { this.#setCursor(HANDLE_CURSORS[h]); return; }
+        if (h) { hover(null); this.#setCursor(HANDLE_CURSORS[h]); return; }
       }
     }
-    const hit = hitTest(store.selectableShapes(), point, 6, vp.scale);
-    this.#setCursor(hit ? 'move' : 'default');
+    const leaf = hitTest(store.selectableShapes(), point, 6, vp.scale);
+    if (!leaf) { hover(null); this.#setCursor(CURSORS.select); return; }
+    // Selection picks the whole group, so the whole group lights up.
+    const chain = [...(findShape(doc, leaf.id)?.path || []), leaf.id];
+    const isolated = chain.indexOf(store.isolationId.peek());
+    const top = findShape(doc, chain[isolated + 1] ?? leaf.id)?.shape ?? leaf;
+    hover(selIds.includes(top.id) ? null : top, null);
+    this.#setCursor(CURSORS.selectHover);
   }
 
   /** Highlight the Shape Builder face under the pointer plus queued faces. */

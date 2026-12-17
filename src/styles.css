@@ -596,3 +596,7 @@ textarea.canvas-text-editor { resize: both; min-width: 14ch; }
 
 .path-anchor-selected { fill: #2563eb; stroke: #ffffff; stroke-width: 1.5; }
 .path-handle-active { fill: #2563eb; }
+
+.hover-path-halo { fill: none; stroke: rgba(255,255,255,.8); stroke-linejoin: round; }
+.hover-path { fill: none; stroke: #2f6bff; stroke-linejoin: round; }
+.interaction-label { font: 11px/1 system-ui, sans-serif; fill: #0b2a6f; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }

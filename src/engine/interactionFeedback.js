@@ -115,6 +115,7 @@ export class InteractionFeedback {
     this.renderer.hideBrushCursor?.();
     this.renderer.hideDimensions?.();
     this.renderer.hideRegions?.();
+    this.renderer.showHover?.(null);
     this.active.clear();
   }
 }

@@ -106,8 +106,11 @@ export class SvgRenderer {
     this.pathEditingRoot = el('g', { class: 'path-editing-anchors', 'pointer-events': 'none' });
     // Traces of the selected objects themselves, under the box and handles.
     this.selectionRoot = el('g', { class: 'selection-paths', 'pointer-events': 'none' });
+    // Thin highlight of the object under the pointer, plus a Smart-Guide style label.
+    this.hoverRoot = el('g', { class: 'hover-highlight', 'pointer-events': 'none' });
+    this.hoverLabel = el('text', { class: 'interaction-label', visibility: 'hidden', 'pointer-events': 'none' });
     this.overlayRoot.prepend(this.overlay.brushCursorRing);
-    this.overlayRoot.append(this.selectionRoot, this.overlay.outline, this.handleGroup, this.overlay.rotationControls, this.overlay.ghost, this.overlay.ghostEllipse, this.overlay.ghostLine, this.overlay.ghostPath, this.overlay.marquee, this.overlay.penPath, this.overlay.penAnchors, this.overlay.penCursor, this.overlay.guides, this.overlay.anchors, this.overlay.brushCursor, this.overlay.dimensions, this.overlay.regions, this.pathEditingRoot);
+    this.overlayRoot.append(this.hoverRoot, this.hoverLabel, this.selectionRoot, this.overlay.outline, this.handleGroup, this.overlay.rotationControls, this.overlay.ghost, this.overlay.ghostEllipse, this.overlay.ghostLine, this.overlay.ghostPath, this.overlay.marquee, this.overlay.penPath, this.overlay.penAnchors, this.overlay.penCursor, this.overlay.guides, this.overlay.anchors, this.overlay.brushCursor, this.overlay.dimensions, this.overlay.regions, this.pathEditingRoot);
   }
 
   /* ---------------------------------------------------------------- */
@@ -1155,6 +1158,39 @@ export class SvgRenderer {
     });
     this.overlay.regions.replaceChildren(...nodes);
     this.overlay.regions.setAttribute('visibility', 'visible');
+  }
+
+  /** Outline `shape` (null clears) as a hover preview; labelled near `label.at` (screen). */
+  showHover(shape, label = null) {
+    const key = shape ? `${JSON.stringify(this.store.viewport.peek())}:${shape.id}:${JSON.stringify(shape.geometry)}:${JSON.stringify(shape.transform ?? null)}` : '';
+    if (key !== this._hoverKey) {
+      this._hoverKey = key;
+      if (!shape) this.hoverRoot.replaceChildren();
+      else {
+        const vp = this.store.viewport.peek();
+        const at = (p) => { const s = worldToScreen(vp, p); return `${fmt(s.x)} ${fmt(s.y)}`; };
+        let d = '';
+        for (const { points, closed } of selectionContours(shape)) {
+          d += `M ${at(points[0])}`;
+          const count = closed ? points.length : points.length - 1;
+          for (let i = 0; i < count; i += 1) {
+            const from = points[i], to = points[(i + 1) % points.length];
+            d += from.outHandle || to.inHandle ? ` C ${at(from.outHandle || from)} ${at(to.inHandle || to)} ${at(to)}` : ` L ${at(to)}`;
+          }
+          if (closed) d += ' Z';
+        }
+        this.hoverRoot.replaceChildren(
+          el('path', { class: 'hover-path-halo', d, 'stroke-width': 3 }),
+          el('path', { class: 'hover-path', d, 'stroke-width': 1.25 }),
+        );
+      }
+    }
+    if (label?.text) {
+      this.hoverLabel.textContent = label.text;
+      this.hoverLabel.setAttribute('x', fmt(label.at.x + 14));
+      this.hoverLabel.setAttribute('y', fmt(label.at.y + 26));
+      this.hoverLabel.setAttribute('visibility', 'visible');
+    } else this.hoverLabel.setAttribute('visibility', 'hidden');
   }
 
   hideRegions() {
