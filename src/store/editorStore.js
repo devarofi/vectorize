@@ -490,6 +490,7 @@ function transformShapePoints(shape, transformPoint) {
       ...transformPoint(point),
       ...(point.inHandle ? { inHandle: transformPoint(point.inHandle) } : {}),
       ...(point.outHandle ? { outHandle: transformPoint(point.outHandle) } : {}),
+      ...(point.mode ? { mode: point.mode } : {}),
     }));
     return;
   }

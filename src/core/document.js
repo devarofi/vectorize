@@ -465,6 +465,7 @@ export function resizeShapeToBox(shape, target) {
         ...mapPoint(p),
         ...(p.inHandle ? { inHandle: mapPoint(p.inHandle) } : {}),
         ...(p.outHandle ? { outHandle: mapPoint(p.outHandle) } : {}),
+        ...(p.mode ? { mode: p.mode } : {}),
       }));
       break;
     }

@@ -87,4 +87,25 @@ test.describe('anchor points and Bézier handles', () => {
     const pts = await points(page, id);
     expect(pts.filter((p) => Math.abs(p.x - 440) < 1).length).toBe(2);
   });
+
+  test('dragging a box on empty canvas picks the anchors inside it', async ({ page }) => {
+    const id = await setup(page);
+    await drag(page, [150, 100], [450, 210]); // covers the two top corners, not the bottom ones
+    const picked = await editor(page, 'return store.selectedAnchors.peek();');
+    expect(picked.shapeId).toBe(id);
+    expect(picked.indices.length).toBe(2);
+    await drag(page, [460, 120], [480, 140]); // still empty: a new box replaces the pick
+    expect((await editor(page, 'return store.selectedAnchors.peek().indices.length;'))).toBe(0);
+  });
+
+  test('handles are shown only for the picked anchor and its neighbours', async ({ page }) => {
+    const id = await setup(page);
+    await editor(page, 'const s = store.pathOf(arg); const pts = s.points.map((p, i) => ({ ...p, inHandle: { x: p.x - 10, y: p.y }, outHandle: { x: p.x + 10, y: p.y } })); store.commitPathEdit(arg, pts, "handles");', id);
+    await page.mouse.move(900, 500); await page.waitForTimeout(200);
+    const total = await page.locator('#editor-canvas .path-handle').count();
+    expect(total).toBe(8);
+    await drag(page, [400, 150], [400, 150]);
+    await page.mouse.move(900, 500); await page.waitForTimeout(200);
+    expect(await page.locator('#editor-canvas .path-handle').count()).toBe(6); // 3 anchors x 2
+  });
 });
