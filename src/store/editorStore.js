@@ -39,6 +39,7 @@ import { detectRegions, regionKeyOf } from '../core/regions.js';
 import { outlineStroke, shadeRings, widthStopsFor } from '../core/strokeShaping.js';
 import { generateHairs, toneColor } from '../core/fur.js';
 import { roughenPoints } from '../core/roughen.js';
+import { blendOutlines, lerpHex } from '../core/blend.js';
 
 /* ------------------------------------------------------------------ */
 /* Reactive states                                                     */
@@ -2584,4 +2585,45 @@ export function roughenSelected({ size = 3, spacing = 8, smooth = true, seed = 1
   });
   statusText.value = changed ? 'Roughened' : 'Roughen: nothing changed';
   return changed > 0;
+}
+
+/** Blend: N interpolated shapes between two selected closed shapes, grouped with them. */
+export function makeBlend(steps = 5) {
+  const count = Math.max(1, Math.min(100, Math.round(Number(steps)) || 1));
+  const ids = selection.peek();
+  const located = ids.map((id) => findShape(doc.peek(), id));
+  const ok = located.length === 2 && located.every((item) => item && ['path', 'rect', 'ellipse'].includes(item.shape.kind) && shapeToPath(item.shape)?.closed);
+  if (!ok) { statusText.value = 'Blend: select exactly two closed shapes'; return false; }
+  if (located[0].siblings !== located[1].siblings) { statusText.value = 'Blend: both shapes must share the same parent'; return false; }
+  const [first, second] = [...located].sort((a, b) => a.shapeIndex - b.shapeIndex);
+  const a = shapeToPath(first.shape), b = shapeToPath(second.shape);
+  const rings = blendOutlines(a.points, b.points, count);
+  const sa = first.shape.style, sb = second.shape.style;
+  const mid = (x, y, t) => (Number.isFinite(x) && Number.isFinite(y) ? x + (y - x) * t : (t < 0.5 ? x : y));
+  const groupId = nextId('group');
+  transact('Make blend', (draft) => {
+    const fa = findShape(draft, first.shape.id), fb = findShape(draft, second.shape.id);
+    if (!fa || !fb) return;
+    const list = fa.siblings;
+    const made = rings.map((ring, i) => {
+      const t = (i + 1) / (count + 1);
+      const shape = createPath(ring, { closed: true }, {
+        ...sa,
+        fill: sa.fillGradient || sb.fillGradient ? (t < 0.5 ? sa.fill : sb.fill) : (sa.fill && sb.fill ? lerpHex(sa.fill, sb.fill, t) : (t < 0.5 ? sa.fill : sb.fill)),
+        fillGradient: null,
+        stroke: sa.stroke && sb.stroke ? lerpHex(sa.stroke, sb.stroke, t) : (t < 0.5 ? sa.stroke : sb.stroke),
+        strokeWidth: mid(sa.strokeWidth, sb.strokeWidth, t),
+        opacity: mid(sa.opacity ?? 1, sb.opacity ?? 1, t),
+      });
+      shape.name = `Blend step ${i + 1}`;
+      return shape;
+    });
+    const members = [fa.shape, ...made, fb.shape];
+    for (const item of [fa, fb]) { const at = list.indexOf(item.shape); if (at >= 0) list.splice(at, 1); }
+    const insertAt = Math.min(Math.max(0, first.shapeIndex), list.length);
+    list.splice(insertAt, 0, { id: groupId, kind: 'group', name: 'Blend', visible: true, locked: false, children: members });
+  });
+  selection.value = [groupId];
+  statusText.value = `Blend made with ${count} steps`;
+  return true;
 }

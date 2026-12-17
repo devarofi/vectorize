@@ -39,3 +39,21 @@ test('Roughen turns a rectangle into a many-point fuzzy path, one undo step', as
   await page.keyboard.press('Control+z');
   expect(await editor(page, 'return model.findShape(store.doc.peek(), arg).shape.kind;', id)).toBe('rect');
 });
+
+test('Make blend groups two shapes with interpolated steps, undoable', async ({ page }) => {
+  await open(page);
+  const a = await add(page, "model.createRect(100,100,80,80,{fill:'#000000',stroke:null,strokeWidth:0})");
+  const b = await add(page, "model.createRect(500,100,160,160,{fill:'#ffffff',stroke:null,strokeWidth:0})");
+  await select(page, [a, b]);
+  await page.mouse.move(700, 500);
+  await page.locator('#blend-steps').fill('4'); await page.locator('#blend-steps').dispatchEvent('change');
+  await page.locator('#blend-apply').click();
+  const info = await editor(page, 'const g = store.getSelectedShapes()[0]; return { kind: g.kind, n: g.children.length, fills: g.children.map((c) => c.style.fill) };');
+  expect(info.kind).toBe('group');
+  expect(info.n).toBe(6);
+  expect(info.fills[0]).toBe('#000000');
+  expect(info.fills[5]).toBe('#ffffff');
+  expect(info.fills[1] < info.fills[2] && info.fills[2] < info.fills[3]).toBe(true);
+  await page.keyboard.press('Control+z');
+  expect(await editor(page, 'return store.doc.peek().layers.flatMap((l) => l.shapes).length;')).toBe(2);
+});
