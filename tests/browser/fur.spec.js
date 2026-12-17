@@ -57,3 +57,15 @@ test('Make blend groups two shapes with interpolated steps, undoable', async ({ 
   await page.keyboard.press('Control+z');
   expect(await editor(page, 'return store.doc.peek().layers.flatMap((l) => l.shapes).length;')).toBe(2);
 });
+
+test('gradient shade adds a multiply copy with a transparent-to-dark gradient', async ({ page }) => {
+  await open(page);
+  const id = await add(page, "model.createRect(200,150,240,180,{fill:'#c9a27e',stroke:null,strokeWidth:0})");
+  await editor(page, 'store.select([arg]); store.gradientShadeSelected({ angle: 90, amount: .5 });', id);
+  const s = await editor(page, 'return store.getSelectedShapes()[0].style;');
+  expect(s.blendMode).toBe('multiply');
+  expect(s.fillGradient.stops[0].opacity).toBe(0);
+  expect(s.fillGradient.stops[1].opacity).toBe(1);
+  await page.keyboard.press('Control+z');
+  expect(await editor(page, 'return store.doc.peek().layers.flatMap((l) => l.shapes).length;')).toBe(1);
+});

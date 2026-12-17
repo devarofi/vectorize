@@ -2627,3 +2627,34 @@ export function makeBlend(steps = 5) {
   statusText.value = `Blend made with ${count} steps`;
   return true;
 }
+
+/**
+ * Gradient shade: a multiply-blended copy of each selected shape filled with a
+ * transparent-to-dark linear gradient. Gives broad volume (a lit side and a
+ * shadow side) in one step; works on concave shapes where crescents look blotchy.
+ */
+export function gradientShadeSelected({ angle = 0, amount = 0.45, mode = 'shade' } = {}) {
+  const targets = getSelectedShapes().filter((shape) => ['path', 'rect', 'ellipse', 'compound'].includes(shape.kind));
+  if (!targets.length) { statusText.value = 'Gradient shade: select a shape'; return false; }
+  const made = [];
+  transact('Gradient shade', (draft) => {
+    for (const target of targets) {
+      const found = findShape(draft, target.id);
+      if (!found) continue;
+      const base = found.shape.style.fill || '#808080';
+      const dark = mode === 'highlight' ? toneColor(base, Math.min(1, amount * 1.4)) : shade(base, 1 - amount);
+      const copy = structuredClone(found.shape);
+      copy.id = nextId(copy.kind);
+      copy.name = `${found.shape.name || 'Shape'} gradient ${mode}`;
+      copy.style = {
+        ...copy.style, fill: dark, stroke: null, strokeWidth: 0, blur: 0,
+        blendMode: mode === 'highlight' ? 'screen' : 'multiply',
+        fillGradient: { type: 'linear', angle, stops: [{ offset: 0, color: dark, opacity: 0 }, { offset: 1, color: dark, opacity: 1 }] },
+      };
+      found.siblings.splice(found.shapeIndex + 1, 0, copy);
+      made.push(copy.id);
+    }
+  });
+  if (made.length) { selection.value = made; statusText.value = 'Gradient shade added'; }
+  return made.length > 0;
+}
