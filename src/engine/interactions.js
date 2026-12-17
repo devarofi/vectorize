@@ -401,7 +401,7 @@ export class InteractionController {
     if (CREATE_TOOLS.includes(tool)) {
       this.gesture = {
         mode: 'create', kind: tool, profile: this.activeProfile, start: this.#snap(point), current: this.#snap(point),
-        screen: this.#toCanvasPoint(e), sides: 6, tips: 5, turns: 3, rows: 4, columns: 4, corner: null,
+        screen: this.#toCanvasPoint(e), prev: point, sides: 6, tips: 5, turns: 3, rows: 4, columns: 4, corner: null,
       };
       return;
     }
@@ -757,7 +757,11 @@ export class InteractionController {
         break;
       }
       case 'create': {
-        g.current = this.#snap(this.#world(e), g.profile);
+        const raw = this.#world(e);
+        // Holding Space while drawing moves the whole shape instead of resizing it.
+        if (this.spaceDown && g.prev) { g.start = { x: g.start.x + raw.x - g.prev.x, y: g.start.y + raw.y - g.prev.y }; }
+        g.prev = raw;
+        g.current = this.spaceDown ? { x: raw.x, y: raw.y } : this.#snap(raw, g.profile);
         g.shift = e.shiftKey;
         g.alt = e.altKey;
         this.#previewCreate(g);

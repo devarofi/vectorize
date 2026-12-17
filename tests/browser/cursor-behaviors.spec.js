@@ -53,3 +53,19 @@ test('Direct Selection labels anchors and paths; Pen shows add/delete cursors', 
   await page.mouse.move(ax, ay + 20); await page.mouse.move(ax, ay);
   expect(await cursor()).toContain("M20 19H26'");
 });
+
+test('Space while drawing a rectangle moves it instead of resizing', async ({ page }) => {
+  await open(page);
+  await useTool(page, 'rect');
+  const [x1, y1] = await at(page, 300, 200), [x2, y2] = await at(page, 400, 260), [x3, y3] = await at(page, 500, 360);
+  await page.mouse.move(x1, y1); await page.mouse.down();
+  await page.mouse.move(x2, y2, { steps: 3 });
+  await page.keyboard.down('Space');
+  await page.mouse.move(x3, y3, { steps: 3 });
+  await page.keyboard.up('Space');
+  await page.mouse.up();
+  const box = await editor(page, 'const s = store.getSelectedShapes()[0]; return model.shapeBounds ? model.shapeBounds(s) : s.geometry;');
+  expect(Math.round(box.width)).toBe(100);
+  expect(Math.round(box.height)).toBe(60);
+  expect(Math.round(box.x)).toBe(400);
+});
