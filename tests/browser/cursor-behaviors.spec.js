@@ -96,3 +96,17 @@ test('Alt+click on a path in Direct Selection picks all its anchors', async ({ p
   await page.keyboard.up('Alt');
   expect(await editor(page, 'return store.selectedAnchors.peek().indices.length;')).toBe(4);
 });
+
+test('Eyedropper: click samples, Alt+click applies to another object', async ({ page }) => {
+  await open(page);
+  const a = await add(page, "model.createRect(100,100,100,80,{fill:'#ff0000',stroke:'#00ff00',strokeWidth:6})");
+  const b = await add(page, "model.createRect(400,100,100,80,{fill:'#0000ff',stroke:null,strokeWidth:0})");
+  await editor(page, 'store.clearSelection();');
+  await useTool(page, 'eyedropper');
+  const [ax, ay] = await at(page, 150, 140), [bx, by] = await at(page, 450, 140);
+  await page.mouse.click(ax, ay);
+  await editor(page, 'store.clearSelection();');
+  await page.keyboard.down('Alt'); await page.mouse.click(bx, by); await page.keyboard.up('Alt');
+  const fill = await editor(page, 'return model.findShape(store.doc.peek(), arg).shape.style.fill;', b);
+  expect(fill.toLowerCase()).toBe('#ff0000');
+});

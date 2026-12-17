@@ -362,6 +362,15 @@ export class InteractionController {
     }
     if (tool === 'eyedropper') {
       const hit = hitAt();
+      if (hit && e.altKey) {
+        // Alt+click pours the sampled (current) appearance onto the clicked object.
+        store.select([hit.id]);
+        const { fill, stroke, strokeWidth } = store.currentStyle.peek();
+        store.patchSelectedStyle({ fill, stroke, strokeWidth });
+        store.statusText.value = `Applied appearance to ${hit.name}`;
+        this.renderer.render();
+        return;
+      }
       if (hit) {
         store.setCurrentStyle(hit.style);
         if (!store.selection.peek().length) store.select([hit.id]);
