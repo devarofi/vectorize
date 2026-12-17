@@ -5,6 +5,7 @@ import { createRouter } from './app/router.js';
 import { createDocument, createRect, createEllipse, createLine, createPath, createCompound, findShape } from './core/document.js';
 import { nextId } from './core/id.js';
 import { parseSvgTransform, multiplyMatrix, applyMatrixToShape, IDENTITY_MATRIX } from './core/svgTransform.js';
+import { anchorMode } from './core/pathEditing.js';
 import { toolFamilies, findTool, currentToolOfFamily, toolFamilyOf } from './engine/toolCatalog.js';
 import { buildContextualActions, selectionDescriptor } from './engine/contextualActions.js';
 import { escapeHtml } from './utils/html.js';
@@ -285,6 +286,13 @@ function renderEditor() {
       <section class="contextual-taskbar" id="contextual-taskbar" aria-label="Contextual actions">
         <div class="contextual-summary" id="contextual-summary" aria-live="polite">Selection Tool · Choose an object to see actions</div>
         <div class="contextual-actions" id="contextual-actions"></div>
+        <div class="anchor-options" id="anchor-options" hidden aria-label="Anchor point type">
+          <span class="anchor-options-label">Anchor point</span>
+          <button type="button" class="brush-command" data-anchor-mode="corner" title="Corner: no handles, sharp angle">Corner</button>
+          <button type="button" class="brush-command" data-anchor-mode="smooth" title="Smooth: handles stay in a line, lengths are independent (curve one side more)">Smooth</button>
+          <button type="button" class="brush-command" data-anchor-mode="symmetric" title="Symmetric: handles stay in a line with equal length">Symmetric</button>
+          <button type="button" class="brush-command" data-anchor-mode="cusp" title="Break handles so each moves on its own (or hold Alt while dragging a handle)">Break handles</button>
+        </div>
         <div class="brush-options" id="brush-options" hidden aria-label="Drawing options">
           <label class="brush-option" id="brush-width-option">Width <input id="opt-width" class="compact-number" type="number" min="0.5" max="200" step="0.5" value="5" /></label>
           <label class="brush-option">Smoothing <input id="opt-smoothing" type="range" min="0" max="100" value="35" /><output id="opt-smoothing-out">35</output></label>
@@ -623,6 +631,10 @@ function renderEditor() {
   document.querySelector('#brush-options').addEventListener('click', (event) => {
     const button = event.target.closest('[data-brush-command]');
     if (button) { runCommand(button.dataset.brushCommand); scheduleRender(); }
+  });
+  document.querySelector('#anchor-options').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-anchor-mode]');
+    if (button) { store.setSelectedAnchorMode(button.dataset.anchorMode); scheduleRender(); }
   });
   const optionBindings = [
     ['#opt-width', 'input', (el) => ({ width: Math.max(0.5, Number(el.value) || 5) })],
@@ -1314,6 +1326,18 @@ function updatePanels() {
   contextualSummary.textContent = selected.length
     ? `${selected.length} ${selected.length === 1 ? 'object' : 'objects'} selected · ${selectionDescriptor({ selectionCount: selected.length, selectedKinds })}`
     : `${activeToolName} · Select artwork to see object actions`;
+  const anchorOptions = document.querySelector('#anchor-options');
+  const pickedAnchors = store.selectedAnchors.peek();
+  const anchorTool = ['directSelect', 'anchor'].includes(store.activeTool.peek());
+  anchorOptions.hidden = !(anchorTool && pickedAnchors.indices.length && selected.includes(pickedAnchors.shapeId));
+  if (!anchorOptions.hidden) {
+    const pts = store.pathOf(pickedAnchors.shapeId)?.points || [];
+    const modes = new Set(pickedAnchors.indices.map((i) => (pts[i] ? anchorMode(pts[i]) : null)));
+    anchorOptions.querySelectorAll('[data-anchor-mode]').forEach((b) => {
+      const on = modes.size === 1 && modes.has(b.dataset.anchorMode);
+      b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on));
+    });
+  }
   const brushOptions = document.querySelector('#brush-options');
   const drawing = ['pencil', 'brush'].includes(store.activeTool.peek());
   brushOptions.hidden = !drawing && !store.drawInsideTarget.peek();

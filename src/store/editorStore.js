@@ -31,7 +31,7 @@ import { HistoryManager, produceCommand } from '../core/history.js';
 import { IDENTITY, multiply } from '../core/shapeMap.js';
 import { createViewport, fitViewport, panBy, zoomAt } from '../core/viewport.js';
 import { nextId } from '../core/id.js';
-import { normalizePathPoints, moveAnchor, moveAnchorHandle, insertAnchor, removeAnchor, filletAnchor } from '../core/pathEditing.js';
+import { setAnchorMode, anchorMode, normalizePathPoints, moveAnchor, moveAnchorHandle, insertAnchor, removeAnchor, filletAnchor } from '../core/pathEditing.js';
 import { joinPaths, offsetRing, strokeOutline, flattenPathPoints } from '../core/pathCommands.js';
 import { shapeToRings, combineRings, booleanOp, divideOperands, trimOperands, cropOperands, outlineSegments, interiorProbePoint, pointInRings, ringComponents } from '../core/booleans.js';
 import { autoSmooth, simplifyPoints, shapeToPath, flattenOutline, dissolveFaces, capsule, distanceToTrail, resample, trailTouchesRings } from '../core/freeform.js';
@@ -294,6 +294,27 @@ export function commitPathEdit(shapeId, points, label = 'Edit path anchors') {
 
 /** Convenience commands for non-gesture path editing operations. */
 /** Editable outline of any primitive the anchor tools can work on. */
+/** Anchors picked with the Direct Selection tool: { shapeId, indices }. */
+export const selectedAnchors = snapshotState({ shapeId: null, indices: [] });
+export function selectAnchors(shapeId, indices) {
+  selectedAnchors.value = { shapeId, indices: [...new Set(indices)].sort((a, b) => a - b) };
+}
+export function clearAnchorSelection() {
+  if (selectedAnchors.peek().indices.length) selectedAnchors.value = { shapeId: null, indices: [] };
+}
+
+/** Make the selected anchors corner, smooth, symmetric or cusp points (one undo step). */
+export function setSelectedAnchorMode(mode) {
+  const { shapeId, indices } = selectedAnchors.peek();
+  const outline = shapeId && selection.peek().includes(shapeId) ? pathOf(shapeId) : null;
+  if (!outline || !indices.length) { statusText.value = 'Select an anchor point first'; return false; }
+  const points = setAnchorMode(outline.points, indices, mode, { closed: outline.closed });
+  const label = { corner: 'Convert to corner', smooth: 'Convert to smooth', symmetric: 'Convert to symmetric', cusp: 'Break handles' }[mode] || 'Convert anchor';
+  const changed = commitPathEdit(shapeId, points, label);
+  statusText.value = changed ? `Anchor point → ${mode}` : `Anchor point is already ${mode}`;
+  return changed;
+}
+
 export function pathOf(shapeId) {
   return shapeToPath(findShape(doc.peek(), shapeId)?.shape);
 }

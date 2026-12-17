@@ -288,3 +288,8 @@ kbd { border-color: var(--ui-line); border-radius: 2px; color: var(--ui-text-dim
 .brush-command { height: 24px; padding: 0 9px; border: 1px solid transparent; border-radius: 3px; color: var(--ui-text); background: transparent; font-size: var(--ui-size); }
 .brush-command:hover { border-color: var(--ui-line-soft); color: #fff; background: var(--ui-bg-raised); }
 .brush-command.active, .brush-command[aria-pressed='true'] { color: #fff; background: #1473e6; }
+
+/* ---- Anchor point type (Direct Selection / Anchor Point tools) ---------------- */
+.anchor-options { display: flex; align-items: center; gap: 4px; margin-left: auto; padding-left: 10px; border-left: 1px solid var(--ui-line-soft); font-size: 11px; white-space: nowrap; }
+.anchor-options[hidden] { display: none; }
+.anchor-options-label { margin-right: 4px; color: var(--ui-text-dim); }

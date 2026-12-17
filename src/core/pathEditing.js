@@ -12,7 +12,83 @@ const clonePoint = (point) => ({
   y: Number(point.y),
   ...(point.inHandle ? { inHandle: { x: Number(point.inHandle.x), y: Number(point.inHandle.y) } } : {}),
   ...(point.outHandle ? { outHandle: { x: Number(point.outHandle.x), y: Number(point.outHandle.y) } } : {}),
+  ...(['corner', 'smooth', 'symmetric', 'cusp'].includes(point.mode) ? { mode: point.mode } : {}),
 });
+
+const EPS = 1e-6;
+const length = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
+const live = (anchor, handle) => handle && length(anchor, handle) > EPS;
+
+/**
+ * How an anchor behaves when a handle is dragged:
+ *  corner    no handles
+ *  smooth    handles stay on one line (each keeps its own length)
+ *  symmetric handles stay on one line and have equal length
+ *  cusp      handles move independently
+ * An explicit `mode` wins; otherwise it is inferred from the geometry.
+ */
+export function anchorMode(point) {
+  if (point.mode) return point.mode;
+  const i = live(point, point.inHandle) ? point.inHandle : null;
+  const o = live(point, point.outHandle) ? point.outHandle : null;
+  if (!i && !o) return 'corner';
+  if (!i || !o) return 'cusp';
+  const ax = i.x - point.x, ay = i.y - point.y, bx = o.x - point.x, by = o.y - point.y;
+  const cross = ax * by - ay * bx;
+  const dot = ax * bx + ay * by;
+  const collinear = Math.abs(cross) <= 1e-3 * Math.hypot(ax, ay) * Math.hypot(bx, by) && dot < 0;
+  if (!collinear) return 'cusp';
+  return Math.abs(Math.hypot(ax, ay) - Math.hypot(bx, by)) < 1e-3 ? 'symmetric' : 'smooth';
+}
+
+/** Convert the anchors at `indices` to a corner, smooth, symmetric or cusp point. */
+export function setAnchorMode(points, indices, mode, { closed = false } = {}) {
+  const next = normalizePathPoints(points);
+  const count = next.length;
+  for (const index of indices) {
+    const a = next[index];
+    if (!a) continue;
+    if (mode === 'corner') { delete a.inHandle; delete a.outHandle; a.mode = 'corner'; continue; }
+    if (mode === 'cusp') { a.mode = 'cusp'; continue; }
+    const prev = closed || index > 0 ? next[(index - 1 + count) % count] : null;
+    const following = closed || index < count - 1 ? next[(index + 1) % count] : null;
+    let inH = live(a, a.inHandle) ? a.inHandle : null;
+    let outH = live(a, a.outHandle) ? a.outHandle : null;
+    if (!inH && !outH) {
+      // Pull handles out along the line between the neighbours (auto-smooth).
+      const from = prev || a, to = following || a;
+      let dx = to.x - from.x, dy = to.y - from.y;
+      const norm = Math.hypot(dx, dy);
+      if (norm < EPS) continue;
+      dx /= norm; dy /= norm;
+      if (prev) inH = { x: a.x - dx * length(a, prev) / 3, y: a.y - dy * length(a, prev) / 3 };
+      if (following) outH = { x: a.x + dx * length(a, following) / 3, y: a.y + dy * length(a, following) / 3 };
+    } else if (!inH || !outH) {
+      // One-sided curve: mirror it so the point is smooth on both sides.
+      const only = inH || outH;
+      const mirror = { x: 2 * a.x - only.x, y: 2 * a.y - only.y };
+      if (inH) outH = following || closed ? mirror : null; else inH = prev || closed ? mirror : null;
+    } else {
+      // Both handles exist: put them on one line, along the outgoing direction.
+      const dirX = outH.x - a.x, dirY = outH.y - a.y, d = Math.hypot(dirX, dirY);
+      const li = length(a, inH), lo = d;
+      const target = mode === 'symmetric' ? (li + lo) / 2 : null;
+      const lenIn = target ?? li, lenOut = target ?? lo;
+      inH = { x: a.x - dirX / d * lenIn, y: a.y - dirY / d * lenIn };
+      outH = { x: a.x + dirX / d * lenOut, y: a.y + dirY / d * lenOut };
+    }
+    if (mode === 'symmetric' && inH && outH) {
+      const target = (length(a, inH) + length(a, outH)) / 2;
+      const dx = outH.x - a.x, dy = outH.y - a.y, d = Math.hypot(dx, dy) || 1;
+      inH = { x: a.x - dx / d * target, y: a.y - dy / d * target };
+      outH = { x: a.x + dx / d * target, y: a.y + dy / d * target };
+    }
+    if (inH) a.inHandle = inH; else delete a.inHandle;
+    if (outH) a.outHandle = outH; else delete a.outHandle;
+    a.mode = mode;
+  }
+  return next;
+}
 
 export function normalizePathPoints(points) {
   if (!Array.isArray(points)) return [];
@@ -35,16 +111,31 @@ export function moveAnchor(points, index, position) {
   return next;
 }
 
-export function moveAnchorHandle(points, index, handle, position, { mirrored = false } = {}) {
+export function moveAnchorHandle(points, index, handle, position, { mirrored = false, independent = false } = {}) {
   const next = normalizePathPoints(points);
   const anchor = next[index];
   if (!anchor || !['inHandle', 'outHandle'].includes(handle) ||
       !Number.isFinite(position?.x) || !Number.isFinite(position?.y)) return next;
+  const mode = anchorMode(anchor);
+  const opposite = handle === 'inHandle' ? 'outHandle' : 'inHandle';
+  const oldOpposite = anchor[opposite];
   const dx = position.x - anchor.x;
   const dy = position.y - anchor.y;
   anchor[handle] = { x: position.x, y: position.y };
-  const opposite = handle === 'inHandle' ? 'outHandle' : 'inHandle';
-  if (mirrored) anchor[opposite] = { x: anchor.x - dx, y: anchor.y - dy };
+  if (independent) {
+    // Alt: break the tie between the two handles.
+    if (oldOpposite) anchor.mode = 'cusp';
+    return next;
+  }
+  const mirror = mirrored || mode === 'symmetric';
+  if (mirror) anchor[opposite] = { x: anchor.x - dx, y: anchor.y - dy };
+  else if (mode === 'smooth' && live(anchor, oldOpposite)) {
+    const d = Math.hypot(dx, dy);
+    if (d > EPS) {
+      const keep = length(anchor, oldOpposite);
+      anchor[opposite] = { x: anchor.x - dx / d * keep, y: anchor.y - dy / d * keep };
+    }
+  }
   return next;
 }
 

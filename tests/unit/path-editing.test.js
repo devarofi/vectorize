@@ -62,3 +62,44 @@ test('closed paths can insert an anchor on the closing segment', () => {
   assert.equal(inserted.length, 4);
   assert.deepEqual(inserted.at(-1), { x: 10, y: 10 });
 });
+
+import { anchorMode, setAnchorMode } from '../../src/core/pathEditing.js';
+
+const corner = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }];
+
+test('Smooth pulls collinear handles out of a corner; Corner removes them', () => {
+  const [, a] = setAnchorMode(corner, [1], 'smooth');
+  assert.equal(anchorMode(a), 'smooth');
+  const cross = (a.inHandle.x - a.x) * (a.outHandle.y - a.y) - (a.inHandle.y - a.y) * (a.outHandle.x - a.x);
+  assert.ok(Math.abs(cross) < 1e-6);
+  const [, b] = setAnchorMode([corner[0], a, corner[2]], [1], 'corner');
+  assert.equal(b.inHandle, undefined);
+  assert.equal(anchorMode(b), 'corner');
+});
+
+test('smooth point: dragging one handle swings the other but keeps its length', () => {
+  const pts = setAnchorMode(corner, [1], 'smooth');
+  const before = Math.hypot(pts[1].inHandle.x - 100, pts[1].inHandle.y);
+  const moved = moveAnchorHandle(pts, 1, 'outHandle', { x: 100, y: 80 })[1];
+  assert.equal(Math.hypot(moved.inHandle.x - 100, moved.inHandle.y), before);
+  assert.ok(Math.abs(moved.inHandle.x - 100) < 1e-9 && moved.inHandle.y < 0);
+});
+
+test('symmetric point: the opposite handle mirrors length and direction', () => {
+  const pts = setAnchorMode(corner, [1], 'symmetric');
+  const moved = moveAnchorHandle(pts, 1, 'outHandle', { x: 100, y: 60 })[1];
+  assert.deepEqual([moved.inHandle.x, moved.inHandle.y], [100, -60]);
+});
+
+test('cusp / Alt-drag: handles move independently', () => {
+  const pts = setAnchorMode(corner, [1], 'smooth');
+  const moved = moveAnchorHandle(pts, 1, 'outHandle', { x: 160, y: 10 }, { independent: true })[1];
+  assert.deepEqual(moved.inHandle, pts[1].inHandle);
+  assert.equal(anchorMode(moved), 'cusp');
+});
+
+test('an open path end point only gets the handle that faces its neighbour', () => {
+  const [a] = setAnchorMode(corner, [0], 'smooth');
+  assert.equal(a.inHandle, undefined);
+  assert.ok(a.outHandle);
+});
