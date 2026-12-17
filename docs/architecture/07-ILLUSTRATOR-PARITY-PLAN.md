@@ -1,0 +1,74 @@
+# Illustrator Parity — Screen Analysis and Plan
+
+> Status: **Plan** (2026-12-18). Source: a screenshot of Adobe Illustrator 28 (flat landscape illustration, Color / Swatches / Color Guide / Brushes / Layers docks, a third-party plugin panel, a "Place and link / Place and embed" context menu) plus the menu bar. Companion to `04-ILLUSTRATOR-FEATURE-PROGRESS.md` (older, partly stale) — this file is the current source of truth.
+>
+> Rules kept: no Adobe logos, icon artwork, fonts or proprietary assets; only behaviour is imitated. Image Trace stays out of scope (it would turn arbitrary existing artwork into vectors).
+
+## 1. What the screenshot shows
+
+### Visible
+| Area | Items seen |
+|---|---|
+| Menu bar | File, Edit, Object, Type, Select, Effect, View, Window, Help; Share, search, workspace switcher |
+| Control bar (no selection) | Fill, Stroke, Stroke weight, variable-width profile, Brush definition ("5 pt. Round"), Opacity, Style, Document Setup, Preferences, arrange/align menu |
+| Document tab | file name, zoom %, **colour mode "CMYK/Preview"**, close button |
+| Toolbar (left) | Selection, Direct Selection, Pen, Curvature, Rectangle, Paintbrush, Type, Rotate, Eraser, Scale/Free Transform, Gradient, Eyedropper, Blend, Live Paint, Artboard, Zoom, Hand, fill/stroke chips, colour/gradient/none, draw modes, screen modes, "Edit toolbar" |
+| Docks (right) | Color, Swatches / Libraries, Color Guide, Brushes / Stroke / Symbols, Layers (search + filter), collapsed icon strip: Properties, Libraries, Appearance, Gradient, Transparency, Transform, Align, Pathfinder, Export |
+| Status bar | zoom, **rotate-view angle**, **artboard navigator**, current tool |
+| Context menu on a linked image | Place and link, Place and embed, Replace, Open in Illustrator, Save local |
+| Artwork | layered flat illustration built from gradient fills, blends and overlapping shapes |
+
+### Not visible but part of the product (from the menus)
+Object ▸ Transform / Arrange / Group / Lock / Expand / Path (Join, Average, Outline, Offset, Simplify, Divide) / Blend / Envelope Distort / Live Paint / Clipping Mask / Compound Path / Artboards / Pattern / Graph; Type ▸ Font, Glyphs, Threaded text, Create Outlines; Select ▸ Same…, Inverse, Next/Previous object, Save selection; Effect ▸ 3D, Distort, Stylize (drop shadow, feather, glow), Blur, Texture, SVG filters; View ▸ Outline mode, Overprint, Rulers, Guides, Grid, Smart Guides, Snap to point/pixel, Pixel Preview, New view; Window ▸ ~60 panels (Navigator, Info, Appearance, Graphic Styles, Symbols, Swatch Libraries, Asset Export, Actions, Variables, Image Trace…); File ▸ Place, Save for Web, Export for Screens, Package, Document Colour Mode, Scripts.
+
+## 2. Parity matrix (Vectorize on 2026-12-18)
+
+Legend: ✅ done · 🟡 partial · ❌ missing
+
+### Toolbar — 100 % of Illustrator's tool *families* are present
+All 70 entries in `toolCatalog.js` are `ready` (selection, path, type, shapes, paint, transform/distort, symbols & graphs, navigation). Remaining tool-level gaps: Gradient Mesh editing is basic 🟡, Blend tool with spine ❌, Free-form Gradient ❌, Shaper ❌, Puppet Warp ❌, Perspective Selection is basic 🟡.
+
+### Commands and panels
+| # | Capability | Status | Notes |
+|---|---|---|---|
+| 1 | Place images (embed / link), image object, opacity, clip to shape | ❌ | The screenshot's context menu; needed for references and mockups |
+| 2 | Rulers, ruler origin, document guides, Snap to grid, Show grid | 🟡 | guides/grid data exist in the store; no rulers UI, no drag-from-ruler |
+| 3 | Swatches panel (add, delete, global colour, groups, libraries) | 🟡 | only a colour row |
+| 4 | Brushes panel (calligraphic, art, scatter, pattern, bristle) + Brush Libraries | ❌ | only width/taper options |
+| 5 | Symbols panel (create, place, instances, sprayer exists) | 🟡 | |
+| 6 | Graphic Styles panel + Appearance multi fill/stroke | 🟡 | |
+| 7 | Opacity mask (gradient mask, "Make mask") | ❌ | |
+| 8 | Envelope Distort (warp / mesh / top object) | ❌ | warp tools exist as brushes only |
+| 9 | Object ▸ Path: Average, Expand, Expand Appearance, Split into grid | ❌ | Join, Offset, Simplify, Outline Stroke exist |
+| 10 | Select ▸ Same fill/stroke/opacity, Inverse, Next object above/below | 🟡 | Magic Wand only |
+| 11 | Pattern: Make / edit pattern, pattern fills | ❌ | |
+| 12 | Recolor Artwork, Colour Guide, harmony rules | ❌ | |
+| 13 | CMYK colour mode, document colour mode, gamut warning | ❌ | RGB only |
+| 14 | Export: PDF, multi-artboard Export for Screens, Asset Export | 🟡 | SVG + PNG 1× only |
+| 15 | Multiple document tabs, autosave/recovery | ❌ | |
+| 16 | Outline / Preview / Pixel-preview view modes | ❌ | |
+| 17 | Navigator panel, Info panel, rotate-view, artboard navigator in status bar | ❌ | |
+| 18 | Preferences dialog + keyboard shortcut editor, Workspaces | ❌ | |
+| 19 | Layers panel search/filter, layer colours, template layers | 🟡 | |
+| 20 | Effect menu: Stylize, Blur, Texture, SVG filters | 🟡 | blur and drop shadow only |
+| 21 | Type: Character/Paragraph styles, OpenType, text wrap, threaded text | 🟡 | |
+| 22 | Align to Key Object, Align to Artboard, distribute spacing | 🟡 | |
+| 23 | 3D & Materials, Image Trace, Generative features | ❌ | out of scope (3D) / by policy (Trace, generative) |
+
+## 3. Phased plan
+
+Every item ships as its own commit on `feat/illustrator-parity`, with a unit test for pure geometry and a Playwright test for the UI path; full suites must stay green before a merge.
+
+| Phase | Items | Rationale |
+|---|---|---|
+| **P0 – Foundations (this sprint)** | #1 Place image (embed), #2 Rulers + guides + grid snap, #10 Select ▸ Same / Inverse, #9 Average + Expand | Biggest daily-use gaps; unblock reference-driven work |
+| **P1 – Colour & assets** | #3 Swatches panel, #5 Symbols panel, #6 Graphic styles, #12 Recolor | Illustrations in the screenshot rely on swatches and global colour |
+| **P2 – Painting realism** | #4 Brushes panel + libraries (art/scatter/pattern), #7 Opacity masks, #11 Patterns, Freeform gradient, Blend along spine | Fur, foliage and texture work |
+| **P3 – Distortion** | #8 Envelope Distort, Puppet Warp-lite, Shaper | |
+| **P4 – Output** | #14 PDF + Export for Screens, #13 CMYK soft-proof (display transform only), #16 view modes | |
+| **P5 – Workspace** | #15 tabs + autosave, #17 Navigator/Info, #18 Preferences + shortcut editor, #19 layer search | |
+
+## 4. Acceptance
+- Behaviour matches the Illustrator manual's description of each command (modifier keys, defaults, undo as one step).
+- Disabled controls remain disabled with a reason until implemented — no fake affordances.
+- Docs `04-…` are updated per phase; this file records the status column.
