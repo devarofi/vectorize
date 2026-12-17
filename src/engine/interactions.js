@@ -677,9 +677,12 @@ export class InteractionController {
         g.moved = true;
         const anchor = g.originalPoints[g.index];
         const position = this.#constrainHandle(g, anchor, this.#world(e), e.shiftKey);
-        g.points = g.handle
-          ? moveAnchorHandle(g.originalPoints, g.index, g.handle, position, { mirrored: g.mirrored || e.altKey })
-          : moveAnchor(g.originalPoints, g.index, position);
+        if (g.handle) {
+          g.points = moveAnchorHandle(g.originalPoints, g.index, g.handle, position, { mirrored: g.mirrored, independent: g.breakHandles || e.altKey });
+        } else if (g.group) {
+          const ddx = position.x - anchor.x, ddy = position.y - anchor.y;
+          g.points = g.group.reduce((pts, i) => moveAnchor(pts, i, { x: g.originalPoints[i].x + ddx, y: g.originalPoints[i].y + ddy }), g.originalPoints);
+        } else g.points = moveAnchor(g.originalPoints, g.index, position);
         store.previewPathEdit(g.shapeId, g.points, g.closed);
         this.renderer.render();
         break;
@@ -1442,15 +1445,24 @@ export class InteractionController {
       const distance = Math.hypot(point.x - anchor.x, point.y - anchor.y);
       if (distance < best) { best = distance; target = { index, handle: null }; }
     });
-    if (!target) return;
+    if (!target) { store.clearAnchorSelection(); return; }
+    // Click picks the anchor (Shift adds/removes). Dragging one of several picked anchors moves them all.
+    const picked = store.selectedAnchors.peek();
+    const already = picked.shapeId === shape.id ? picked.indices : [];
+    let indices;
+    if (e.shiftKey && !target.handle) indices = already.includes(target.index) ? already.filter((i) => i !== target.index) : [...already, target.index];
+    else indices = already.includes(target.index) && !target.handle ? already : [target.index];
+    store.selectAnchors(shape.id, indices);
     const createHandle = tool === 'anchor' && !target.handle;
     this.gesture = {
       mode: 'anchor-edit', tool, shapeId: shape.id, index: target.index, closed,
       hitHandle: Boolean(target.handle), handle: target.handle || (createHandle ? 'outHandle' : null),
-      mirrored: createHandle || e.altKey,
+      mirrored: createHandle, breakHandles: e.altKey && Boolean(target.handle),
+      group: !target.handle && !createHandle && indices.length > 1 && indices.includes(target.index) ? indices : null,
       originalPoints: structuredClone(points), points: null,
       screen: this.#toCanvasPoint(e), moved: false,
     };
+    this.renderer.render();
   }
 
   /* ---------------------------------------------------------------- */

@@ -716,12 +716,14 @@ export class SvgRenderer {
   #renderPathEditing(doc, vp, selected, pathEditPreview) {
     this.pathEditingRoot.replaceChildren();
     if (!PATH_TOOLS.includes(this.store.activeTool.peek())) return;
+    const picked = this.store.selectedAnchors?.peek?.() || { shapeId: null, indices: [] };
     for (const id of selected) {
       const shape = findShape(doc, id)?.shape;
       const outline = shapeToPath(shape);
       if (!outline) continue;
       const points = pathEditPreview?.shapeId === id ? pathEditPreview.points : outline.points;
       points.forEach((point, index) => {
+        const isPicked = picked.shapeId === id && picked.indices.includes(index);
         const anchor = worldToScreen(vp, point);
         for (const handleName of ['inHandle', 'outHandle']) {
           const handle = point[handleName];
@@ -732,12 +734,12 @@ export class SvgRenderer {
             x2: fmt(screen.x), y2: fmt(screen.y),
           }));
           this.pathEditingRoot.append(el('circle', {
-            class: 'path-handle', cx: fmt(screen.x), cy: fmt(screen.y), r: 4,
+            class: isPicked ? 'path-handle path-handle-active' : 'path-handle', cx: fmt(screen.x), cy: fmt(screen.y), r: 4,
             'data-anchor-index': index, 'data-anchor-handle': handleName,
           }));
         }
         this.pathEditingRoot.append(el('circle', {
-          class: 'path-anchor', cx: fmt(anchor.x), cy: fmt(anchor.y), r: 4.5,
+          class: isPicked ? 'path-anchor path-anchor-selected' : 'path-anchor', cx: fmt(anchor.x), cy: fmt(anchor.y), r: isPicked ? 5.5 : 4.5,
           'data-anchor-index': index,
         }));
       });

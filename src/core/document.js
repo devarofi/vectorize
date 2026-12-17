@@ -201,6 +201,7 @@ export function createPath(points, opts = {}, style) {
         x: round(p.x), y: round(p.y),
         ...(p.inHandle ? { inHandle: { x: round(p.inHandle.x), y: round(p.inHandle.y) } } : {}),
         ...(p.outHandle ? { outHandle: { x: round(p.outHandle.x), y: round(p.outHandle.y) } } : {}),
+        ...(p.mode ? { mode: p.mode } : {}),
       })),
       closed: !!opts.closed,
     },
