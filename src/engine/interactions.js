@@ -13,7 +13,7 @@ import { findShape, shapeBounds, translateShape, artboardsOf } from '../core/doc
 import { createRect, createEllipse, createLine, createPath, createText, rectFromDrag } from '../core/document.js';
 import { pointInRings, shapeToRings } from '../core/booleans.js';
 import { regionKeyOf } from '../core/regions.js';
-import { cubicPoint, moveAnchor, moveAnchorHandle, filletAnchor, cornerWidgetGeometry, handleVisibleSet, anchorsInBox } from '../core/pathEditing.js';
+import { cubicPoint, moveAnchor, moveAnchorHandle, filletAnchor, cornerWidgetGeometry, handleVisibleSet, anchorsInBox, nearestSegment, bendSegment } from '../core/pathEditing.js';
 import { autoSmooth, simplifyPoints, flattenOutline, resample, shapeToPath, radialPoints, quarterArc } from '../core/freeform.js';
 import { boxFromCorners, resizeBox, snapToGrid } from '../utils/geometry.js';
 import { hitTest, shapesInMarquee, pickHandle, pickRotationHandle, HANDLE_CURSORS } from '../core/hitTest.js';
@@ -672,6 +672,15 @@ export class InteractionController {
         this.renderer.render();
         break;
       }
+      case 'segment-bend': {
+        if (!g.points && !this.#dragged(g, screen)) break;
+        const w = this.#world(e);
+        const to = { x: g.grab.x + (w.x - g.start.x), y: g.grab.y + (w.y - g.start.y) };
+        g.points = bendSegment(g.originalPoints, g.index, g.t, to, { closed: g.closed });
+        store.previewPathEdit(g.shapeId, g.points, g.closed);
+        this.renderer.render();
+        break;
+      }
       case 'anchor-edit': {
         if (!g.moved && !this.#dragged(g, screen)) break;
         g.moved = true;
@@ -872,6 +881,13 @@ export class InteractionController {
         break;
       }
 
+      case 'segment-bend': {
+        if (g.points) store.commitPathEdit(g.shapeId, g.points, 'Bend segment');
+        else store.pathEditPreview.value = null;
+        this.#setCursor('default');
+        this.renderer.render();
+        break;
+      }
       case 'anchor-edit': {
         if (g.moved) {
           store.commitPathEdit(g.shapeId, g.points, g.handle ? 'Edit Bézier handle' : 'Move path anchor');
@@ -1465,6 +1481,18 @@ export class InteractionController {
       const distance = Math.hypot(point.x - anchor.x, point.y - anchor.y);
       if (distance < best) { best = distance; target = { index, handle: null }; }
     });
+    if (!target && (tool === 'directSelect' || tool === 'anchor') && points.length > 1) {
+      // Pressing on a segment drags it: the curve bends under the pointer.
+      const seg = nearestSegment(points, point, { closed, tolerance: Math.min(tolerance, 8 / Math.max(store.viewport.peek().scale, 1e-6)) });
+      if (seg) {
+        this.gesture = {
+          mode: 'segment-bend', profile: this.activeProfile, shapeId: shape.id, index: seg.index, t: seg.t,
+          closed, originalPoints: structuredClone(points), points: null, screen: this.#toCanvasPoint(e), grab: seg.point, start: point,
+        };
+        this.#setCursor('grabbing');
+        return;
+      }
+    }
     if (!target) {
       // Empty space: drag a box to pick the anchors inside it.
       if (tool === 'directSelect') {

@@ -122,3 +122,16 @@ test('anchor mode survives resizing a path', async () => {
   resizeShapeToBox(path, { x: 0, y: 0, width: 400, height: 400 });
   assert.equal(path.geometry.points[1].mode, 'smooth');
 });
+
+test('bendSegment pulls the curve through the target without moving anchors', async () => {
+  const { bendSegment, nearestSegment, cubicPoint } = await import('../../src/core/pathEditing.js');
+  const pts = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }];
+  const seg = nearestSegment(pts, { x: 50, y: 3 }, { tolerance: 8 });
+  assert.equal(seg.index, 0);
+  assert.ok(Math.abs(seg.t - 0.5) < 0.05);
+  const out = bendSegment(pts, 0, seg.t, { x: 50, y: -40 });
+  assert.deepEqual([out[0].x, out[0].y, out[1].x, out[1].y], [0, 0, 100, 0]);
+  const mid = cubicPoint(out[0], out[0].outHandle, out[1].inHandle, out[1], seg.t);
+  assert.ok(Math.abs(mid.x - 50) < 1.5 && Math.abs(mid.y + 40) < 1.5, JSON.stringify(mid));
+  assert.equal(nearestSegment(pts, { x: 50, y: 60 }, { tolerance: 8 }), null);
+});

@@ -268,3 +268,47 @@ export function anchorsInBox(points, box) {
   });
   return out;
 }
+
+/**
+ * Nearest point on any segment of the path: `{ index, t, point, distance }`
+ * or null when nothing lies within `tolerance` (world units).
+ */
+export function nearestSegment(points, at, { closed = false, tolerance = Infinity } = {}) {
+  const count = closed ? points.length : points.length - 1;
+  let best = null;
+  for (let index = 0; index < count; index += 1) {
+    const a = points[index], b = points[(index + 1) % points.length];
+    const curved = live(a, a.outHandle) || live(b, b.inHandle);
+    const c1 = a.outHandle || a, c2 = b.inHandle || b;
+    for (let step = 0; step <= 60; step += 1) {
+      const t = step / 60;
+      const p = curved ? cubicPoint(a, c1, c2, b, t) : { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+      const distance = Math.hypot(at.x - p.x, at.y - p.y);
+      if (distance <= tolerance && (!best || distance < best.distance)) best = { index, t, point: p, distance };
+    }
+  }
+  return best;
+}
+
+/**
+ * Drag a curve segment: the point at parameter `t` of segment `index` is pulled
+ * to `to` by moving both control handles (Illustrator's Direct Selection
+ * segment drag). Anchors never move; smooth/symmetric neighbours follow.
+ */
+export function bendSegment(points, index, t, to, { closed = false } = {}) {
+  const next = normalizePathPoints(points);
+  const n = next.length;
+  const j = (index + 1) % n;
+  if (index < 0 || index >= (closed ? n : n - 1)) return next;
+  const a = next[index], b = next[j];
+  const third = (p, q) => ({ x: p.x + (q.x - p.x) / 3, y: p.y + (q.y - p.y) / 3 });
+  const p1 = live(a, a.outHandle) ? a.outHandle : third(a, b);
+  const p2 = live(b, b.inHandle) ? b.inHandle : third(b, a);
+  const tt = Math.min(0.85, Math.max(0.15, t));
+  const from = cubicPoint(a, p1, p2, b, t);
+  const k = 1 / (3 * tt * (1 - tt));
+  const dx = (to.x - from.x) * k, dy = (to.y - from.y) * k;
+  let out = moveAnchorHandle(next, index, 'outHandle', { x: p1.x + dx, y: p1.y + dy });
+  out = moveAnchorHandle(out, j, 'inHandle', { x: p2.x + dx, y: p2.y + dy });
+  return out;
+}
