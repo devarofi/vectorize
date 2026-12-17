@@ -13,6 +13,7 @@
 
 import { artboardsOf, findShape, shapeBounds } from '../core/document.js';
 import { renderableShape, shapeToPath } from '../core/freeform.js';
+import { handleVisibleSet } from '../core/pathEditing.js';
 import { widthOutline } from '../core/widthProfile.js';
 import { filterCss } from '../core/effects.js';
 import { meshFacets } from '../core/mesh.js';
@@ -723,12 +724,13 @@ export class SvgRenderer {
       const outline = shapeToPath(shape);
       if (!outline) continue;
       const points = pathEditPreview?.shapeId === id ? pathEditPreview.points : outline.points;
+      const showFor = handleVisibleSet(points.length, picked.shapeId === id ? picked.indices : [], { closed: outline.closed });
       points.forEach((point, index) => {
         const isPicked = picked.shapeId === id && picked.indices.includes(index);
         const anchor = worldToScreen(vp, point);
         for (const handleName of ['inHandle', 'outHandle']) {
           const handle = point[handleName];
-          if (!handle) continue;
+          if (!handle || (showFor && !showFor.has(index))) continue;
           const screen = worldToScreen(vp, handle);
           this.pathEditingRoot.append(el('line', {
             class: 'path-handle-line', x1: fmt(anchor.x), y1: fmt(anchor.y),

@@ -244,3 +244,27 @@ export function cornerWidgetGeometry(points, index, { closed = false, offset = 1
     knob: { x: corner.x + bis.x * offset, y: corner.y + bis.y * offset },
   };
 }
+
+/**
+ * Anchors whose handles are shown: the picked anchors and their neighbours
+ * (Illustrator behaviour). Returns null when nothing is picked (show all).
+ */
+export function handleVisibleSet(count, picked, { closed = false } = {}) {
+  if (!picked || !picked.length) return null;
+  const set = new Set();
+  for (const i of picked) {
+    set.add(i);
+    if (closed || i > 0) set.add((i - 1 + count) % count);
+    if (closed || i < count - 1) set.add((i + 1) % count);
+  }
+  return set;
+}
+
+/** Indices of anchors inside a world-space box. */
+export function anchorsInBox(points, box) {
+  const out = [];
+  points.forEach((p, i) => {
+    if (p.x >= box.x && p.x <= box.x + box.width && p.y >= box.y && p.y <= box.y + box.height) out.push(i);
+  });
+  return out;
+}

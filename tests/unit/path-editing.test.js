@@ -103,3 +103,22 @@ test('an open path end point only gets the handle that faces its neighbour', () 
   assert.equal(a.inHandle, undefined);
   assert.ok(a.outHandle);
 });
+
+import { handleVisibleSet, anchorsInBox } from '../../src/core/pathEditing.js';
+
+test('handles show only for picked anchors and their neighbours', () => {
+  assert.equal(handleVisibleSet(5, []), null);
+  assert.deepEqual([...handleVisibleSet(5, [2])].sort(), [1, 2, 3]);
+  assert.deepEqual([...handleVisibleSet(5, [0], { closed: true })].sort(), [0, 1, 4]);
+  assert.deepEqual([...handleVisibleSet(5, [0])].sort(), [0, 1]);
+});
+test('anchorsInBox returns the indices inside a box', () => {
+  const pts = [{ x: 0, y: 0 }, { x: 50, y: 50 }, { x: 200, y: 10 }];
+  assert.deepEqual(anchorsInBox(pts, { x: -5, y: -5, width: 100, height: 100 }), [0, 1]);
+});
+test('anchor mode survives resizing a path', async () => {
+  const { createPath, resizeShapeToBox } = await import('../../src/core/document.js');
+  const path = createPath([{ x: 0, y: 0 }, { x: 100, y: 0, mode: 'smooth', inHandle: { x: 80, y: 0 }, outHandle: { x: 120, y: 0 } }, { x: 100, y: 100 }], {});
+  resizeShapeToBox(path, { x: 0, y: 0, width: 400, height: 400 });
+  assert.equal(path.geometry.points[1].mode, 'smooth');
+});

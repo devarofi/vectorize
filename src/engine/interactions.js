@@ -13,7 +13,7 @@ import { findShape, shapeBounds, translateShape, artboardsOf } from '../core/doc
 import { createRect, createEllipse, createLine, createPath, createText, rectFromDrag } from '../core/document.js';
 import { pointInRings, shapeToRings } from '../core/booleans.js';
 import { regionKeyOf } from '../core/regions.js';
-import { cubicPoint, moveAnchor, moveAnchorHandle, filletAnchor, cornerWidgetGeometry } from '../core/pathEditing.js';
+import { cubicPoint, moveAnchor, moveAnchorHandle, filletAnchor, cornerWidgetGeometry, handleVisibleSet, anchorsInBox } from '../core/pathEditing.js';
 import { autoSmooth, simplifyPoints, flattenOutline, resample, shapeToPath, radialPoints, quarterArc } from '../core/freeform.js';
 import { boxFromCorners, resizeBox, snapToGrid } from '../utils/geometry.js';
 import { hitTest, shapesInMarquee, pickHandle, pickRotationHandle, HANDLE_CURSORS } from '../core/hitTest.js';
@@ -752,6 +752,12 @@ export class InteractionController {
         this.#previewCreate(g);
         break;
       }
+      case 'anchor-marquee': {
+        const box = boxFromCorners(g.start, this.#world(e));
+        g.box = box;
+        this.feedback.showMarquee(box);
+        break;
+      }
       case 'marquee': {
         const p = this.#world(e);
         const box = boxFromCorners(g.start, p);
@@ -991,6 +997,17 @@ export class InteractionController {
         break;
       }
 
+      case 'anchor-marquee': {
+        this.feedback.hideMarquee();
+        if (g.box && (g.box.width > 2 || g.box.height > 2)) {
+          const inside = anchorsInBox(g.points, g.box);
+          const prior = store.selectedAnchors.peek();
+          const keep = g.additive && prior.shapeId === g.shapeId ? prior.indices : [];
+          store.selectAnchors(g.shapeId, [...keep, ...inside]);
+        }
+        this.renderer.render();
+        break;
+      }
       case 'marquee': {
         this.feedback.hideMarquee();
         if (g.box && (g.box.width > 2 || g.box.height > 2)) {
@@ -1434,8 +1451,11 @@ export class InteractionController {
     }
     let target = null;
     let best = tolerance;
+    const pickedNow = store.selectedAnchors.peek();
+    const showFor = handleVisibleSet(points.length, pickedNow.shapeId === shape.id ? pickedNow.indices : [], { closed });
     points.forEach((anchor, index) => {
       for (const handle of ['inHandle', 'outHandle']) {
+        if (showFor && !showFor.has(index)) continue;
         const at = anchor[handle];
         // A collapsed handle must never steal the anchor underneath it.
         if (!at || Math.hypot(at.x - anchor.x, at.y - anchor.y) < 1e-6) continue;
@@ -1445,7 +1465,15 @@ export class InteractionController {
       const distance = Math.hypot(point.x - anchor.x, point.y - anchor.y);
       if (distance < best) { best = distance; target = { index, handle: null }; }
     });
-    if (!target) { store.clearAnchorSelection(); return; }
+    if (!target) {
+      // Empty space: drag a box to pick the anchors inside it.
+      if (tool === 'directSelect') {
+        if (!e.shiftKey) store.clearAnchorSelection();
+        this.gesture = { mode: 'anchor-marquee', profile: this.activeProfile, shapeId: shape.id, points, start: point, additive: e.shiftKey, box: null };
+      } else store.clearAnchorSelection();
+      this.renderer.render();
+      return;
+    }
     // Click picks the anchor (Shift adds/removes). Dragging one of several picked anchors moves them all.
     const picked = store.selectedAnchors.peek();
     const already = picked.shapeId === shape.id ? picked.indices : [];
