@@ -448,6 +448,12 @@ function renderEditor() {
               </div>
               <div class="property-row"><label for="fur-flow">Flow</label><select id="fur-flow" class="compact-select"><option value="uniform">Uniform</option><option value="radial">Radial</option></select></div>
               <div class="property-row"><button type="button" class="ui-button" id="fur-apply">Add fur</button></div>
+              <div class="transform-grid fur-grid" aria-label="Roughen">
+                <label class="property-field"><span>Rough</span><input id="rough-size" type="number" min="0" max="100" step="0.5" value="3" /></label>
+                <label class="property-field"><span>Detail</span><input id="rough-spacing" type="number" min="1" max="100" step="1" value="8" /></label>
+                <label class="property-field"><span>Smooth</span><input id="rough-smooth" type="checkbox" checked /></label>
+              </div>
+              <div class="property-row"><button type="button" class="ui-button" id="rough-apply">Roughen edges</button></div>
             </section>
 
             <section class="panel-section selection-properties" id="type-properties">
@@ -667,7 +673,7 @@ function renderEditor() {
   const menuItems = {
     File: [['New', 'new'], ['Open JSON…', 'open'], ['Import SVG…', 'open-svg'], ['Save JSON', 'save'], ['Export SVG', 'svg'], ['Export PNG (1×)', 'png']],
     Edit: [['Undo', 'undo'], ['Redo', 'redo'], ['Cut', 'cut'], ['Copy', 'copy'], ['Paste', 'paste'], ['Paste in front', 'paste-front'], ['Paste in back', 'paste-back'], ['Paste in place', 'paste-place'], ['Select all', 'select-all'], ['Deselect', 'deselect'], ['Duplicate', 'duplicate'], ['Delete', 'delete']],
-    Object: [['Group', 'group'], ['Ungroup', 'ungroup'], ['Outline stroke', 'outline-stroke'], ['Add shading', 'shade'], ['Add soft shading', 'soft-shade'], ['Add highlight', 'highlight'], ['Add fur', 'add-fur'], ['Draw inside', 'draw-inside'], ['Bring to front', 'front'], ['Bring forward', 'forward'], ['Send backward', 'backward'], ['Send to back', 'back'], ['Hide', 'hide'], ['Show all', 'show-all'], ['Rotate 90°', 'rotate-90'], ['Flip horizontal', 'flip-horizontal'], ['Flip vertical', 'flip-vertical'], ['Align left', 'align-left'], ['Center horizontally', 'align-center-x'], ['Align right', 'align-right'], ['Align top', 'align-top'], ['Center vertically', 'align-center-y'], ['Align bottom', 'align-bottom'], ['Distribute horizontally', 'distribute-x'], ['Distribute vertically', 'distribute-y']],
+    Object: [['Group', 'group'], ['Ungroup', 'ungroup'], ['Outline stroke', 'outline-stroke'], ['Add shading', 'shade'], ['Add soft shading', 'soft-shade'], ['Add highlight', 'highlight'], ['Add fur', 'add-fur'], ['Roughen', 'roughen'], ['Draw inside', 'draw-inside'], ['Bring to front', 'front'], ['Bring forward', 'forward'], ['Send backward', 'backward'], ['Send to back', 'back'], ['Hide', 'hide'], ['Show all', 'show-all'], ['Rotate 90°', 'rotate-90'], ['Flip horizontal', 'flip-horizontal'], ['Flip vertical', 'flip-vertical'], ['Align left', 'align-left'], ['Center horizontally', 'align-center-x'], ['Align right', 'align-right'], ['Align top', 'align-top'], ['Center vertically', 'align-center-y'], ['Align bottom', 'align-bottom'], ['Distribute horizontally', 'distribute-x'], ['Distribute vertically', 'distribute-y']],
     Type: [['Create text', 'unsupported-type']],
     Select: [['Select all', 'select-all'], ['Deselect', 'deselect']],
     Effect: [['Effects are not available for current geometry model', 'noop']],
@@ -699,6 +705,7 @@ function renderEditor() {
       case 'outline-stroke': store.outlineSelectedStrokes(); break;
       case 'shade': store.shadeSelected(); break;
       case 'add-fur': store.addFurToSelected(); break;
+      case 'roughen': store.roughenSelected(roughSettings()); break;
       case 'soft-shade': store.shadeSelected({ feather: 10, amount: 0.3 }); break;
       case 'highlight': store.shadeSelected({ mode: 'highlight', feather: 8, amount: 0.2 }); break;
       case 'draw-inside': store.toggleDrawInside(); break;
@@ -1007,6 +1014,7 @@ function renderEditor() {
   }
   document.querySelector('#fur-flow').addEventListener('change', (event) => store.setFurOptions({ flow: event.target.value }));
   document.querySelector('#fur-apply').addEventListener('click', () => store.addFurToSelected());
+  document.querySelector('#rough-apply').addEventListener('click', () => store.roughenSelected(roughSettings()));
   document.querySelector('#prop-blur').addEventListener('change', (event) => {
     const value = Number(event.target.value);
     if (!Number.isFinite(value) || value < 0) return;
@@ -1872,6 +1880,14 @@ function starPoints(cx, cy, outer, inner, count) {
     return { x: cx + Math.cos(angle) * radius, y: cy + Math.sin(angle) * radius };
   });
 }
+function roughSettings() {
+  return {
+    size: Number(document.querySelector('#rough-size').value) || 0,
+    spacing: Number(document.querySelector('#rough-spacing').value) || 8,
+    smooth: document.querySelector('#rough-smooth').checked,
+  };
+}
+
 function switchPanel(name) {
   document.querySelectorAll('[data-panel-tab]').forEach((tab) => {
     const active = tab.dataset.panelTab === name;

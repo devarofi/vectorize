@@ -38,6 +38,7 @@ import { autoSmooth, simplifyPoints, shapeToPath, flattenOutline, dissolveFaces,
 import { detectRegions, regionKeyOf } from '../core/regions.js';
 import { outlineStroke, shadeRings, widthStopsFor } from '../core/strokeShaping.js';
 import { generateHairs, toneColor } from '../core/fur.js';
+import { roughenPoints } from '../core/roughen.js';
 
 /* ------------------------------------------------------------------ */
 /* Reactive states                                                     */
@@ -2561,4 +2562,26 @@ export function addFurToSelected(patch = null) {
   selection.value = made;
   statusText.value = 'Fur added';
   return true;
+}
+
+/** Roughen: jitter the outline of each selected shape (fuzzy edges). */
+export function roughenSelected({ size = 3, spacing = 8, smooth = true, seed = 1 } = {}) {
+  const targets = getSelectedShapes().filter((shape) => ['path', 'rect', 'ellipse'].includes(shape.kind) && shapeToPath(shape));
+  if (!targets.length) { statusText.value = 'Roughen: select a path or basic shape'; return false; }
+  let changed = 0;
+  transact('Roughen', (draft) => {
+    targets.forEach((target, n) => {
+      const found = findShape(draft, target.id);
+      const outline = found && shapeToPath(found.shape);
+      if (!outline) return;
+      const rough = roughenPoints(outline.points, outline.closed, { size, spacing, seed: seed + n });
+      if (!rough) return;
+      const points = smooth ? autoSmooth(rough, outline.closed) : rough;
+      found.shape.kind = 'path';
+      found.shape.geometry = { closed: outline.closed, points: normalizePathPoints(points) };
+      changed += 1;
+    });
+  });
+  statusText.value = changed ? 'Roughened' : 'Roughen: nothing changed';
+  return changed > 0;
 }

@@ -26,3 +26,16 @@ test('soft shading and highlights are feathered multiply/screen shapes', async (
   expect(light).toMatchObject({ b: 8, m: 'screen' });
   expect(light.f > shade.f).toBe(true);
 });
+
+test('Roughen turns a rectangle into a many-point fuzzy path, one undo step', async ({ page }) => {
+  await open(page);
+  const id = await add(page, "model.createRect(200,150,240,180,{fill:'#c9a27e',stroke:null,strokeWidth:0})");
+  await select(page, [id]);
+  await page.mouse.move(700, 500);
+  await page.locator('#rough-apply').click();
+  const info = await editor(page, 'const s = model.findShape(store.doc.peek(), arg).shape; return { kind: s.kind, n: s.geometry.points.length };', id);
+  expect(info.kind).toBe('path');
+  expect(info.n).toBeGreaterThan(40);
+  await page.keyboard.press('Control+z');
+  expect(await editor(page, 'return model.findShape(store.doc.peek(), arg).shape.kind;', id)).toBe('rect');
+});
