@@ -274,6 +274,7 @@ export class InteractionController {
       this.renderer.render();
       return;
     }
+    if (store.activeTool.peek() === 'hand') { store.resetView(); this.renderer.render(); return; }
     if (!['select', 'directSelect'].includes(store.activeTool.peek())) return;
     const doc = store.doc.peek();
     const point = this.#world(e);
@@ -297,6 +298,13 @@ export class InteractionController {
     const initialTool = store.activeTool.peek();
     if (this.textEditor) {
       this.#closeTextEditor(true);
+      e.preventDefault();
+      return;
+    }
+    if (e.button === 0 && this.spaceDown && (e.ctrlKey || e.metaKey)) {
+      // Ctrl+Space: temporary Zoom tool (Alt zooms out).
+      store.zoom(e.altKey ? 0.8 : 1.25, this.#toCanvasPoint(e));
+      this.renderer.render();
       e.preventDefault();
       return;
     }
@@ -1128,8 +1136,14 @@ export class InteractionController {
 
   #onWheel(e) {
     e.preventDefault();
-    const factor = wheelZoomFactor(e.deltaY);
-    store.zoom(factor, this.#toCanvasPoint(e));
+    // Illustrator: Ctrl/Cmd or Alt + wheel zooms at the pointer (trackpad pinch
+    // arrives as ctrl+wheel); a plain wheel scrolls, Shift scrolls sideways.
+    if (e.ctrlKey || e.metaKey || e.altKey || store.activeTool.peek() === 'zoom') {
+      store.zoom(wheelZoomFactor(e.deltaY), this.#toCanvasPoint(e));
+    } else {
+      const sideways = e.shiftKey && !e.deltaX;
+      store.pan(sideways ? -e.deltaY : -e.deltaX, sideways ? 0 : -e.deltaY);
+    }
     this.renderer.render();
   }
 
@@ -1553,6 +1567,13 @@ export class InteractionController {
       const distance = Math.hypot(point.x - anchor.x, point.y - anchor.y);
       if (distance < best) { best = distance; target = { index, handle: null }; }
     });
+    if (!target && tool === 'directSelect' && e.altKey && points.length > 1
+      && nearestSegment(points, point, { closed, tolerance })) {
+      // Alt+click on a path picks every anchor of it.
+      store.selectAnchors(shape.id, points.map((_, i) => i));
+      this.renderer.render();
+      return;
+    }
     if (!target && (tool === 'directSelect' || tool === 'anchor') && points.length > 1) {
       // Pressing on a segment drags it: the curve bends under the pointer.
       const seg = nearestSegment(points, point, { closed, tolerance: Math.min(tolerance, 8 / Math.max(store.viewport.peek().scale, 1e-6)) });

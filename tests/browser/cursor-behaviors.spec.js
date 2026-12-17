@@ -69,3 +69,30 @@ test('Space while drawing a rectangle moves it instead of resizing', async ({ pa
   expect(Math.round(box.height)).toBe(60);
   expect(Math.round(box.x)).toBe(400);
 });
+
+test('wheel scrolls, Ctrl+wheel zooms', async ({ page }) => {
+  await open(page);
+  const vp = () => editor(page, 'const v = store.viewport.peek(); return { x: v.x ?? v.offsetX, y: v.y ?? v.offsetY, scale: v.scale };');
+  const before = await vp();
+  await page.mouse.move(700, 400);
+  await page.mouse.wheel(0, 120);
+  const panned = await vp();
+  expect(panned.scale).toBe(before.scale);
+  expect(panned.x !== before.x || panned.y !== before.y).toBe(true);
+  await page.keyboard.down('Control');
+  await page.mouse.wheel(0, -120);
+  await page.keyboard.up('Control');
+  expect((await vp()).scale).toBeGreaterThan(before.scale);
+});
+
+test('Alt+click on a path in Direct Selection picks all its anchors', async ({ page }) => {
+  await open(page);
+  const id = await add(page, "model.createRect(200,150,200,120,{fill:'#e0a070',stroke:'#222',strokeWidth:2})");
+  await select(page, [id]);
+  await useTool(page, 'directSelect');
+  const [sx, sy] = await at(page, 300, 150);
+  await page.keyboard.down('Alt');
+  await page.mouse.click(sx, sy);
+  await page.keyboard.up('Alt');
+  expect(await editor(page, 'return store.selectedAnchors.peek().indices.length;')).toBe(4);
+});

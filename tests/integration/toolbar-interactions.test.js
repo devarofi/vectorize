@@ -385,7 +385,7 @@ test('toolbar: zoom tool and wheel zoom update scale around the pointer', async 
     const event = h.svg.dispatch('wheel', { ...(() => {
       const p = worldToScreen(h.context.store.viewport.peek(), { x: 300, y: 220 });
       return { clientX: p.x + 10, clientY: p.y + 20 };
-    })(), deltaY: -100 });
+    })(), deltaY: -100, ctrlKey: true });
     assert.equal(event.defaultPrevented, true);
     assert.ok(h.context.store.viewport.peek().scale > before);
   });
