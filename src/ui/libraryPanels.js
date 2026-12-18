@@ -132,5 +132,16 @@ export function mountLibraryPanels({ store, host, onChange }) {
     }
   });
 
+  // ---- Freeform gradient -------------------------------------------------
+  const spots = [[0.2, 0.2, '#ff7a59'], [0.8, 0.25, '#ffd166'], [0.25, 0.8, '#4f8ef7'], [0.8, 0.8, '#7b5cff']];
+  const fg = section(host, 'freeform-panel', 'Freeform Gradient', 'Four colour points over the selected shape',
+    `<div class="property-row">${spots.map(([, , c], i) => `<input type="color" class="ff-color" data-i="${i}" value="${c}" aria-label="Colour point ${i + 1}" />`).join('')}</div>
+     <div class="property-row"><button type="button" class="ui-button" id="freeform-apply">Apply</button></div>`);
+  fg.addEventListener('click', (event) => {
+    if (event.target.id !== 'freeform-apply') return;
+    store.freeformGradientSelected(spots.map(([x, y], i) => ({ x, y, color: fg.querySelector(`.ff-color[data-i="${i}"]`).value })));
+    onChange();
+  });
+
   return { refreshRecolor: renderRecolor, section: (id, title, hint, body) => section(host, id, title, hint, body), esc };
 }

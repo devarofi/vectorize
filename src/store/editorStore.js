@@ -2538,6 +2538,52 @@ export function setDrawingOptions(patch) {
 
 export { BRUSH_PRESETS } from '../core/brushes.js';
 
+/**
+ * Freeform gradient: colour points (positions as 0..1 of the shape's box) become soft radial
+ * blobs inside a clipping group, so colours blend smoothly across the object.
+ */
+export function freeformGradientSelected(points, { radius = 0.75 } = {}) {
+  const pts = (points || []).filter((p) => p && /^#[0-9a-fA-F]{6}$/.test(p.color) && Number.isFinite(p.x) && Number.isFinite(p.y));
+  const target = getSelectedShapes().find((shape) => ['path', 'rect', 'ellipse'].includes(shape.kind));
+  if (!target || pts.length < 2) { statusText.value = 'Freeform gradient: select a shape and give 2+ colour points'; return false; }
+  const box = shapeBounds(target);
+  const base = pts.reduce((acc, p) => acc.map((v, i) => v + parseInt(p.color.slice(1 + i * 2, 3 + i * 2), 16) / pts.length), [0, 0, 0]);
+  const baseHex = `#${base.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+  const groupId = nextId('group');
+  const r = Math.max(box.width, box.height) * radius;
+  transact('Freeform gradient', (draft) => {
+    const found = findShape(draft, target.id);
+    if (!found) return;
+    const maskCopy = structuredClone(found.shape);
+    maskCopy.id = nextId(maskCopy.kind);
+    maskCopy.name = 'Freeform mask';
+    const baseCopy = structuredClone(found.shape);
+    baseCopy.id = nextId(baseCopy.kind);
+    baseCopy.name = 'Freeform base';
+    baseCopy.style = { ...baseCopy.style, fill: baseHex, fillGradient: null, fillImage: null, fillPattern: null, stroke: null, strokeWidth: 0 };
+    const blobs = pts.map((p, i) => {
+      const cx = box.x + p.x * box.width, cy = box.y + p.y * box.height;
+      const blob = createEllipse({ x: cx - r, y: cy - r, width: r * 2, height: r * 2 }, {
+        fill: p.color, stroke: null, strokeWidth: 0, opacity: 1,
+        fillGradient: { type: 'radial', angle: 0, stops: [{ offset: 0, color: p.color, opacity: 1 }, { offset: 1, color: p.color, opacity: 0 }] },
+      });
+      blob.name = `Gradient point ${i + 1}`;
+      return blob;
+    });
+    const outline = { ...found.shape.style };
+    maskCopy.style = { ...maskCopy.style, fill: '#000000', fillGradient: null, fillImage: null, fillPattern: null };
+    found.siblings.splice(found.shapeIndex, 1, { id: groupId, kind: 'group', name: 'Freeform gradient', visible: true, locked: false, clip: true, children: [baseCopy, ...blobs, maskCopy] });
+    if (outline.stroke) {
+      const ring = structuredClone(found.shape); ring.id = nextId(ring.kind); ring.name = 'Freeform outline';
+      ring.style = { ...outline, fill: null, fillGradient: null, fillImage: null, fillPattern: null };
+      found.siblings.splice(found.shapeIndex + 1, 0, ring);
+    }
+  });
+  selection.value = [groupId];
+  statusText.value = 'Freeform gradient applied';
+  return true;
+}
+
 /** Active brush preset id (view state; drives the Paintbrush/Pencil options). */
 export const activeBrush = stateOf('round');
 

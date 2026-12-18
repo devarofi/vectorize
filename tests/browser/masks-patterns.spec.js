@@ -60,3 +60,13 @@ test('brush preset, scatter along path and blend along a spine', async ({ page }
   expect(count).toBe(5);
   expect(errors).toEqual([]);
 });
+
+test('freeform gradient builds a clipped blob group', async ({ page }) => {
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await open(page);
+  const id = await add(page, "model.createRect(100,100,240,160,{fill:'#ccc',stroke:null,strokeWidth:0})");
+  const ok = await editor(page, "store.select(arg); return store.freeformGradientSelected([{x:.2,y:.2,color:'#ff0000'},{x:.8,y:.8,color:'#0000ff'}]);", [id]);
+  expect(ok).toBe(true);
+  expect(await editor(page, "const g = store.doc.peek().layers[0].shapes[0]; return [g.clip, g.children.length];")).toEqual([true, 4]);
+  expect(errors).toEqual([]);
+});
