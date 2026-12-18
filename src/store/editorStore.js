@@ -987,6 +987,67 @@ export function selectInverse() {
   return true;
 }
 
+/**
+ * Average all anchors of the selected path-like objects on one or both axes.
+ * Handles move with their anchor so the curve shape is preserved locally.
+ */
+export function averageSelectedAnchors(axis = 'both') {
+  if (!['both', 'horizontal', 'vertical'].includes(axis)) throw new TypeError('Invalid average axis');
+  const targets = getSelectedShapes().filter((shape) => ['path', 'rect', 'ellipse'].includes(shape.kind));
+  const paths = targets.map((shape) => ({ id: shape.id, path: shapeToPath(shape) })).filter((item) => item.path?.points?.length);
+  const anchors = paths.flatMap((item) => item.path.points);
+  if (anchors.length < 2) {
+    statusText.value = 'Average: select at least two anchors across path objects';
+    return false;
+  }
+  const averageX = anchors.reduce((sum, point) => sum + point.x, 0) / anchors.length;
+  const averageY = anchors.reduce((sum, point) => sum + point.y, 0) / anchors.length;
+  transact('Average anchors', (draft) => {
+    for (const item of paths) {
+      const shape = findShape(draft, item.id)?.shape;
+      if (!shape) continue;
+      const path = shapeToPath(shape);
+      if (!path) continue;
+      const points = path.points.map((point) => {
+        const dx = axis === 'vertical' ? 0 : averageX - point.x;
+        const dy = axis === 'horizontal' ? 0 : averageY - point.y;
+        return {
+          ...point,
+          x: axis === 'vertical' ? point.x : averageX,
+          y: axis === 'horizontal' ? point.y : averageY,
+          ...(point.inHandle ? { inHandle: { x: point.inHandle.x + dx, y: point.inHandle.y + dy } } : {}),
+          ...(point.outHandle ? { outHandle: { x: point.outHandle.x + dx, y: point.outHandle.y + dy } } : {}),
+        };
+      });
+      shape.kind = 'path';
+      shape.geometry = { points, closed: path.closed };
+    }
+  });
+  statusText.value = `Average: ${anchors.length} anchors aligned ${axis}`;
+  return true;
+}
+
+/** Expand supported primitive geometry into editable path anchors. */
+export function expandSelected() {
+  const targets = getSelectedShapes().filter((shape) => ['rect', 'ellipse'].includes(shape.kind));
+  if (!targets.length) {
+    statusText.value = 'Expand: select a rectangle or ellipse';
+    return false;
+  }
+  transact('Expand objects', (draft) => {
+    for (const target of targets) {
+      const shape = findShape(draft, target.id)?.shape;
+      const path = shape && shapeToPath(shape);
+      if (!shape || !path) continue;
+      shape.kind = 'path';
+      shape.geometry = { points: path.points.map((point) => ({ ...point })), closed: path.closed };
+      shape.name = `${shape.name || 'Shape'} (expanded)`;
+    }
+  });
+  statusText.value = `Expanded ${targets.length} object(s) to editable paths`;
+  return true;
+}
+
 /** Group selected objects into one nested node (cross-parent safe). */
 export function groupSelected(name = 'Group') {
   const ids = selection.peek();
