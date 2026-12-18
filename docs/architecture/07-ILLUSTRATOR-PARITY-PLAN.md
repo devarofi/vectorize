@@ -38,7 +38,7 @@ All 70 entries in `toolCatalog.js` are `ready` (selection, path, type, shapes, p
 | 5 | Symbols panel (create, place, instances, sprayer exists) | 🟡 | |
 | 6 | Graphic Styles panel + Appearance multi fill/stroke | 🟡 | |
 | 7 | Opacity mask (gradient mask, "Make mask") | ❌ | |
-| 8 | Envelope Distort (warp / mesh / top object) | 🟡 | Added a four-corner bilinear envelope for selected paths/rectangles/ellipses; editable multi-row mesh, warp presets and top-object envelope remain outstanding |
+| 8 | Envelope Distort (warp / mesh / top object) | 🟡 | Four-corner bilinear envelope and one-pin radial Puppet Warp approximation for selected paths/rectangles/ellipses; editable multi-row mesh and top-object envelope remain outstanding |
 | 9 | Object ▸ Path: Average, Expand, Expand Appearance, Split into grid | 🟡 | Average anchors and primitive Expand (rectangle/ellipse) implemented; Expand Appearance and Split into Grid remain missing |
 | 10 | Select ▸ Same fill/stroke/opacity, Inverse, Next object above/below | 🟡 | Magic Wand only |
 | 11 | Pattern: Make / edit pattern, pattern fills | ❌ | |
@@ -213,3 +213,9 @@ Remaining parity gaps include full Illustrator Expand Appearance semantics, per-
 
 - Added in-memory document tabs with independent document snapshots and undo/redo stacks. New, Open JSON and Import SVG create tabs; tab switching restores each document's selection, active layer and undo/redo history; close prompts when the tab is dirty.
 - Save JSON marks the active tab clean. Tab sessions are memory-only and do not survive a page reload; the active document still uses the separate local autosave recovery snapshot.
+
+
+### Puppet Warp-lite — single pin (2026-12-18)
+
+- Added Object → Puppet Warp Pin. A pin coordinate, influence radius and X/Y displacement deform selected path/rectangle/ellipse geometry with a smooth radial falloff; anchors and Bézier handles move together in one undoable operation.
+- This is a single-pin deformation command, not a full interactive pin rig; multiple pins, pin constraints, mesh preview and per-pin editing remain outstanding.

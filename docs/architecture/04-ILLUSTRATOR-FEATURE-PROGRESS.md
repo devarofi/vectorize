@@ -1062,3 +1062,9 @@ These slices are committed to `feat/illustrator-parity`. Automated tests remain 
 - [x] Open/New/Import creates tabs; switch restores document, selection, active layer and per-tab undo/redo history.
 - [x] Dirty indicator and close confirmation; Save JSON marks the active tab clean.
 - [~] Tab sessions are memory-only; restore-all-tabs after reload, drag reorder and tab context menu remain outstanding.
+
+
+## Illustrator parity — Puppet Warp-lite (2026-12-18)
+
+- [~] Single-pin radial deformation with smooth falloff and Bézier handle preservation for selected paths and basic shapes.
+- [ ] Interactive multi-pin rigs, pin constraints and mesh preview remain outstanding.

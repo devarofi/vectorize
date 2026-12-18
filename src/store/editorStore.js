@@ -2822,6 +2822,40 @@ export function envelopeDistortSelected(offsets = []) {
   return changed > 0;
 }
 
+/** Apply a smooth single-pin radial Puppet Warp approximation to selected paths and basic shapes. */
+export function puppetWarpSelected({ x, y, dx, dy, radius } = {}) {
+  const values = [x, y, dx, dy, radius].map(Number);
+  if (values.some((value) => !Number.isFinite(value)) || Number(radius) <= 0 || Number(radius) > 100000 || Math.abs(Number(dx)) > 100000 || Math.abs(Number(dy)) > 100000) {
+    statusText.value = 'Puppet Warp: enter finite pin coordinates, displacement and a positive radius'; return false;
+  }
+  const targets = getSelectedShapes().filter((shape) => ['path', 'rect', 'ellipse'].includes(shape.kind) && shapeToPath(shape)?.points?.length >= 2);
+  if (!targets.length) { statusText.value = 'Puppet Warp: select paths, rectangles or ellipses'; return false; }
+  const deform = (point) => {
+    const t = Math.max(0, 1 - Math.hypot(point.x - Number(x), point.y - Number(y)) / Number(radius));
+    const weight = t * t * (3 - 2 * t);
+    return { x: point.x + Number(dx) * weight, y: point.y + Number(dy) * weight };
+  };
+  let changed = 0;
+  transact('Puppet warp', (draft) => {
+    for (const target of targets) {
+      const shape = findShape(draft, target.id)?.shape;
+      const path = shape && shapeToPath(shape);
+      if (!shape || !path?.points?.length) continue;
+      const points = path.points.map((point) => ({
+        ...deform(point),
+        ...(point.inHandle ? { inHandle: deform(point.inHandle) } : {}),
+        ...(point.outHandle ? { outHandle: deform(point.outHandle) } : {}),
+        ...(point.mode ? { mode: point.mode } : {}),
+      }));
+      shape.kind = 'path';
+      shape.geometry = { closed: !!path.closed, points: normalizePathPoints(points) };
+      changed += 1;
+    }
+  });
+  statusText.value = changed ? 'Puppet Warp pin applied' : 'Puppet Warp: no compatible geometry changed';
+  return changed > 0;
+}
+
 /** Roughen: jitter the outline of each selected shape (fuzzy edges). */
 export function roughenSelected({ size = 3, spacing = 8, smooth = true, seed = 1 } = {}) {
   const targets = getSelectedShapes().filter((shape) => ['path', 'rect', 'ellipse'].includes(shape.kind) && shapeToPath(shape));
