@@ -942,3 +942,9 @@ These slices are committed to `feat/illustrator-parity`. Automated tests remain 
 
 - [x] Custom named swatches: create, persist, apply to selected Fill/Stroke or current drawing style, delete.
 - [ ] Global swatches, swatch groups and swatch libraries.
+
+
+## Illustrator parity — reusable symbols (2026-12-18)
+
+- [x] Assets panel symbol library: create a named symbol from selected artwork, persist definitions locally, place independent editable instances, and delete definitions.
+- [~] Symbol Sprayer and adjustment brushes remain canvas-based; linked-instance propagation, shared libraries and cross-device sync are not included.

@@ -306,3 +306,15 @@ kbd { border-color: var(--ui-line); border-radius: 2px; color: var(--ui-text-dim
 .custom-swatch-use small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
 .custom-swatch-delete { width: 22px; height: 25px; border: 0; color: var(--ui-text-dim); background: transparent; cursor: pointer; }
 .custom-swatch-delete:hover { color: #e05252; }
+
+/* Reusable symbol library */
+.symbol-library-create { display: grid; grid-template-columns: minmax(0,1fr); gap: 6px; }
+.symbol-library-create input { min-width: 0; height: 25px; padding: 0 7px; border: 1px solid var(--ui-line); border-radius: 2px; color: var(--ui-text); background: var(--ui-field); font-size: 11px; }
+.symbol-library-list { display: grid; gap: 3px; margin-top: 7px; }
+.symbol-library-row { display: flex; min-width: 0; align-items: center; gap: 4px; }
+.symbol-library-place { display: flex; flex: 1; min-width: 0; align-items: center; gap: 8px; height: 28px; padding: 0 6px; border: 1px solid var(--ui-line-soft); border-radius: 2px; color: var(--ui-text); background: var(--ui-bg-raised); text-align: left; font-size: 11px; }
+.symbol-library-place:hover { border-color: var(--ui-accent); }
+.symbol-library-place > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.symbol-library-thumb { display: grid; width: 19px; height: 19px; flex: 0 0 19px; place-items: center; border: 1px solid var(--ui-line); color: var(--ui-accent); }
+.symbol-library-delete { width: 25px; height: 25px; border: 1px solid var(--ui-line-soft); border-radius: 2px; color: var(--ui-text-dim); background: transparent; }
+.symbol-library-delete:hover { color: #fff; background: #8b3030; }

@@ -93,3 +93,11 @@ Remaining P0 work: image placement/embed model, ruler and guide interaction, gri
 - Tests remain intentionally deferred until feature implementation is complete; no test/build execution is claimed.
 
 - Swatches: added a persistent user palette in the Assets panel. Users can create named hex-colour swatches, apply them to the selected Fill/Stroke target or the current drawing style, and delete entries. Global colour propagation, swatch groups and external libraries remain outstanding.
+
+
+### Symbol library implementation (2026-12-18)
+
+- Added a persistent local symbol library to the Assets panel: create a named definition from the current selection, place independent instances at the artboard centre, and delete definitions.
+- Placed instances are normal editable document groups with regenerated descendant IDs and one undoable Add operation; editing one instance does not mutate the saved definition or sibling instances.
+- Definitions are browser-local (`localStorage`), bounded to 100, and validated before rendering. This is not a cloud/shared library or linked-instance propagation.
+- Existing Symbol Sprayer and seven symbol-adjustment brushes remain available as separate canvas tools.

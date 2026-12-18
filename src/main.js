@@ -10,6 +10,7 @@ import { anchorMode } from './core/pathEditing.js';
 import { toolFamilies, findTool, currentToolOfFamily, toolFamilyOf } from './engine/toolCatalog.js';
 import { buildContextualActions, selectionDescriptor } from './engine/contextualActions.js';
 import { escapeHtml } from './utils/html.js';
+import { createSymbolDefinition, instantiateSymbol, validateSymbolLibrary } from './core/symbols.js';
 
 /** The first drawable object inside a selection item (groups are looked into). */
 let colorTarget = 'fill';
@@ -134,6 +135,18 @@ function loadCustomSwatches() {
   } catch { return []; }
 }
 let customSwatches = loadCustomSwatches();
+const SYMBOL_LIBRARY_KEY = 'vectorize.symbol-library.v1';
+function loadSymbolLibrary() {
+  try { const value = JSON.parse(localStorage.getItem(SYMBOL_LIBRARY_KEY) || '[]'); return validateSymbolLibrary(value) ? value : []; }
+  catch { return []; }
+}
+let symbolLibrary = loadSymbolLibrary();
+function saveSymbolLibrary() { try { localStorage.setItem(SYMBOL_LIBRARY_KEY, JSON.stringify(symbolLibrary)); } catch { alert('Could not save the symbol library in this browser storage.'); } }
+function renderSymbolLibrary() {
+  const host = document.querySelector('#symbol-library-list'); if (!host) return;
+  host.innerHTML = symbolLibrary.map((item, index) => '<div class="symbol-library-row"><button type="button" class="symbol-library-place" data-symbol-place="' + index + '" title="Place ' + escapeHtml(item.name) + '"><span class="symbol-library-thumb">◇</span><span>' + escapeHtml(item.name) + '</span></button><button type="button" class="symbol-library-delete" data-symbol-delete="' + index + '" aria-label="Delete ' + escapeHtml(item.name) + '" title="Delete symbol">×</button></div>').join('') || '<p class="muted">Select artwork and choose Create Symbol.</p>';
+}
+
 function saveCustomSwatches() {
   try { localStorage.setItem(CUSTOM_SWATCH_KEY, JSON.stringify(customSwatches)); } catch { /* private mode: session-only swatches */ }
 }
@@ -526,6 +539,11 @@ function renderEditor() {
                   <button type="button" class="ui-button" id="add-custom-swatch">Add</button>
                 </div>
                 <div id="custom-swatch-list" class="custom-swatch-list"></div>
+              </div>
+              <div class="panel-section symbol-library-panel">
+                <div class="section-heading"><h3>Symbols</h3><span class="muted">Local library</span></div>
+                <div class="symbol-library-create"><input id="symbol-library-name" type="text" maxlength="64" placeholder="Symbol name" aria-label="Symbol name" /><button type="button" class="ui-button" id="create-symbol">Create from selection</button></div>
+                <div id="symbol-library-list" class="symbol-library-list"></div>
               </div>
               <div class="panel-section">
                 <div class="section-heading"><h3>Quick Assets</h3><span class="muted">Click to add</span></div>
@@ -1044,6 +1062,29 @@ function renderEditor() {
       customSwatches.splice(Number(remove.dataset.customSwatchDelete), 1);
       saveCustomSwatches();
       renderCustomSwatches();
+    }
+  });
+  renderSymbolLibrary();
+  document.querySelector('#create-symbol').addEventListener('click', () => {
+    const selected = store.selectedNodes();
+    if (!selected.length) { alert('Select one or more objects before creating a symbol.'); return; }
+    if (symbolLibrary.length >= 100) { alert('The local symbol library can contain up to 100 definitions.'); return; }
+    const input = document.querySelector('#symbol-library-name');
+    const name = input.value.trim() || ('Symbol ' + (symbolLibrary.length + 1));
+    if (symbolLibrary.some((item) => item.name.toLowerCase() === name.toLowerCase())) { alert('A symbol with that name already exists.'); return; }
+    symbolLibrary = [...symbolLibrary, createSymbolDefinition(selected, name)];
+    saveSymbolLibrary(); renderSymbolLibrary(); input.value = '';
+    store.statusText.value = 'Symbol ' + name + ' added to the local library';
+  });
+  document.querySelector('#symbol-library-list').addEventListener('click', (event) => {
+    const place = event.target.closest('[data-symbol-place]'), remove = event.target.closest('[data-symbol-delete]');
+    if (place) {
+      const definition = symbolLibrary[Number(place.dataset.symbolPlace)]; if (!definition) return;
+      const d = store.doc.peek(); store.addShape(instantiateSymbol(definition, { x: d.width / 2, y: d.height / 2 }));
+      switchPanel('properties'); scheduleRender();
+    } else if (remove) {
+      const index = Number(remove.dataset.symbolDelete); if (!Number.isInteger(index) || !symbolLibrary[index]) return;
+      symbolLibrary = symbolLibrary.filter((_, i) => i !== index); saveSymbolLibrary(); renderSymbolLibrary();
     }
   });
   document.querySelectorAll('[data-asset]').forEach((button) => button.addEventListener('click', () => {
