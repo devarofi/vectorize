@@ -143,6 +143,18 @@ function loadSymbolLibrary() {
   catch { return []; }
 }
 let symbolLibrary = loadSymbolLibrary();
+const USER_BRUSH_KEY = 'vectorize.brush-library.v1';
+function loadUserBrushes() {
+  try { const value = JSON.parse(localStorage.getItem(USER_BRUSH_KEY) || '[]'); return Array.isArray(value) ? value.filter((b) => b && typeof b.name === 'string' && Number.isFinite(b.width) && ['none','start','end','both'].includes(b.taper) && Number.isFinite(b.smoothing) && typeof b.pressure === 'boolean').slice(0, 64) : []; }
+  catch { return []; }
+}
+let userBrushes = loadUserBrushes();
+function saveUserBrushes() { try { localStorage.setItem(USER_BRUSH_KEY, JSON.stringify(userBrushes)); } catch { alert('Could not save the brush library in this browser storage.'); } }
+function renderUserBrushes() {
+  const host = document.querySelector('#user-brush-list'); if (!host) return;
+  host.innerHTML = userBrushes.map((b, i) => '<div class="user-brush-row"><button type="button" data-user-brush="' + i + '">' + escapeHtml(b.name) + ' · ' + b.width + ' px</button><button type="button" data-user-brush-delete="' + i + '" aria-label="Delete ' + escapeHtml(b.name) + '">×</button></div>').join('') || '<p class="muted">No saved brushes.</p>';
+}
+
 const GRAPHIC_STYLE_KEY = 'vectorize.graphic-styles.v1';
 const GRAPHIC_STYLE_FIELDS = ['fill', 'stroke', 'strokeWidth', 'opacity', 'strokeLinecap', 'strokeLinejoin', 'strokeMiterLimit', 'strokeDasharray', 'strokeAlign', 'blendMode', 'fillGradient', 'blur', 'shadow'];
 function loadGraphicStyles() {
@@ -567,6 +579,18 @@ function renderEditor() {
                   <button type="button" class="ui-button" id="add-custom-swatch">Add</button>
                 </div>
                 <div id="custom-swatch-list" class="custom-swatch-list"></div>
+              </div>
+              <div class="panel-section brush-library-panel">
+                <div class="section-heading"><h3>Brushes</h3><span class="muted">Paintbrush presets</span></div>
+                <div class="brush-presets"><button type="button" data-brush-preset="round">Round</button><button type="button" data-brush-preset="calligraphic">Calligraphic</button><button type="button" data-brush-preset="tapered">Tapered</button><button type="button" data-brush-preset="pressure">Pressure</button></div>
+                <div class="transform-grid brush-options">
+                  <label class="property-field"><span>Width</span><input id="brush-width" type="number" min="1" max="100" step="0.5" value="5" /></label>
+                  <label class="property-field"><span>Taper</span><select id="brush-taper" class="compact-select"><option value="none">None</option><option value="start">Start</option><option value="end">End</option><option value="both">Both</option></select></label>
+                  <label class="property-field"><span>Smoothing</span><input id="brush-smoothing" type="number" min="0" max="100" step="5" value="35" /></label>
+                  <label class="property-field"><span>Pressure</span><input id="brush-pressure" type="checkbox" checked /></label>
+                </div>
+                <div class="property-row"><input id="brush-name" class="compact-select" type="text" maxlength="40" placeholder="Save current brush as…" aria-label="Brush preset name" /><button type="button" class="ui-button" id="save-brush">Save</button></div>
+                <div id="user-brush-list" class="user-brush-list"></div>
               </div>
               <div class="panel-section opacity-mask-panel">
                 <div class="section-heading"><h3>Opacity Mask</h3><span class="muted">Transparency</span></div>
@@ -1118,6 +1142,31 @@ function renderEditor() {
       saveCustomSwatches();
       renderCustomSwatches();
     }
+  });
+  renderUserBrushes();
+  const syncBrushOptions = () => {
+    const options = { width: Math.max(1, Math.min(100, Number(document.querySelector('#brush-width').value) || 5)), taper: document.querySelector('#brush-taper').value, smoothing: Math.max(0, Math.min(100, Number(document.querySelector('#brush-smoothing').value) || 0)), pressure: document.querySelector('#brush-pressure').checked };
+    store.setDrawingOptions(options); store.activeTool.value = 'brush';
+    store.statusText.value = 'Paintbrush: ' + options.width + ' px, ' + options.taper + ' taper'; scheduleRender();
+    return options;
+  };
+  const syncBrushInputs = (options) => { document.querySelector('#brush-width').value = options.width; document.querySelector('#brush-taper').value = options.taper; document.querySelector('#brush-smoothing').value = options.smoothing; document.querySelector('#brush-pressure').checked = options.pressure; };
+  syncBrushInputs(store.drawingOptions.peek());
+  document.querySelectorAll('[data-brush-preset]').forEach((button) => button.addEventListener('click', () => {
+    const presets = { round: { width: 5, taper: 'none', smoothing: 35, pressure: true }, calligraphic: { width: 12, taper: 'both', smoothing: 20, pressure: true }, tapered: { width: 8, taper: 'end', smoothing: 30, pressure: true }, pressure: { width: 8, taper: 'none', smoothing: 25, pressure: true } };
+    const options = presets[button.dataset.brushPreset]; if (!options) return; store.setDrawingOptions(options); syncBrushInputs(options); store.activeTool.value = 'brush'; scheduleRender();
+  }));
+  ['#brush-width','#brush-taper','#brush-smoothing','#brush-pressure'].forEach((selector) => document.querySelector(selector).addEventListener('change', syncBrushOptions));
+  document.querySelector('#save-brush').addEventListener('click', () => {
+    if (userBrushes.length >= 64) { alert('The local brush library can contain up to 64 presets.'); return; }
+    const options = syncBrushOptions(), input = document.querySelector('#brush-name'), name = input.value.trim() || ('Brush ' + (userBrushes.length + 1));
+    if (userBrushes.some((b) => b.name.toLowerCase() === name.toLowerCase())) { alert('A brush with that name already exists.'); return; }
+    userBrushes = [...userBrushes, { id: nextId('brush-preset'), name: name.slice(0,40), ...options }]; saveUserBrushes(); renderUserBrushes(); input.value = '';
+  });
+  document.querySelector('#user-brush-list').addEventListener('click', (event) => {
+    const apply = event.target.closest('[data-user-brush]'), remove = event.target.closest('[data-user-brush-delete]');
+    if (apply) { const b = userBrushes[Number(apply.dataset.userBrush)]; if (!b) return; const options = { width: b.width, taper: b.taper, smoothing: b.smoothing, pressure: b.pressure }; store.setDrawingOptions(options); syncBrushInputs(options); store.activeTool.value = 'brush'; scheduleRender(); }
+    else if (remove) { const index = Number(remove.dataset.userBrushDelete); userBrushes = userBrushes.filter((_, i) => i !== index); saveUserBrushes(); renderUserBrushes(); }
   });
   renderSymbolLibrary();
   renderGraphicStyles();

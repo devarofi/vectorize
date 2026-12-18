@@ -998,3 +998,10 @@ These slices are committed to `feat/illustrator-parity`. Automated tests remain 
 
 - [x] Multi-artboard print-ready output with one page per artboard via browser Print / Save as PDF.
 - [~] Dedicated PDF generation/options, bleed, crop marks, PDF/X and colour-managed CMYK output remain outstanding.
+
+
+## Illustrator parity — Brushes panel (2026-12-18)
+
+- [x] Functional round, calligraphic, tapered and pressure-aware vector brush presets.
+- [x] Brush width, taper, smoothing and pressure controls; local save/apply/delete brush presets.
+- [~] Art, scatter, pattern and bristle brush engines and bundled brush libraries remain outstanding.

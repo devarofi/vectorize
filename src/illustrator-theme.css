@@ -348,3 +348,13 @@ kbd { border-color: var(--ui-line); border-radius: 2px; color: var(--ui-text-dim
 .pattern-presets button:hover { border-color:var(--ui-accent); }
 
 .opacity-mask-panel .pattern-presets { grid-template-columns:repeat(2,minmax(0,1fr)); }
+
+
+/* Paintbrush presets and local brush library */
+.brush-presets { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; }
+.brush-presets button { height:25px; border:1px solid var(--ui-line); border-radius:2px; color:var(--ui-text); background:var(--ui-bg-raised); font-size:11px; }
+.brush-options { margin-top:8px; }
+.user-brush-list { display:grid; gap:3px; margin-top:6px; }
+.user-brush-row { display:flex; gap:4px; }
+.user-brush-row button:first-child { flex:1; min-width:0; text-align:left; }
+.user-brush-row button { height:25px; padding:0 7px; border:1px solid var(--ui-line-soft); border-radius:2px; color:var(--ui-text); background:var(--ui-bg-raised); font-size:11px; }

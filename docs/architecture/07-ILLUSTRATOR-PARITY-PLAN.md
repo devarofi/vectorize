@@ -153,3 +153,9 @@ Remaining P0 work: image placement/embed model, ruler and guide interaction, gri
 
 - Added File → Print / Save PDF. It opens a print-ready multi-page document with one page per artboard and invokes the browser print dialog, where the user can choose Save as PDF.
 - This uses the browser's print/PDF pipeline rather than a bundled PDF writer; page sizing and colour management therefore depend on browser and print settings. Dedicated PDF options, bleed/marks and CMYK output remain outstanding.
+
+
+### Brushes panel (2026-12-18)
+
+- Added functional Paintbrush presets (Round, Calligraphic, Tapered, Pressure) backed by the existing width-profile/taper/pressure engine, plus editable width/taper/smoothing/pressure settings.
+- Users can save, apply and delete up to 64 browser-local brush presets. This library configures vector stroke behaviour; raster art/scatter brushes, bristle simulation, brush artwork libraries and pattern-brush path tiling remain outstanding.
