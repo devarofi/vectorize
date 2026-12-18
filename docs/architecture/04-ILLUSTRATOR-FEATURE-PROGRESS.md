@@ -1068,3 +1068,9 @@ These slices are committed to `feat/illustrator-parity`. Automated tests remain 
 
 - [~] Single-pin radial deformation with smooth falloff and Bézier handle preservation for selected paths and basic shapes.
 - [ ] Interactive multi-pin rigs, pin constraints and mesh preview remain outstanding.
+
+
+## Illustrator parity — Blend along spine
+
+- [~] Optional open-path spine offsets the intermediate blend shapes along a sampled polyline in one undo step.
+- [ ] Curved-spine flattening, tangent rotation and live/editable blend controls remain outstanding.

@@ -2878,21 +2878,53 @@ export function roughenSelected({ size = 3, spacing = 8, smooth = true, seed = 1
   return changed > 0;
 }
 
-/** Blend: N interpolated shapes between two selected closed shapes, grouped with them. */
+/** Blend between two closed shapes; an optional third open path bends the blend along a spine. */
 export function makeBlend(steps = 5) {
   const count = Math.max(1, Math.min(100, Math.round(Number(steps)) || 1));
-  const ids = selection.peek();
-  const located = ids.map((id) => findShape(doc.peek(), id));
-  const ok = located.length === 2 && located.every((item) => item && ['path', 'rect', 'ellipse'].includes(item.shape.kind) && shapeToPath(item.shape)?.closed);
-  if (!ok) { statusText.value = 'Blend: select exactly two closed shapes'; return false; }
-  if (located[0].siblings !== located[1].siblings) { statusText.value = 'Blend: both shapes must share the same parent'; return false; }
-  const [first, second] = [...located].sort((a, b) => a.shapeIndex - b.shapeIndex);
+  const located = selection.peek().map((id) => findShape(doc.peek(), id));
+  let spineItem = null;
+  let endpoints = located;
+  if (located.length === 3) {
+    spineItem = located.find((item) => item?.shape?.kind === 'path' && shapeToPath(item.shape)?.closed === false) || null;
+    endpoints = located.filter((item) => item !== spineItem);
+  }
+  const validEndpoints = endpoints.length === 2 && endpoints.every((item) => item && ['path', 'rect', 'ellipse'].includes(item.shape.kind) && shapeToPath(item.shape)?.closed);
+  if (!validEndpoints || (located.length === 3 && !spineItem)) {
+    statusText.value = 'Blend: select two closed shapes, optionally with one open path as the spine'; return false;
+  }
+  if (endpoints[0].siblings !== endpoints[1].siblings) { statusText.value = 'Blend: both endpoint shapes must share the same parent'; return false; }
+  const [first, second] = [...endpoints].sort((a, b) => a.shapeIndex - b.shapeIndex);
   const a = shapeToPath(first.shape), b = shapeToPath(second.shape);
-  const rings = blendOutlines(a.points, b.points, count);
+  let rings = blendOutlines(a.points, b.points, count);
+  if (spineItem) {
+    const spine = shapeToPath(spineItem.shape)?.points || [];
+    const segments = spine.slice(1).map((point, i) => ({ a: spine[i], b: point, length: Math.hypot(point.x - spine[i].x, point.y - spine[i].y) }));
+    const total = segments.reduce((sum, segment) => sum + segment.length, 0);
+    if (segments.length === 0 || total < 1e-9) { statusText.value = 'Blend: spine must contain at least two distinct anchors'; return false; }
+    const sample = (t) => {
+      let distance = Math.max(0, Math.min(1, t)) * total;
+      for (const segment of segments) {
+        if (distance <= segment.length) {
+          const u = segment.length > 0 ? distance / segment.length : 0;
+          return { x: segment.a.x + (segment.b.x - segment.a.x) * u, y: segment.a.y + (segment.b.y - segment.a.y) * u };
+        }
+        distance -= segment.length;
+      }
+      return { ...segments.at(-1).b };
+    };
+    const ba = shapeBounds(first.shape), bb = shapeBounds(second.shape);
+    const ca = { x: ba.x + ba.width / 2, y: ba.y + ba.height / 2 };
+    const cb = { x: bb.x + bb.width / 2, y: bb.y + bb.height / 2 };
+    rings = rings.map((ring, i) => {
+      const t = (i + 1) / (count + 1), point = sample(t);
+      const dx = point.x - (ca.x + (cb.x - ca.x) * t), dy = point.y - (ca.y + (cb.y - ca.y) * t);
+      return ring.map((vertex) => ({ x: vertex.x + dx, y: vertex.y + dy }));
+    });
+  }
   const sa = first.shape.style, sb = second.shape.style;
   const mid = (x, y, t) => (Number.isFinite(x) && Number.isFinite(y) ? x + (y - x) * t : (t < 0.5 ? x : y));
   const groupId = nextId('group');
-  transact('Make blend', (draft) => {
+  transact(spineItem ? 'Blend along spine' : 'Make blend', (draft) => {
     const fa = findShape(draft, first.shape.id), fb = findShape(draft, second.shape.id);
     if (!fa || !fb) return;
     const list = fa.siblings;
@@ -2912,10 +2944,10 @@ export function makeBlend(steps = 5) {
     const members = [fa.shape, ...made, fb.shape];
     for (const item of [fa, fb]) { const at = list.indexOf(item.shape); if (at >= 0) list.splice(at, 1); }
     const insertAt = Math.min(Math.max(0, first.shapeIndex), list.length);
-    list.splice(insertAt, 0, { id: groupId, kind: 'group', name: 'Blend', visible: true, locked: false, children: members });
+    list.splice(insertAt, 0, { id: groupId, kind: 'group', name: spineItem ? 'Blend along spine' : 'Blend', visible: true, locked: false, children: members });
   });
   selection.value = [groupId];
-  statusText.value = `Blend made with ${count} steps`;
+  statusText.value = spineItem ? `Blend made along spine with ${count} steps` : `Blend made with ${count} steps`;
   return true;
 }
 

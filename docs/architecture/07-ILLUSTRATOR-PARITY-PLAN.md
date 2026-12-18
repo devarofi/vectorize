@@ -219,3 +219,9 @@ Remaining parity gaps include full Illustrator Expand Appearance semantics, per-
 
 - Added Object → Puppet Warp Pin. A pin coordinate, influence radius and X/Y displacement deform selected path/rectangle/ellipse geometry with a smooth radial falloff; anchors and Bézier handles move together in one undoable operation.
 - This is a single-pin deformation command, not a full interactive pin rig; multiple pins, pin constraints, mesh preview and per-pin editing remain outstanding.
+
+
+### Blend along spine (2026-12-18)
+
+- Make Blend accepts two closed endpoint shapes plus an optional third open path. The open path bends the interpolated intermediate shapes along its polyline while preserving endpoint appearances and grouping the result in one undoable operation.
+- Spine curvature currently follows anchor-to-anchor segments; tangent-aligned rotation, editable blend steps and live spine editing remain outstanding.
