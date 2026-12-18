@@ -2060,6 +2060,12 @@ function updatePanels() {
     : gradientType === 'radial'
       ? `radial-gradient(circle, ${firstGradient?.stops?.map((stop) => stop.color).join(', ') || '#4f8ef7, #ffffff'})`
       : `linear-gradient(${firstGradient?.angle || 0}deg, ${firstGradient?.stops?.map((stop) => stop.color).join(', ') || '#4f8ef7, #ffffff'})`;
+  const mask = firstLeaf(store.getSelectedShapes()[0])?.style?.opacityMask || null;
+  const maskStart = document.querySelector('#mask-start-opacity'), maskEnd = document.querySelector('#mask-end-opacity'), maskAngle = document.querySelector('#mask-angle');
+  [maskStart, maskEnd, maskAngle].forEach((input) => { input.disabled = !hasSelection || !mask; });
+  if (document.activeElement !== maskStart) maskStart.value = String(Math.round((mask?.stops?.[0]?.opacity ?? 1) * 100));
+  if (document.activeElement !== maskEnd) maskEnd.value = String(Math.round((mask?.stops?.at(-1)?.opacity ?? 0) * 100));
+  if (document.activeElement !== maskAngle) maskAngle.value = String(mask?.angle ?? 0);
   // Gradient stop editing: per-stop color and offset with add/remove.
   const gradientStopsHost = document.querySelector('#gradient-stops');
   const stops = firstGradient?.stops || [];

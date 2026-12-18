@@ -47,7 +47,8 @@ export function exportSvg(doc, frame = doc.artboards?.[0] || { x: 0, y: 0, width
   const opacityMaskDefs = shapes.filter((shape) => shape.style?.opacityMask).map((shape) => {
     const mask = shape.style.opacityMask, id = opacityMaskId(shape), gid = id + '-gradient';
     const stops = mask.stops.map((stop) => `<stop offset="${stop.offset * 100}%" stop-color="#fff" stop-opacity="${stop.opacity}"/>`).join('');
-    const gradient = mask.type === 'radial' ? `<radialGradient id="${gid}" cx="50%" cy="50%" r="70%">${stops}</radialGradient>` : `<linearGradient id="${gid}" x1="0%" y1="50%" x2="100%" y2="50%">${stops}</linearGradient>`;
+    const angle = (Number(mask.angle) || 0) * Math.PI / 180, dx = Math.cos(angle) * 50, dy = Math.sin(angle) * 50;
+    const gradient = mask.type === 'radial' ? `<radialGradient id="${gid}" cx="50%" cy="50%" r="70%">${stops}</radialGradient>` : `<linearGradient id="${gid}" x1="${50 - dx}%" y1="${50 - dy}%" x2="${50 + dx}%" y2="${50 + dy}%">${stops}</linearGradient>`;
     return `<mask id="${id}" maskUnits="objectBoundingBox" maskContentUnits="objectBoundingBox">${gradient}<rect width="1" height="1" fill="url(#${gid})"/></mask>`;
   }).join('');
   const imageId = (shape) => `vectorize-image-${String(shape.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
