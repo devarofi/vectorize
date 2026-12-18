@@ -417,3 +417,6 @@ body.presentation-mode .canvas-wrap { min-height:0; }
 .presentation-exit:hover { opacity:1; }
 
 .status-artboard-select { max-width:150px; height:21px; padding:0 5px; border:1px solid var(--ui-line-soft); border-radius:2px; color:var(--ui-text-dim); background:var(--ui-bg-deep); font-size:10px; }
+
+.layer-lock { width:22px; height:20px; flex:0 0 22px; border:1px solid var(--ui-line-soft); border-radius:2px; color:var(--ui-text-dim); background:transparent; font-size:10px; }
+.layer-lock[aria-pressed="true"] { color:#fff; border-color:#9a6b22; background:#76511b; }

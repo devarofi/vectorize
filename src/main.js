@@ -1663,6 +1663,7 @@ function updatePanels() {
         <button type="button" class="layer-select" data-layer-select="${escapeHtml(layer.id)}" title="Set active layer">${escapeHtml(layer.name)}${layer.template ? ' · Template' : ''}</button>
         <span class="layer-list-count">${layer.shapes.length}</span>
         <button type="button" class="layer-template" data-layer-template="${escapeHtml(layer.id)}" aria-pressed="${!!layer.template}" title="Toggle template layer (visible, non-selectable, not exported)">T</button>
+        <button type="button" class="layer-lock" data-layer-lock="${escapeHtml(layer.id)}" aria-pressed="${!!layer.locked}" title="Lock or unlock layer">${layer.locked ? '🔒' : '🔓'}</button>
         <button type="button" class="layer-rename" data-layer-rename="${escapeHtml(layer.id)}" title="Rename layer">✎</button>
         <button type="button" class="layer-delete" data-layer-delete="${escapeHtml(layer.id)}" title="Delete empty layer" ${layer.shapes.length || documentLayers.length <= 1 ? 'disabled' : ''}>×</button>
       </div>
@@ -1735,6 +1736,9 @@ function updatePanels() {
     }));
     layerList.querySelectorAll('[data-layer-template]').forEach((button) => button.addEventListener('click', () => {
       store.toggleLayerTemplate(button.dataset.layerTemplate); scheduleRender();
+    }));
+    layerList.querySelectorAll('[data-layer-lock]').forEach((button) => button.addEventListener('click', () => {
+      store.toggleLayerLock(button.dataset.layerLock); scheduleRender();
     }));
     layerList.querySelectorAll('[data-layer-rename]').forEach((button) => button.addEventListener('click', () => {
       const layer = store.doc.peek().layers.find((item) => item.id === button.dataset.layerRename);

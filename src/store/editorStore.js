@@ -250,7 +250,7 @@ export function restoreDocumentSession(session) {
     doc.setState(validateDocument(session.document));
     history.undoStack.splice(0, history.undoStack.length, ...(session.undoStack || []));
     history.redoStack.splice(0, history.redoStack.length, ...(session.redoStack || []));
-    activeLayerId.value = doc.peek().layers.some((layer) => layer.id === session.activeLayerId && layer.visible && !layer.template) ? session.activeLayerId : doc.peek().layers.find((layer) => layer.visible && !layer.template)?.id || null;
+    activeLayerId.value = doc.peek().layers.some((layer) => layer.id === session.activeLayerId && layer.visible && !layer.template && !layer.locked) ? session.activeLayerId : doc.peek().layers.find((layer) => layer.visible && !layer.template)?.id || null;
     selection.value = (session.selection || []).filter((id) => !!findShape(doc.peek(), id));
     historyRevision.value += 1; resetView(); saveAutosave(doc.peek()); statusText.value = 'Document tab activated';
   });
@@ -261,8 +261,8 @@ export function addShape(shape, layerId = null) {
   if (drawInsideTarget.peek() && addShapeInside(shape)) return;
   transact(`Add ${shape.name}`, (draft) => {
     const requested = layerId || activeLayerId.peek();
-    const layer = (requested && draft.layers.find((l) => l.id === requested && l.visible && !l.template)) ||
-      [...draft.layers].reverse().find((l) => l.visible && !l.template);
+    const layer = (requested && draft.layers.find((l) => l.id === requested && l.visible && !l.template && !l.locked)) ||
+      [...draft.layers].reverse().find((l) => l.visible && !l.template && !l.locked);
     if (!layer) return;
     layer.shapes.push(shape);
   });
@@ -280,8 +280,8 @@ export function addShapes(shapes, layerId = null) {
   const requested = layerId || activeLayerId.peek();
   const ids = shapes.map((shape) => shape.id);
   transact(shapes.length > 1 ? `Add ${shapes.length} objects` : `Add ${shapes[0].name}`, (draft) => {
-    const layer = (requested && draft.layers.find((item) => item.id === requested && item.visible && !item.template)) ||
-      [...draft.layers].reverse().find((item) => item.visible && !item.template);
+    const layer = (requested && draft.layers.find((item) => item.id === requested && item.visible && !item.template && !item.locked && !item.locked)) ||
+      [...draft.layers].reverse().find((item) => item.visible && !item.template && !item.locked);
     if (!layer) return;
     for (const shape of shapes) layer.shapes.push(cloneDocument(shape));
   });
@@ -880,7 +880,7 @@ export function toggleLayerVisible(layerId) {
     selection.value = selection.peek().filter((id) => !hiddenIds.has(id));
   }
   const active = doc.peek().layers.find((layer) => layer.id === activeLayerId.peek());
-  if (!active?.visible) activeLayerId.value = doc.peek().layers.find((layer) => layer.visible && !layer.template)?.id || null;
+  if (!active?.visible || active.template || active.locked) activeLayerId.value = doc.peek().layers.find((layer) => layer.visible && !layer.template && !layer.locked)?.id || null;
 }
 
 export function toggleShapeVisible(shapeId) {
@@ -910,8 +910,24 @@ export function addLayer(name) {
   activeLayerId.value = id;
 }
 export function setActiveLayer(id) {
-  if (doc.peek().layers.some((layer) => layer.id === id && layer.visible && !layer.template)) activeLayerId.value = id;
+  if (doc.peek().layers.some((layer) => layer.id === id && layer.visible && !layer.template && !layer.locked)) activeLayerId.value = id;
 }
+export function toggleLayerLock(id) {
+  const layer = doc.peek().layers.find((item) => item.id === id);
+  if (!layer) return false;
+  const locked = !layer.locked;
+  transact(locked ? 'Lock layer' : 'Unlock layer', (draft) => { const target = draft.layers.find((item) => item.id === id); if (target) target.locked = locked; });
+  if (locked) {
+    const ids = new Set();
+    const collect = (nodes) => nodes.forEach((node) => { ids.add(node.id); if (node.kind === 'group') collect(node.children || []); });
+    collect(layer.shapes);
+    selection.value = selection.peek().filter((selectedId) => !ids.has(selectedId));
+    if (activeLayerId.peek() === id) activeLayerId.value = doc.peek().layers.find((item) => item.visible && !item.template && !item.locked)?.id || null;
+  }
+  statusText.value = locked ? 'Layer locked' : 'Layer unlocked';
+  return true;
+}
+
 export function setLayerColor(id, color) {
   const value = String(color || '').toLowerCase();
   if (!/^#[0-9a-f]{6}$/.test(value) || !doc.peek().layers.some((layer) => layer.id === id)) return false;
@@ -1921,7 +1937,7 @@ export function selectableShapes() {
       out.push(node);
     }
   };
-  for (const layer of doc.peek().layers) if (layer.visible && !layer.template) visit(layer.shapes);
+  for (const layer of doc.peek().layers) if (layer.visible && !layer.template && !layer.locked) visit(layer.shapes);
   return out;
 }
 
@@ -2601,7 +2617,7 @@ export function applyNodes(label, { replace = new Map(), add = [], select: ids =
     if (add.length) {
       const requested = activeLayerId.peek();
       const layer = draft.layers.find((item) => item.id === requested && item.visible && !item.template) ||
-        [...draft.layers].reverse().find((item) => item.visible && !item.template);
+        [...draft.layers].reverse().find((item) => item.visible && !item.template && !item.locked);
       layer?.shapes.push(...add.map((node) => cloneDocument(node)));
     }
   });

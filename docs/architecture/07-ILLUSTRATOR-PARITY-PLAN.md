@@ -49,7 +49,7 @@ All 70 entries in `toolCatalog.js` are `ready` (selection, path, type, shapes, p
 | 16 | Outline / Preview / Pixel-preview view modes | 🟡 | Preview, Outline, browser crisp-edge Pixel Preview and chrome-free Presentation Mode; true raster pixel preview remains missing |
 | 17 | Navigator panel, Info panel, rotate-view, artboard navigator in status bar | 🟡 | Live Navigator thumbnail with click-to-centre, selection bounds Info readout and status-bar artboard selector; rotate-view remains missing |
 | 18 | Preferences dialog + keyboard shortcut editor, Workspaces | 🟡 | Persistent Preferences and editable shortcuts for Save/Undo/Redo/Palette/Rulers/Guides; named workspaces and full command shortcut mapping remain missing |
-| 19 | Layers panel search/filter, layer colours, template layers | 🟡 | Live name/type/locked/visible filters, layer colour chips and template layers (visible, non-selectable, excluded from SVG/PDF export); layer-level locking and richer filters remain outstanding |
+| 19 | Layers panel search/filter, layer colours, template layers | 🟡 | Live name/type/locked/visible filters, layer colour chips and template layers (visible, non-selectable, excluded from SVG/PDF export); richer filters and template printing overrides remain outstanding |
 | 20 | Effect menu: Stylize, Blur, Texture, SVG filters | 🟡 | Blur and drop shadow are available as appearance effects; additional stylize, texture and SVG filter effects remain missing |
 | 21 | Type: Character/Paragraph styles, OpenType, text wrap, threaded text | 🟡 | Basic editable text objects exist; character/paragraph styles, OpenType controls, text wrap and threaded text remain missing |
 | 22 | Align to Key Object, Align to Artboard, distribute spacing | 🟡 | Key-object alignment and basic distribute commands exist; align-to-artboard and distribute-spacing controls remain missing |
@@ -259,3 +259,6 @@ Remaining parity gaps include full Illustrator Expand Appearance semantics, per-
 
 - Freehand gestures are classified as rectangles or ellipses when simplified geometry is sufficiently regular; other gestures become editable smoothed paths or open strokes. Creation uses the current appearance and one undo step.
 - Scribble-to-delete, overlap splitting and advanced gesture reconstruction remain outstanding.
+
+
+- Layer locking follow-up: added a persistent document-level layer lock. Locked layers remain visible/exportable but cannot be selected or receive new artwork; locking the active layer moves the drawing target to the next available unlocked layer.

@@ -1113,3 +1113,6 @@ These slices are committed to `feat/illustrator-parity`. Automated tests remain 
 ## Illustrator parity — matrix reconciliation
 
 - Reconciled toolbar and command matrix for Blend along spine, Shaper gesture recognition, Puppet Warp-lite, Presentation Mode, status-bar artboard navigation and layer metadata. The matrix remains intentionally partial where full Illustrator semantics are not implemented.
+
+
+- [x] Layer-level lock/unlock; locked layers remain visible and exportable but are excluded from selection and drawing targets.
