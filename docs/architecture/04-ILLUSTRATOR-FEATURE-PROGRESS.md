@@ -1102,3 +1102,9 @@ These slices are committed to `feat/illustrator-parity`. Automated tests remain 
 ## Illustrator parity — artboard navigation
 
 - [x] Status-bar artboard selector with zoom-to-artboard navigation; single-artboard fallback for legacy documents.
+
+
+## Illustrator parity — Shaper Tool
+
+- [~] Freehand gestures create editable rectangles, ellipses, closed paths or open strokes using the current appearance.
+- [ ] Scribble deletion, overlap splitting and advanced gesture reconstruction remain outstanding.

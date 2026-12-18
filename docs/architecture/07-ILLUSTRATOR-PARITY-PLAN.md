@@ -253,3 +253,9 @@ Remaining parity gaps include full Illustrator Expand Appearance semantics, per-
 ### Status-bar artboard navigation (2026-12-18)
 
 - Added a status-bar artboard selector that zooms and pans to the chosen artboard. Documents without explicit artboard arrays expose their document bounds as a single Artboard 1 entry.
+
+
+### Shaper Tool — gesture recognition (2026-12-18)
+
+- Freehand gestures are classified as rectangles or ellipses when simplified geometry is sufficiently regular; other gestures become editable smoothed paths or open strokes. Creation uses the current appearance and one undo step.
+- Scribble-to-delete, overlap splitting and advanced gesture reconstruction remain outstanding.
