@@ -1092,3 +1092,8 @@ These slices are committed to `feat/illustrator-parity`. Automated tests remain 
 
 - [x] Per-layer colour metadata and a Template toggle; template content remains visible but is excluded from selection and SVG/PDF export.
 - [ ] Per-layer locking and print/export overrides remain outstanding.
+
+
+## Illustrator parity — Presentation Mode
+
+- [x] Chrome-free canvas presentation mode with optional fullscreen, Escape and on-canvas exit control.
