@@ -1080,3 +1080,9 @@ These slices are committed to `feat/illustrator-parity`. Automated tests remain 
 
 - Reconciled the top-level matrix with delivered behavior for brush presets, opacity masks, patterns, recolouring, PDF/export, view modes, tabs, Navigator/Info, keyboard shortcuts and layer search.
 - Document tabs retain independent undo/redo sessions in memory. Tab rendering now marks a document dirty on document-snapshot replacement without serializing the entire artwork on every panel refresh.
+
+
+## Illustrator parity — Shaper Tool
+
+- [~] Gesture recognition for ellipse, rectangle and freeform path output is implemented.
+- [ ] Full overlap splitting, region merging and multi-segment Shaper reconstruction remain outstanding.
