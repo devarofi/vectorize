@@ -121,3 +121,9 @@ Remaining P0 work: image placement/embed model, ruler and guide interaction, gri
 - Added live search over layer and object names plus filters `type:<kind>`, `locked:true|false` and `visible:true|false`.
 - Filtering is presentation-only and does not alter document visibility, locking, selection or export. Layer headers remain visible when a descendant matches.
 - Layer colours and template-layer semantics remain outstanding.
+
+
+### Recolor Artwork implementation (2026-12-18)
+
+- Added a selection-aware hue-shift recolour operation that updates solid fills, strokes, gradient stops and mesh vertex colours while preserving each colour's saturation and lightness.
+- The entire selection recolours in one undoable document transaction. This is a hue-shift workflow; full per-colour mapping, harmony rules, spot/global colours and Color Guide suggestions remain outstanding.

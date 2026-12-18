@@ -41,6 +41,7 @@ import { outlineStroke, shadeRings, widthStopsFor } from '../core/strokeShaping.
 import { generateHairs, toneColor } from '../core/fur.js';
 import { roughenPoints } from '../core/roughen.js';
 import { blendOutlines, lerpHex } from '../core/blend.js';
+import { recolorNode } from '../core/color.js';
 
 /* ------------------------------------------------------------------ */
 /* Reactive states                                                     */
@@ -963,6 +964,18 @@ function smoothedPoints({ points, closed }, { trail = null, radius = 12, toleran
   }
   const only = trail ? new Set(next.map((p, i) => (near(p) ? i : -1)).filter((i) => i >= 0)) : null;
   return autoSmooth(next, closed, only);
+}
+
+/** Rotate the hue of selected artwork (fills, strokes, gradients and mesh nodes) in one undo step. */
+export function recolorSelectedArtwork(degrees = 30) {
+  const amount = Number(degrees);
+  const ids = selection.peek();
+  if (!ids.length) { statusText.value = 'Recolor: select artwork first'; return false; }
+  if (!Number.isFinite(amount) || amount < -360 || amount > 360) throw new RangeError('Hue shift must be between -360 and 360 degrees');
+  if (Math.abs(amount) < 1e-9) return false;
+  transact('Recolor artwork', (draft) => { ids.forEach((id) => { const node = findShape(draft, id)?.shape; if (node) recolorNode(node, amount); }); });
+  statusText.value = 'Recolored selection by ' + amount + '° hue';
+  return true;
 }
 
 /** Select every visible, unlocked object in the document. */

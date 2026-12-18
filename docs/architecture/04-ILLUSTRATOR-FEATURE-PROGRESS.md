@@ -967,3 +967,9 @@ These slices are committed to `feat/illustrator-parity`. Automated tests remain 
 - [x] Live Layers panel search across object and layer names.
 - [x] Kind, lock and visibility query filters (`type:`, `locked:`, `visible:`) without mutating document state.
 - [ ] Layer colours, template-layer locking semantics and advanced filtering remain outstanding.
+
+
+## Illustrator parity — Recolor Artwork (2026-12-18)
+
+- [x] Apply a hue shift to selected solid fills, strokes, gradient stops and mesh vertex colours in one undoable operation.
+- [~] Full recolour mapping UI, harmony presets and Color Guide panel remain outstanding.

@@ -558,6 +558,11 @@ function renderEditor() {
                 </div>
                 <div id="custom-swatch-list" class="custom-swatch-list"></div>
               </div>
+              <div class="panel-section recolor-panel">
+                <div class="section-heading"><h3>Recolor Artwork</h3><span class="muted">Hue-preserving values</span></div>
+                <div class="property-row"><label for="recolor-hue">Hue shift (degrees)</label><input id="recolor-hue" class="compact-number" type="number" min="-360" max="360" step="5" value="30" /></div>
+                <div class="property-row"><button type="button" class="ui-button" id="recolor-apply">Recolor selection</button></div>
+              </div>
               <div class="panel-section graphic-styles-panel">
                 <div class="section-heading"><h3>Graphic Styles</h3><span class="muted">Reusable appearance</span></div>
                 <div class="symbol-library-create"><input id="graphic-style-name" type="text" maxlength="64" placeholder="Style name" aria-label="Graphic style name" /><button type="button" class="ui-button" id="create-graphic-style">Create from selection</button></div>
@@ -1093,6 +1098,13 @@ function renderEditor() {
   });
   renderSymbolLibrary();
   renderGraphicStyles();
+  document.querySelector('#recolor-apply').addEventListener('click', () => {
+    const input = document.querySelector('#recolor-hue');
+    const amount = Number(input.value);
+    if (!Number.isFinite(amount) || amount < -360 || amount > 360) { alert('Hue shift must be between -360 and 360 degrees.'); return; }
+    store.recolorSelectedArtwork(amount);
+    scheduleRender();
+  });
   document.querySelector('#create-graphic-style').addEventListener('click', () => {
     const selected = store.selectedNodes(); if (!selected.length) { alert('Select artwork before creating a graphic style.'); return; }
     if (graphicStyles.length >= 100) { alert('The graphic style library can contain up to 100 entries.'); return; }
