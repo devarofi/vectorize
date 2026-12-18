@@ -895,12 +895,12 @@ function renderEditor() {
       case 'make-blend': store.makeBlend(Number(document.querySelector('#blend-steps').value) || 5); break;
       case 'puppet-warp': {
         const answer = window.prompt('Puppet pin x, y, radius, move X, move Y (document units):', '640, 400, 240, 0, -40');
-        if (answer !== null) { const values = answer.split(/[;,\\s]+/).filter(Boolean).map(Number); if (values.length !== 5 || values.some((value) => !Number.isFinite(value))) alert('Enter five finite numbers: x, y, radius, dx, dy.'); else store.puppetWarpSelected({ x: values[0], y: values[1], radius: values[2], dx: values[3], dy: values[4] }); }
+        if (answer !== null) { const values = answer.split(/[;,\s]+/).filter(Boolean).map(Number); if (values.length !== 5 || values.some((value) => !Number.isFinite(value))) alert('Enter five finite numbers: x, y, radius, dx, dy.'); else store.puppetWarpSelected({ x: values[0], y: values[1], radius: values[2], dx: values[3], dy: values[4] }); }
         break;
       }
       case 'envelope-distort': {
         const answer = window.prompt('Corner offsets in document units, ordered TLx,TLy, TRx,TRy, BRx,BRy, BLx,BLy:', '0,0, 0,0, 0,0, 0,0');
-        if (answer !== null) { const values = answer.split(/[;,\\s]+/).filter(Boolean).map(Number); if (values.length !== 8 || values.some((value) => !Number.isFinite(value) || Math.abs(value) > 100000)) alert('Enter exactly eight finite offsets (maximum magnitude 100,000).'); else store.envelopeDistortSelected(Array.from({ length: 4 }, (_, i) => ({ x: values[i * 2], y: values[i * 2 + 1] }))); }
+        if (answer !== null) { const values = answer.split(/[;,\s]+/).filter(Boolean).map(Number); if (values.length !== 8 || values.some((value) => !Number.isFinite(value) || Math.abs(value) > 100000)) alert('Enter exactly eight finite offsets (maximum magnitude 100,000).'); else store.envelopeDistortSelected(Array.from({ length: 4 }, (_, i) => ({ x: values[i * 2], y: values[i * 2 + 1] }))); }
         break;
       }
       case 'gradient-shade': store.gradientShadeSelected({ angle: 0, amount: 0.45 }); break;
