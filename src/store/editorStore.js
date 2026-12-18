@@ -2639,7 +2639,7 @@ export function editDocument(label, mutate) {
 /* ------------------------------------------------------------------ */
 
 /** Options for the Pencil and Paintbrush tools. */
-export const drawingOptions = snapshotState({ smoothing: 35, taper: 'none', taperAmount: 0.3, pressure: true, width: 5 });
+export const drawingOptions = snapshotState({ mode: 'round', smoothing: 35, taper: 'none', taperAmount: 0.3, pressure: true, width: 5, scatter: 18, spacing: 12 });
 export function setDrawingOptions(patch) {
   drawingOptions.value = { ...drawingOptions.peek(), ...patch };
 }

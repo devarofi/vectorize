@@ -1122,3 +1122,9 @@ These slices are committed to `feat/illustrator-parity`. Automated tests remain 
 
 - [~] Three-point radial-field gradient preset with editable point colours, validated document data, hue recolouring and SVG export.
 - [ ] Point insertion/removal/dragging and true mesh-gradient interpolation remain outstanding.
+
+
+## Illustrator parity — Scatter Brush
+
+- [~] Deterministic vector scatter stamps along the Paintbrush path, with spacing/radius controls and editable grouped output.
+- [ ] Raster art, bristle and pattern-path brush libraries remain outstanding.

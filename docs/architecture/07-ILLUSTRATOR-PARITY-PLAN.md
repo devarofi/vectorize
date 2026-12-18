@@ -34,7 +34,7 @@ All 70 entries in `toolCatalog.js` are `ready` (selection, path, type, shapes, p
 | 1 | Place images (embed / link), image object, opacity, clip to shape | ✅ | Embedded raster fills (File ▸ Place image…, drag-drop, Place into selection, Cover/Contain/Stretch). Any shape is the crop mask. Linking to external files is not applicable in a browser. |
 | 2 | Rulers, ruler origin, document guides, Snap to grid, Show grid | 🟡 | Rulers, configurable world-space ruler origin, drag-out/move/delete/lock/clear guides, Make Guides from selection, guide snapping, grid visibility and snapping; per-artboard ruler origins and richer smart guides remain missing |
 | 3 | Swatches panel (add, delete, global colour, groups, libraries) | 🟡 | User-defined named swatches with persistent local palette, apply-to-selection/current-style and delete implemented; global swatches, groups and libraries remain missing |
-| 4 | Brushes panel (calligraphic, art, scatter, pattern, bristle) + Brush Libraries | 🟡 | Functional round/calligraphic/tapered/pressure Paintbrush presets and a persistent local preset library; raster art/scatter, bristle and pattern-path brushes remain missing |
+| 4 | Brushes panel (calligraphic, art, scatter, pattern, bristle) + Brush Libraries | 🟡 | Functional round/calligraphic/tapered/pressure and deterministic vector Scatter brush presets with a persistent local preset library; raster art, bristle and pattern-path brushes remain missing |
 | 5 | Symbols panel (create, place, instances, sprayer exists) | 🟡 | Persistent local definitions and independent editable instances; linked propagation and shared libraries remain missing |
 | 6 | Graphic Styles panel + Appearance multi fill/stroke | 🟡 | Persistent local appearance presets with apply-to-selection; multi-fill/multi-stroke stacks and shared libraries remain missing |
 | 7 | Opacity mask (gradient mask, "Make mask") | 🟡 | Editable linear/radial mask descriptors with preset application and clear; stop editing and nested masks remain missing |
@@ -268,3 +268,9 @@ Remaining parity gaps include full Illustrator Expand Appearance semantics, per-
 
 - Added a Freeform gradient type with three independently coloured radial colour fields over a base colour. The gradient stop colour editor updates the corresponding point colours; the descriptor is validated, recolourable and exported as SVG pattern/gradient definitions.
 - Arbitrary point add/remove/drag controls and true mesh-gradient interpolation remain outstanding; this is a radial-field approximation rather than Illustrator's native freeform gradient engine.
+
+
+### Scatter Brush (2026-12-18)
+
+- Added a deterministic vector Scatter Paintbrush preset with adjustable scatter radius and spacing. Each stroke generates a grouped set of editable vector marks in one undo step; settings are included in saved local brush presets.
+- Raster art brushes, bristle brushes and pattern-path brushes remain outstanding.

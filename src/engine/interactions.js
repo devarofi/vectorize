@@ -1737,6 +1737,25 @@ export class InteractionController {
       if (!brush) return;
       points = [points[0], points[0]]; // a brush tap leaves a dot
     }
+    if (brush && options.mode === 'scatter') {
+      const scaleSpacing = Math.max(2, options.spacing || 12) / scale;
+      const pathSamples = points.length > 1 ? resample(points, scaleSpacing) : points;
+      const style = { ...store.newStyle({ open: false }), fill: store.currentStyle.peek().fill || '#1f2937', stroke: null, strokeWidth: 0, fillGradient: null, fillImage: null, fillPattern: null };
+      const stamps = [];
+      const random = (seed) => { const value = Math.sin(seed * 12.9898 + 78.233) * 43758.5453; return value - Math.floor(value); };
+      pathSamples.forEach((point, index) => {
+        for (let stamp = 0; stamp < 3; stamp += 1) {
+          const seed = index * 7 + stamp + 1, angle = random(seed) * Math.PI * 2;
+          const distance = random(seed + 97) * Math.max(0, options.scatter || 18);
+          const diameter = Math.max(1, options.width * (0.2 + random(seed + 193) * 0.55));
+          const cx = point.x + Math.cos(angle) * distance, cy = point.y + Math.sin(angle) * distance;
+          stamps.push(createEllipse({ x: cx - diameter / 2, y: cy - diameter / 2, width: diameter, height: diameter }, style));
+        }
+      });
+      if (stamps.length) store.addShape({ id: nextId('group'), kind: 'group', name: 'Scatter brush stroke', visible: true, locked: false, children: stamps });
+      this.renderer.render();
+      return;
+    }
     const samples = points.map((p) => ({ x: p.x, y: p.y, pressure: p.pressure ?? null }));
     const first = points[0], last = points[points.length - 1];
     const closed = !brush && options.taper === 'none' && points.length > 4 && Math.hypot(first.x - last.x, first.y - last.y) * scale <= 8;

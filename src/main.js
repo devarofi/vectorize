@@ -594,12 +594,14 @@ function renderEditor() {
               </div>
               <div class="panel-section brush-library-panel">
                 <div class="section-heading"><h3>Brushes</h3><span class="muted">Paintbrush presets</span></div>
-                <div class="brush-presets"><button type="button" data-brush-preset="round">Round</button><button type="button" data-brush-preset="calligraphic">Calligraphic</button><button type="button" data-brush-preset="tapered">Tapered</button><button type="button" data-brush-preset="pressure">Pressure</button></div>
+                <div class="brush-presets"><button type="button" data-brush-preset="round">Round</button><button type="button" data-brush-preset="calligraphic">Calligraphic</button><button type="button" data-brush-preset="tapered">Tapered</button><button type="button" data-brush-preset="pressure">Pressure</button><button type="button" data-brush-preset="scatter">Scatter</button></div>
                 <div class="transform-grid brush-options">
                   <label class="property-field"><span>Width</span><input id="brush-width" type="number" min="1" max="100" step="0.5" value="5" /></label>
                   <label class="property-field"><span>Taper</span><select id="brush-taper" class="compact-select"><option value="none">None</option><option value="start">Start</option><option value="end">End</option><option value="both">Both</option></select></label>
                   <label class="property-field"><span>Smoothing</span><input id="brush-smoothing" type="number" min="0" max="100" step="5" value="35" /></label>
                   <label class="property-field"><span>Pressure</span><input id="brush-pressure" type="checkbox" checked /></label>
+                  <label class="property-field"><span>Scatter</span><input id="brush-scatter" type="number" min="0" max="100" step="1" value="18" /></label>
+                  <label class="property-field"><span>Spacing</span><input id="brush-spacing" type="number" min="2" max="100" step="1" value="12" /></label>
                 </div>
                 <div class="property-row"><input id="brush-name" class="compact-select" type="text" maxlength="40" placeholder="Save current brush as…" aria-label="Brush preset name" /><button type="button" class="ui-button" id="save-brush">Save</button></div>
                 <div id="user-brush-list" class="user-brush-list"></div>
@@ -1228,18 +1230,19 @@ function renderEditor() {
   });
   renderUserBrushes();
   const syncBrushOptions = () => {
-    const options = { width: Math.max(1, Math.min(100, Number(document.querySelector('#brush-width').value) || 5)), taper: document.querySelector('#brush-taper').value, smoothing: Math.max(0, Math.min(100, Number(document.querySelector('#brush-smoothing').value) || 0)), pressure: document.querySelector('#brush-pressure').checked };
+    const prior = store.drawingOptions.peek();
+    const options = { mode: prior.mode || 'round', width: Math.max(1, Math.min(100, Number(document.querySelector('#brush-width').value) || 5)), taper: document.querySelector('#brush-taper').value, smoothing: Math.max(0, Math.min(100, Number(document.querySelector('#brush-smoothing').value) || 0)), pressure: document.querySelector('#brush-pressure').checked, scatter: Math.max(0, Math.min(100, Number(document.querySelector('#brush-scatter').value) || 0)), spacing: Math.max(2, Math.min(100, Number(document.querySelector('#brush-spacing').value) || 12)) };
     store.setDrawingOptions(options); store.activeTool.value = 'brush';
     store.statusText.value = 'Paintbrush: ' + options.width + ' px, ' + options.taper + ' taper'; scheduleRender();
     return options;
   };
-  const syncBrushInputs = (options) => { document.querySelector('#brush-width').value = options.width; document.querySelector('#brush-taper').value = options.taper; document.querySelector('#brush-smoothing').value = options.smoothing; document.querySelector('#brush-pressure').checked = options.pressure; };
+  const syncBrushInputs = (options) => { document.querySelector('#brush-width').value = options.width; document.querySelector('#brush-taper').value = options.taper; document.querySelector('#brush-smoothing').value = options.smoothing; document.querySelector('#brush-pressure').checked = options.pressure; document.querySelector('#brush-scatter').value = options.scatter ?? 18; document.querySelector('#brush-spacing').value = options.spacing ?? 12; };
   syncBrushInputs(store.drawingOptions.peek());
   document.querySelectorAll('[data-brush-preset]').forEach((button) => button.addEventListener('click', () => {
-    const presets = { round: { width: 5, taper: 'none', smoothing: 35, pressure: true }, calligraphic: { width: 12, taper: 'both', smoothing: 20, pressure: true }, tapered: { width: 8, taper: 'end', smoothing: 30, pressure: true }, pressure: { width: 8, taper: 'none', smoothing: 25, pressure: true } };
+    const presets = { round: { mode: 'round', width: 5, taper: 'none', smoothing: 35, pressure: true }, calligraphic: { mode: 'round', width: 12, taper: 'both', smoothing: 20, pressure: true }, tapered: { mode: 'round', width: 8, taper: 'end', smoothing: 30, pressure: true }, pressure: { mode: 'round', width: 8, taper: 'none', smoothing: 25, pressure: true }, scatter: { mode: 'scatter', width: 7, taper: 'none', smoothing: 20, pressure: true, scatter: 22, spacing: 10 } };
     const options = presets[button.dataset.brushPreset]; if (!options) return; store.setDrawingOptions(options); syncBrushInputs(options); store.activeTool.value = 'brush'; scheduleRender();
   }));
-  ['#brush-width','#brush-taper','#brush-smoothing','#brush-pressure'].forEach((selector) => document.querySelector(selector).addEventListener('change', syncBrushOptions));
+  ['#brush-width','#brush-taper','#brush-smoothing','#brush-pressure','#brush-scatter','#brush-spacing'].forEach((selector) => document.querySelector(selector).addEventListener('change', syncBrushOptions));
   document.querySelector('#save-brush').addEventListener('click', () => {
     if (userBrushes.length >= 64) { alert('The local brush library can contain up to 64 presets.'); return; }
     const options = syncBrushOptions(), input = document.querySelector('#brush-name'), name = input.value.trim() || ('Brush ' + (userBrushes.length + 1));
@@ -1248,7 +1251,7 @@ function renderEditor() {
   });
   document.querySelector('#user-brush-list').addEventListener('click', (event) => {
     const apply = event.target.closest('[data-user-brush]'), remove = event.target.closest('[data-user-brush-delete]');
-    if (apply) { const b = userBrushes[Number(apply.dataset.userBrush)]; if (!b) return; const options = { width: b.width, taper: b.taper, smoothing: b.smoothing, pressure: b.pressure }; store.setDrawingOptions(options); syncBrushInputs(options); store.activeTool.value = 'brush'; scheduleRender(); }
+    if (apply) { const b = userBrushes[Number(apply.dataset.userBrush)]; if (!b) return; const options = { mode: b.mode || 'round', width: b.width, taper: b.taper, smoothing: b.smoothing, pressure: b.pressure, scatter: b.scatter ?? 18, spacing: b.spacing ?? 12 }; store.setDrawingOptions(options); syncBrushInputs(options); store.activeTool.value = 'brush'; scheduleRender(); }
     else if (remove) { const index = Number(remove.dataset.userBrushDelete); userBrushes = userBrushes.filter((_, i) => i !== index); saveUserBrushes(); renderUserBrushes(); }
   });
   renderSymbolLibrary();
