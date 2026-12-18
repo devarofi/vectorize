@@ -755,7 +755,7 @@ function renderEditor() {
     Select: [['Select all', 'select-all'], ['Deselect', 'deselect'], ['---1', '---'], ['Same Fill', 'select-same-fill'], ['Same Stroke', 'select-same-stroke'], ['Same Opacity', 'select-same-opacity'], ['Inverse', 'select-inverse'], ['---2', '---'], ['Next Object Above', 'select-next-object'], ['Previous Object Below', 'select-previous-object']],
     Effect: [['Effects are not available for current geometry model', 'noop']],
     // A '---*' command paints a separator instead of an item.
-    View: [['Fit artboard', 'fit'], ['Zoom in', 'zoom-in'], ['Zoom out', 'zoom-out'], ['---1', '---'], ['Show Rulers', 'toggle-rulers'], ['Show Guides', 'toggle-guides'], ['Lock Guides', 'lock-guides'], ['Make Guides from Selection', 'make-guides'], ['Clear Guides', 'clear-guides'], ['---g', '---'], ['Show Grid', 'show-grid'], ['Set Grid Spacing…', 'grid-spacing'], ['Snap to Grid', 'snap-grid'], ['Snap to objects', 'snap-objects'], ['High-contrast chrome', 'contrast-cycle'], ['Artboard background…', 'artboard-background']],
+    View: [['Fit artboard', 'fit'], ['Zoom in', 'zoom-in'], ['Zoom out', 'zoom-out'], ['---1', '---'], ['Preview', 'view-preview'], ['Outline', 'view-outline'], ['Pixel Preview', 'view-pixel'], ['---2', '---'], ['Show Rulers', 'toggle-rulers'], ['Show Guides', 'toggle-guides'], ['Lock Guides', 'lock-guides'], ['Make Guides from Selection', 'make-guides'], ['Clear Guides', 'clear-guides'], ['---g', '---'], ['Show Grid', 'show-grid'], ['Set Grid Spacing…', 'grid-spacing'], ['Snap to Grid', 'snap-grid'], ['Snap to objects', 'snap-objects'], ['High-contrast chrome', 'contrast-cycle'], ['Artboard background…', 'artboard-background']],
     Window: [['Properties panel', 'panel-properties'], ['Layers panel', 'panel-layers'], ['Assets panel', 'panel-assets']],
     Help: [['Keyboard shortcuts', 'shortcuts'], ['Feature support', 'support']],
   };
@@ -851,6 +851,9 @@ function renderEditor() {
       case 'transform-again': store.transformAgain(); break;
       case 'transform-each': store.transformEach(); break;
       case 'fit': store.resetView(); break;
+      case 'view-preview': store.setViewMode('preview'); break;
+      case 'view-outline': store.setViewMode('outline'); break;
+      case 'view-pixel': store.setViewMode('pixel'); break;
       case 'show-grid':
         store.showGrid.value = !store.showGrid.peek();
         scheduleRender();

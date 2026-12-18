@@ -130,6 +130,9 @@ export class SvgRenderer {
     const pathEditPreview = this.store.pathEditPreview?.peek() || null;
     this._draft = this.store.draftShapes?.peek() || null;
     const selected = new Set(this.store.selection.peek());
+    const mode = this.store.viewMode?.peek?.() || 'preview';
+    this.svg.classList.toggle('view-outline', mode === 'outline');
+    this.svg.classList.toggle('view-pixel', mode === 'pixel');
 
     // Viewport transform: single group update, never re-renders children.
     this.sceneRoot.setAttribute(

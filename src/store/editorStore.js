@@ -65,6 +65,14 @@ export const viewport = snapshotState(createViewport());
 export const gridSize = stateOf(0); // 0 disables snapping
 /** Show the document grid; view-only state, not part of the artwork. */
 export const showGrid = stateOf(false);
+/** Canvas display mode; independent of artwork and undo history. */
+export const viewMode = stateOf('preview');
+export function setViewMode(mode) {
+  if (!['preview', 'outline', 'pixel'].includes(mode)) throw new TypeError('Invalid canvas view mode');
+  viewMode.value = mode;
+  statusText.value = mode === 'outline' ? 'Outline view' : mode === 'pixel' ? 'Pixel preview' : 'Preview view';
+  return mode;
+}
 
 /** Configure grid spacing. Zero disables grid snapping and visual grid. */
 export function setGridSize(value) {

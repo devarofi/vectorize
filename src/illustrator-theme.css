@@ -325,3 +325,8 @@ kbd { border-color: var(--ui-line); border-radius: 2px; color: var(--ui-text-dim
 .graphic-style-apply:hover { border-color: var(--ui-accent); }
 .graphic-style-apply > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .graphic-style-preview { width: 30px; height: 18px; flex: 0 0 30px; border: 2px solid var(--style-stroke); background: var(--style-fill); box-shadow: 0 0 0 1px var(--ui-line); }
+
+/* Canvas display modes. Pixel Preview is a browser-side approximation. */
+#editor-canvas.view-outline .scene [data-id] { fill: none !important; stroke: var(--ui-text-bright, #475569) !important; stroke-width: 1px !important; filter: none !important; }
+#editor-canvas.view-outline .scene [data-id] text { fill: none !important; stroke: var(--ui-text-bright, #475569) !important; }
+#editor-canvas.view-pixel .scene { image-rendering: pixelated; shape-rendering: crispEdges; }

@@ -954,3 +954,9 @@ These slices are committed to `feat/illustrator-parity`. Automated tests remain 
 
 - [x] Create, persist, apply and delete reusable Graphic Styles from the Assets panel.
 - [~] Styles capture the supported single-appearance model; full multi-fill/multi-stroke Appearance stacks and shared libraries remain outstanding.
+
+
+## Illustrator parity — canvas view modes (2026-12-18)
+
+- [x] Preview and Outline display modes.
+- [~] Pixel Preview uses browser crisp-edge rendering; true rasterized pixel simulation and per-device-pixel alignment remain outstanding.

@@ -108,3 +108,9 @@ Remaining P0 work: image placement/embed model, ruler and guide interaction, gri
 - Added a persistent local Graphic Styles library to Assets. A style can be created from the first selected object's supported appearance and applied to the current selection in one undoable appearance update.
 - Stored fields include fill/stroke, stroke geometry, opacity, blend mode, gradient, blur and shadow. Embedded image payloads are deliberately excluded to avoid duplicating large raster data into the style library.
 - Definitions are browser-local and limited to 100. Multi-fill/multi-stroke Appearance stacks and cloud libraries remain outstanding.
+
+
+### Canvas view modes (2026-12-18)
+
+- Added Preview, Outline and Pixel Preview commands under View. The selected mode is view-only state and does not create document-history entries.
+- Outline mode suppresses object fills and renders object geometry as strokes. Pixel Preview currently uses browser SVG crisp-edge/pixelated rendering and is an approximation, not Illustrator's rasterized pixel preview.
