@@ -40,6 +40,7 @@ import { detectRegions, regionKeyOf } from '../core/regions.js';
 import { outlineStroke, shadeRings, widthStopsFor } from '../core/strokeShaping.js';
 import { generateHairs, toneColor } from '../core/fur.js';
 import { roughenPoints } from '../core/roughen.js';
+import { adjustColor, collectColors, harmony, mapColors } from '../core/colorTools.js';
 import { blendOutlines, lerpHex } from '../core/blend.js';
 
 /* ------------------------------------------------------------------ */
@@ -3003,3 +3004,33 @@ export function breakSymbolLink() {
   transact('Break symbol link', (draft) => { for (const id of ids) delete findShape(draft, id).shape.symbolId; });
   return true;
 }
+
+/* ------------------------------------------------------------------ */
+/* Recolor Artwork                                                      */
+/* ------------------------------------------------------------------ */
+
+/** Distinct colours of the selection, or of the whole document when nothing is selected. */
+export function artworkColors() {
+  const picked = getSelectedShapes();
+  return collectColors(picked.length ? picked : doc.peek().layers.flatMap((layer) => layer.shapes));
+}
+
+/**
+ * Recolor the selection (or the whole document): `map` replaces colours one by one
+ * (`{'#ff0000':'#00ff00'}`), then hue/saturation/lightness shifts apply to all.
+ */
+export function recolorArtwork({ map = {}, hue = 0, saturation = 0, lightness = 0 } = {}) {
+  const ids = selection.peek();
+  const lower = Object.fromEntries(Object.entries(map).map(([from, to]) => [from.toLowerCase(), String(to).toLowerCase()]));
+  const fn = (hex) => adjustColor(lower[hex] ?? hex, { hue, saturation, lightness });
+  transact('Recolor artwork', (draft) => {
+    if (ids.length) { for (const id of ids) { const found = findShape(draft, id); if (found) mapColors([found.shape], fn); } }
+    else for (const layer of draft.layers) mapColors(layer.shapes, fn);
+  });
+  if (ids.length) setCurrentStyle({});
+  statusText.value = 'Recolored artwork';
+  return true;
+}
+
+/** Colour-harmony swatches for the Color Guide. */
+export function colorGuide(base, rule = 'complementary') { return harmony(base, rule); }

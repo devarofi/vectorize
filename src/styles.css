@@ -612,3 +612,9 @@ textarea.canvas-text-editor { resize: both; min-width: 14ch; }
 .library-thumb { width: 28px; height: 28px; flex: 0 0 28px; border-radius: 3px; padding: 0; cursor: pointer; }
 .symbol-thumb { background: #3a3a3a; color: #9cc; border: 1px solid #555; }
 .library-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+
+.recolor-list { display: grid; gap: 4px; margin: 6px 0; max-height: 180px; overflow: auto; }
+.recolor-row { display: flex; align-items: center; gap: 6px; font-size: 11px; }
+.recolor-from { width: 22px; height: 18px; border: 1px solid #555; border-radius: 2px; display: inline-block; }
+.guide-swatches { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; }
+.guide-swatch { width: 28px; height: 28px; border: 1px solid #555; border-radius: 3px; cursor: pointer; padding: 0; }

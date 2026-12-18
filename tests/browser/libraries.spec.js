@@ -38,3 +38,21 @@ test('symbols: define, place instances, redefine updates all instances, break li
   await editor(page, 'const g = []; const v = (ns) => ns.forEach((n) => { if (n.symbolId) g.push(n.id); }); store.doc.peek().layers.forEach((l) => v(l.shapes)); store.select([g[0]]); store.breakSymbolLink();');
   expect(await count()).toBe(1);
 });
+
+test('recolor artwork replaces colours, shifts hue, and Color Guide fills a selection', async ({ page }) => {
+  await open(page);
+  const a = await add(page, "model.createRect(100,100,100,80,{fill:'#ff0000',stroke:'#0000ff',strokeWidth:3})");
+  const b = await add(page, "model.createRect(300,100,100,80,{fill:'#ff0000',stroke:null,strokeWidth:0})");
+  await editor(page, 'store.clearSelection();');
+  expect((await editor(page, 'return store.artworkColors();')).sort()).toEqual(['#0000ff', '#ff0000']);
+  await editor(page, "store.recolorArtwork({ map: { '#ff0000': '#00ff00' } });");
+  const fills = await editor(page, 'return store.doc.peek().layers[0].shapes.map((s) => s.style.fill);');
+  expect(fills).toEqual(['#00ff00', '#00ff00']);
+  await editor(page, 'store.select([arg]); store.recolorArtwork({ hue: 120 });', a);
+  const one = await editor(page, 'return model.findShape(store.doc.peek(), arg).shape.style;', a);
+  expect(one.fill).toBe('#0000ff'); // green -> +120 = blue
+  expect((await editor(page, 'return model.findShape(store.doc.peek(), arg).shape.style.fill;', b))).toBe('#00ff00');
+  expect(await editor(page, "return store.colorGuide('#ff0000', 'complementary');")).toEqual(['#ff0000', '#00ffff']);
+  await page.keyboard.press('Control+z');
+  expect((await editor(page, 'return model.findShape(store.doc.peek(), arg).shape.style.fill;', a))).toBe('#00ff00');
+});

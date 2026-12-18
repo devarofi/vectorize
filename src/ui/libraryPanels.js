@@ -64,5 +64,38 @@ export function mountLibraryPanels({ store, host, onChange }) {
   });
   renderSymbols();
 
-  return { section: (id, title, hint, body) => section(host, id, title, hint, body), esc };
+  // ---- Recolor Artwork + Color Guide ---------------------------------
+  const rc = section(host, 'recolor-panel', 'Recolor Artwork', 'Selection or whole document',
+    `<div id="recolor-list" class="recolor-list"></div>
+     <div class="transform-grid fur-grid"><label class="property-field"><span>Hue</span><input id="recolor-hue" type="range" min="-180" max="180" value="0" /></label>
+     <label class="property-field"><span>Sat</span><input id="recolor-sat" type="range" min="-100" max="100" value="0" /></label>
+     <label class="property-field"><span>Light</span><input id="recolor-light" type="range" min="-100" max="100" value="0" /></label></div>
+     <div class="property-row"><button type="button" class="ui-button" id="recolor-refresh">Refresh colours</button><button type="button" class="ui-button" id="recolor-apply">Apply</button></div>
+     <div class="section-heading"><h3>Color Guide</h3><select id="guide-rule" class="compact-select"><option>complementary</option><option>analogous</option><option>triadic</option><option>split-complementary</option><option>tetradic</option><option>monochromatic</option></select></div>
+     <div id="guide-swatches" class="guide-swatches"></div>`);
+  const initial = new Map();
+  const renderRecolor = () => {
+    const colors = store.artworkColors();
+    initial.clear();
+    colors.forEach((c) => initial.set(c, c));
+    rc.querySelector('#recolor-list').innerHTML = colors.map((c, i) => `<label class="recolor-row"><span class="recolor-from" style="background:${esc(c)}"></span>→<input type="color" data-from="${esc(c)}" value="${esc(c)}" aria-label="Replace ${esc(c)}" /></label>`).join('') || '<p class="muted">No colours found.</p>';
+    const base = store.currentStyle.peek().fill || colors[0] || '#4f8ef7';
+    rc.querySelector('#guide-swatches').innerHTML = store.colorGuide(base, rc.querySelector('#guide-rule').value).map((c) => `<button type="button" class="guide-swatch" data-guide="${esc(c)}" style="background:${esc(c)}" title="${esc(c)}" aria-label="Use ${esc(c)}"></button>`).join('');
+  };
+  rc.addEventListener('click', (event) => {
+    if (event.target.id === 'recolor-refresh') renderRecolor();
+    if (event.target.id === 'recolor-apply') {
+      const map = {};
+      rc.querySelectorAll('[data-from]').forEach((input) => { if (input.value.toLowerCase() !== input.dataset.from.toLowerCase()) map[input.dataset.from] = input.value; });
+      store.recolorArtwork({ map, hue: Number(rc.querySelector('#recolor-hue').value), saturation: Number(rc.querySelector('#recolor-sat').value), lightness: Number(rc.querySelector('#recolor-light').value) });
+      ['#recolor-hue', '#recolor-sat', '#recolor-light'].forEach((q) => { rc.querySelector(q).value = 0; });
+      onChange(); renderRecolor();
+    }
+    const guide = event.target.closest('[data-guide]');
+    if (guide) { store.patchSelectedStyle({ fill: guide.dataset.guide }); onChange(); }
+  });
+  rc.querySelector('#guide-rule').addEventListener('change', renderRecolor);
+  renderRecolor();
+
+  return { refreshRecolor: renderRecolor, section: (id, title, hint, body) => section(host, id, title, hint, body), esc };
 }
