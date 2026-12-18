@@ -2752,6 +2752,60 @@ export function addFurToSelected(patch = null) {
   return true;
 }
 
+/**
+ * Apply a four-corner bilinear envelope to the selected path-like artwork.
+ * Offsets are ordered top-left, top-right, bottom-right, bottom-left and
+ * expressed in document units. All selected objects share one envelope box.
+ */
+export function envelopeDistortSelected(offsets = []) {
+  if (!Array.isArray(offsets) || offsets.length !== 4 || offsets.some((p) => !Number.isFinite(p?.x) || !Number.isFinite(p?.y))) {
+    statusText.value = 'Envelope Distort: provide four finite corner offsets'; return false;
+  }
+  const targets = getSelectedShapes().filter((shape) => ['path', 'rect', 'ellipse'].includes(shape.kind) && shapeToPath(shape)?.points?.length >= 2);
+  if (!targets.length) { statusText.value = 'Envelope Distort: select paths, rectangles or ellipses'; return false; }
+  const boxes = targets.map(shapeBounds);
+  const bounds = {
+    x: Math.min(...boxes.map((b) => b.x)), y: Math.min(...boxes.map((b) => b.y)),
+    width: Math.max(...boxes.map((b) => b.x + b.width)) - Math.min(...boxes.map((b) => b.x)),
+    height: Math.max(...boxes.map((b) => b.y + b.height)) - Math.min(...boxes.map((b) => b.y)),
+  };
+  if (bounds.width < 1e-9 || bounds.height < 1e-9) { statusText.value = 'Envelope Distort: selection has no usable bounds'; return false; }
+  const corners = [
+    { x: bounds.x + offsets[0].x, y: bounds.y + offsets[0].y },
+    { x: bounds.x + bounds.width + offsets[1].x, y: bounds.y + offsets[1].y },
+    { x: bounds.x + bounds.width + offsets[2].x, y: bounds.y + bounds.height + offsets[2].y },
+    { x: bounds.x + offsets[3].x, y: bounds.y + bounds.height + offsets[3].y },
+  ];
+  const mapPoint = (point) => {
+    const u = (point.x - bounds.x) / bounds.width, v = (point.y - bounds.y) / bounds.height;
+    const [tl, tr, br, bl] = corners;
+    return {
+      x: tl.x * (1-u) * (1-v) + tr.x * u * (1-v) + br.x * u * v + bl.x * (1-u) * v,
+      y: tl.y * (1-u) * (1-v) + tr.y * u * (1-v) + br.y * u * v + bl.y * (1-u) * v,
+    };
+  };
+  let changed = 0;
+  transact('Envelope distort', (draft) => {
+    for (const target of targets) {
+      const shape = findShape(draft, target.id)?.shape;
+      if (!shape) continue;
+      const path = shapeToPath(shape);
+      if (!path?.points?.length) continue;
+      const points = path.points.map((point) => ({
+        ...mapPoint(point),
+        ...(point.inHandle ? { inHandle: mapPoint(point.inHandle) } : {}),
+        ...(point.outHandle ? { outHandle: mapPoint(point.outHandle) } : {}),
+        ...(point.mode ? { mode: point.mode } : {}),
+      }));
+      shape.kind = 'path';
+      shape.geometry = { closed: !!path.closed, points: normalizePathPoints(points) };
+      changed += 1;
+    }
+  });
+  statusText.value = changed ? 'Envelope distortion applied' : 'Envelope Distort: no compatible geometry changed';
+  return changed > 0;
+}
+
 /** Roughen: jitter the outline of each selected shape (fuzzy edges). */
 export function roughenSelected({ size = 3, spacing = 8, smooth = true, seed = 1 } = {}) {
   const targets = getSelectedShapes().filter((shape) => ['path', 'rect', 'ellipse'].includes(shape.kind) && shapeToPath(shape));

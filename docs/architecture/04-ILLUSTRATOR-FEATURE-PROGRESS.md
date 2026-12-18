@@ -1049,3 +1049,9 @@ These slices are committed to `feat/illustrator-parity`. Automated tests remain 
 - [x] Set and reset the ruler origin in document coordinates; tick labels are offset from the configured origin without moving artwork or guides.
 - [x] Drag an existing guide to reposition it; drop it onto its matching ruler strip to delete it. Locked guides ignore pointer edits.
 - Guide movement/deletion uses the document transaction path, so each completed gesture is a single undoable change. Automated tests are intentionally deferred until the feature scope is complete.
+
+
+## Illustrator parity — Envelope Distort (2026-12-18)
+
+- [~] Four-corner bilinear envelope distortion for selected paths, rectangles and ellipses; Bézier handles are transformed with anchors and the operation is one undo step.
+- [ ] Intermediate mesh-node editing, warp presets and top-object envelopes remain outstanding.

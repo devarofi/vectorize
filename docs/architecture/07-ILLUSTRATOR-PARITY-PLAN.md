@@ -38,7 +38,7 @@ All 70 entries in `toolCatalog.js` are `ready` (selection, path, type, shapes, p
 | 5 | Symbols panel (create, place, instances, sprayer exists) | 🟡 | |
 | 6 | Graphic Styles panel + Appearance multi fill/stroke | 🟡 | |
 | 7 | Opacity mask (gradient mask, "Make mask") | ❌ | |
-| 8 | Envelope Distort (warp / mesh / top object) | ❌ | warp tools exist as brushes only |
+| 8 | Envelope Distort (warp / mesh / top object) | 🟡 | Added a four-corner bilinear envelope for selected paths/rectangles/ellipses; editable multi-row mesh, warp presets and top-object envelope remain outstanding |
 | 9 | Object ▸ Path: Average, Expand, Expand Appearance, Split into grid | 🟡 | Average anchors and primitive Expand (rectangle/ellipse) implemented; Expand Appearance and Split into Grid remain missing |
 | 10 | Select ▸ Same fill/stroke/opacity, Inverse, Next object above/below | 🟡 | Magic Wand only |
 | 11 | Pattern: Make / edit pattern, pattern fills | ❌ | |
@@ -201,3 +201,9 @@ Remaining parity gaps include full Illustrator Expand Appearance semantics, per-
 
 - Extended Preferences with editable application shortcuts for Save, Undo, Redo, Command Palette, Toggle Rulers and Toggle Guides. Shortcut strings accept modifier combinations such as `Ctrl+Shift+K`; settings persist locally.
 - Toolbar tool hotkeys remain fixed to their documented tool definitions and are not yet editable from Preferences. Conflict detection and platform-specific Cmd/Control display are also outstanding.
+
+
+### Envelope Distort — four-corner mesh slice (2026-12-18)
+
+- Added Object → Envelope Distort with a four-corner bilinear deformation shared across the selected artwork bounds. It preserves editable path anchors, Bézier handles, object IDs and appearance, and commits as one undo step.
+- This is the initial 2×2 envelope implementation; editable intermediate mesh nodes, warp presets and top-object envelopes remain outstanding. Tests are deferred as requested.

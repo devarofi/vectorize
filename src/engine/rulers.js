@@ -89,7 +89,7 @@ export class Rulers {
     ctx.strokeStyle = '#8a8a8a'; ctx.fillStyle = '#cfcfcf'; ctx.font = '9px system-ui, sans-serif'; ctx.lineWidth = 1;
     const step = rulerStep(vp.scale), sub = step / 10;
     const zero = this.store.rulerOrigin?.peek?.() ?? { x: 0, y: 0 };
-    const origin = axis === 'x' ? vp.x - THICKNESS + zero.x * vp.scale : vp.y - THICKNESS + zero.y * vp.scale;
+    const origin = axis === 'x' ? vp.x - THICKNESS : vp.y - THICKNESS;
     const length = axis === 'x' ? width : height;
     const first = Math.floor(-origin / vp.scale / sub) * sub;
     for (let value = first; value * vp.scale + origin <= length; value += sub) {
