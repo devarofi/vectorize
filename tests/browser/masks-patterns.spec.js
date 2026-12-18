@@ -70,3 +70,15 @@ test('freeform gradient builds a clipped blob group', async ({ page }) => {
   expect(await editor(page, "const g = store.doc.peek().layers[0].shapes[0]; return [g.clip, g.children.length];")).toEqual([true, 4]);
   expect(errors).toEqual([]);
 });
+
+test('envelope distort and Shaper', async ({ page }) => {
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await open(page);
+  const r = await add(page, "model.createRect(100,100,200,100,{fill:'#9c9'})");
+  expect(await editor(page, "store.select(arg); return store.envelopeDistortSelected('wave', 0.6);", [r])).toBe(true);
+  expect(await editor(page, "const s = store.doc.peek().layers[0].shapes[0]; return [s.kind, s.geometry.points.length > 20];")).toEqual(['path', true]);
+  const rough = await add(page, "model.createPath(Array.from({length:40},(_, i)=>({x:400+60*Math.cos(i/40*6.2832)+(i%3),y:200+58*Math.sin(i/40*6.2832)})).concat([{x:460,y:200}]),{closed:false},{fill:null,stroke:'#000',strokeWidth:2})");
+  expect(await editor(page, "store.select(arg); return store.shaperConvertSelected();", [rough])).toBe(true);
+  expect(await editor(page, "return store.doc.peek().layers[0].shapes.at(-1).kind;")).toBe('ellipse');
+  expect(errors).toEqual([]);
+});

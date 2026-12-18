@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { warpPoint, envelopeDistort, recognizeShape, ENVELOPES } from '../../src/core/distort.js';
+
+const box = { x: 0, y: 0, width: 100, height: 100 };
+test('warpPoint keeps corners for arc and is finite for every preset', () => {
+  for (const t of ENVELOPES) for (const a of [-1, 0.5, 1]) {
+    const p = warpPoint({ x: 30, y: 70 }, box, t, a);
+    assert.ok(Number.isFinite(p.x) && Number.isFinite(p.y));
+  }
+  const left = warpPoint({ x: 0, y: 50 }, box, 'arc', 1);
+  assert.equal(left.y, 50);
+  const mid = warpPoint({ x: 50, y: 50 }, box, 'arc', 1);
+  assert.ok(mid.y < 50);
+});
+test('envelopeDistort densifies a rectangle', () => {
+  const rect = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }];
+  const out = envelopeDistort(rect, true, 'wave', 0.5, box);
+  assert.ok(out.length > 20);
+});
+test('Shaper recognises line, circle, rectangle, triangle', () => {
+  const line = Array.from({ length: 20 }, (_, i) => ({ x: i * 10, y: i * 5 + (i % 2) }));
+  assert.equal(recognizeShape(line).kind, 'line');
+  const circle = Array.from({ length: 40 }, (_, i) => ({ x: 50 + 40 * Math.cos(i / 40 * 6.28) + (i % 3), y: 50 + 38 * Math.sin(i / 40 * 6.28) }));
+  circle.push({ ...circle[0] });
+  assert.equal(recognizeShape(circle).kind, 'ellipse');
+  const edge = (a, b, n) => Array.from({ length: n }, (_, i) => ({ x: a.x + (b.x - a.x) * i / n, y: a.y + (b.y - a.y) * i / n }));
+  const R = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 60 }, { x: 0, y: 60 }];
+  const rect = [...edge(R[0], R[1], 10), ...edge(R[1], R[2], 8), ...edge(R[2], R[3], 10), ...edge(R[3], R[0], 8), R[0]];
+  assert.equal(recognizeShape(rect).kind, 'rect');
+  const T = [{ x: 0, y: 100 }, { x: 50, y: 0 }, { x: 100, y: 100 }];
+  const tri = [...edge(T[0], T[1], 10), ...edge(T[1], T[2], 10), ...edge(T[2], T[0], 10), T[0]];
+  const r = recognizeShape(tri);
+  assert.equal(r.kind, 'polygon');
+  assert.equal(r.points.length, 3);
+});

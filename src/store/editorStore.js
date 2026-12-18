@@ -13,6 +13,7 @@
  *  - Derived values use computed(); list rendering uses listOf()+loop().
  */
 
+import { envelopeDistort, recognizeShape } from '../core/distort.js';
 import { brushById } from '../core/brushes.js';
 import { flattenSpine, sampleBySpacing, sampleSpine, mapAnchorPoints } from '../core/spine.js';
 import { normalizePattern } from '../core/patterns.js';
@@ -2581,6 +2582,53 @@ export function freeformGradientSelected(points, { radius = 0.75 } = {}) {
   });
   selection.value = [groupId];
   statusText.value = 'Freeform gradient applied';
+  return true;
+}
+
+/** Envelope Distort (destructive): warp selected shapes inside their common bounds. */
+export function envelopeDistortSelected(type = 'arc', amount = 0.5) {
+  const targets = getSelectedShapes().filter((shape) => ['path', 'rect', 'ellipse'].includes(shape.kind) && shapeToPath(shape));
+  if (!targets.length) { statusText.value = 'Envelope distort: select paths or shapes'; return false; }
+  const box = boundsOf(targets);
+  transact('Envelope distort', (draft) => {
+    for (const target of targets) {
+      const found = findShape(draft, target.id);
+      if (!found) continue;
+      const outline = shapeToPath(found.shape);
+      const points = envelopeDistort(outline.points, outline.closed, type, Number(amount) || 0, box);
+      if (points.length < 2) continue;
+      const next = createPath(points, { closed: outline.closed }, { ...found.shape.style });
+      next.id = found.shape.id; next.name = found.shape.name;
+      found.siblings[found.shapeIndex] = next;
+    }
+  });
+  statusText.value = `Envelope distort: ${type}`;
+  return true;
+}
+
+/** Shaper: replace rough hand-drawn paths with the clean line / ellipse / rectangle / polygon they resemble. */
+export function shaperConvertSelected() {
+  const replacements = [];
+  for (const target of getSelectedShapes().filter((shape) => shape.kind === 'path')) {
+    const closed = !!target.geometry.closed;
+    const flat = flattenSpine(target.geometry.points, closed);
+    const hit = recognizeShape(closed ? [...flat, flat[0]] : flat);
+    if (!hit) continue;
+    const style = { ...target.style };
+    let made = null;
+    if (hit.kind === 'line') made = createPath([hit.from, hit.to], { closed: false }, style);
+    else if (hit.kind === 'ellipse') made = createEllipse({ x: hit.box.x, y: hit.box.y, width: hit.box.width, height: hit.box.height }, style);
+    else if (hit.kind === 'rect') made = createRect(hit.box.x, hit.box.y, hit.box.width, hit.box.height, style);
+    else if (hit.kind === 'polygon') made = createPath(hit.points, { closed: true }, style);
+    if (!made) continue;
+    made.id = target.id; made.name = target.name;
+    replacements.push(made);
+  }
+  if (!replacements.length) { statusText.value = 'Shaper: nothing recognisable'; return false; }
+  transact('Shaper', (draft) => {
+    for (const made of replacements) { const found = findShape(draft, made.id); if (found) found.siblings[found.shapeIndex] = made; }
+  });
+  statusText.value = `Shaper converted ${replacements.length}`;
   return true;
 }
 
