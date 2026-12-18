@@ -114,3 +114,10 @@ Remaining P0 work: image placement/embed model, ruler and guide interaction, gri
 
 - Added Preview, Outline and Pixel Preview commands under View. The selected mode is view-only state and does not create document-history entries.
 - Outline mode suppresses object fills and renders object geometry as strokes. Pixel Preview currently uses browser SVG crisp-edge/pixelated rendering and is an approximation, not Illustrator's rasterized pixel preview.
+
+
+### Layers search and filters (2026-12-18)
+
+- Added live search over layer and object names plus filters `type:<kind>`, `locked:true|false` and `visible:true|false`.
+- Filtering is presentation-only and does not alter document visibility, locking, selection or export. Layer headers remain visible when a descendant matches.
+- Layer colours and template-layer semantics remain outstanding.

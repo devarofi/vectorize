@@ -544,6 +544,7 @@ function renderEditor() {
             <section class="inspector-page" id="panel-layers" hidden>
               <div class="panel-section">
                 <div class="section-heading"><h3>Layers</h3><button type="button" class="mini-icon-button" id="add-layer" title="Add layer">＋</button></div>
+                <input id="layer-search" class="layer-search" type="search" placeholder="Search · type:path locked:true" aria-label="Search layers and objects" />
                 <div id="layer-list" class="layer-list"></div>
               </div>
             </section>
@@ -1057,6 +1058,7 @@ function renderEditor() {
     event.target.value = '';
     scheduleRender();
   });
+  document.querySelector('#layer-search').addEventListener('input', applyLayerSearch);
   document.querySelector('#add-layer').addEventListener('click', () => {
     store.addLayer();
     scheduleRender();
@@ -1460,7 +1462,7 @@ function updatePanels() {
     const renderObjectNode = (node, depth = 0) => {
       const isGroup = node.kind === 'group';
       const children = isGroup ? (node.children || []).slice().reverse().map((child) => renderObjectNode(child, depth + 1)).join('') : '';
-      return `<div class="layer-object-row ${node.locked ? 'locked' : ''}" style="--tree-depth:${depth}" data-object-id="${escapeHtml(node.id)}" draggable="${node.locked ? 'false' : 'true'}">
+      return `<div class="layer-object-row ${node.locked ? 'locked' : ''}" style="--tree-depth:${depth}" data-object-id="${escapeHtml(node.id)}" data-object-kind="${escapeHtml(node.kind)}" data-object-locked="${node.locked ? 'true' : 'false'}" data-object-visible-state="${node.visible ? 'true' : 'false'}" draggable="${node.locked ? 'false' : 'true'}">
         <button type="button" class="layer-object-visibility" data-object-visible="${escapeHtml(node.id)}" aria-label="Toggle ${escapeHtml(node.name)} visibility">${node.visible ? '◉' : '○'}</button>
         <button type="button" class="layer-object-select" data-object-select="${escapeHtml(node.id)}" aria-label="Select ${escapeHtml(node.name)}"><span class="layer-object-kind">${isGroup ? '▱' : '◇'}</span>${escapeHtml(node.name)}</button>
         <button type="button" class="layer-object-lock" data-object-lock="${escapeHtml(node.id)}" title="Lock or unlock" aria-label="Lock or unlock ${escapeHtml(node.name)}">${node.locked ? '🔒' : '🔓'}</button>
@@ -1481,6 +1483,7 @@ function updatePanels() {
     if (layerHtml !== lastLayerListHtml) {
       lastLayerListHtml = layerHtml;
       layerList.innerHTML = layerHtml;
+      applyLayerSearch();
     layerList.querySelectorAll('[data-object-select]').forEach((button) => button.addEventListener('click', () => {
       store.select([button.dataset.objectSelect]); scheduleRender();
     }));
@@ -2113,6 +2116,29 @@ function roughSettings() {
   };
 }
 
+function applyLayerSearch() {
+  const input = document.querySelector('#layer-search'), host = document.querySelector('#layer-list');
+  if (!input || !host) return;
+  const tokens = input.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const matches = (row) => tokens.every((token) => {
+    const parts = token.includes(':') ? token.split(':', 2) : ['', token];
+    const key = parts[0], value = parts[1];
+    if (key === 'type') return row.dataset.objectKind === value || row.dataset.objectKind.includes(value);
+    if (key === 'locked') return row.dataset.objectLocked === value;
+    if (key === 'visible') return row.dataset.objectVisibleState === value;
+    return row.textContent.toLowerCase().includes(token);
+  });
+  host.querySelectorAll('.layer-list-row').forEach((layerRow) => {
+    const id = layerRow.dataset.layerId;
+    const tree = host.querySelector('[data-layer-tree="' + CSS.escape(id) + '"]');
+    const rows = Array.from(tree ? tree.querySelectorAll('.layer-object-row') : []);
+    rows.forEach((row) => { row.hidden = tokens.length > 0 && !matches(row); });
+    const objectMatch = rows.some((row) => !row.hidden);
+    const layerMatch = tokens.length === 0 || layerRow.textContent.toLowerCase().includes(input.value.trim().toLowerCase());
+    layerRow.hidden = tokens.length > 0 && !layerMatch && !objectMatch;
+    if (tree) tree.hidden = tokens.length > 0 && !objectMatch;
+  });
+}
 function switchPanel(name) {
   document.querySelectorAll('[data-panel-tab]').forEach((tab) => {
     const active = tab.dataset.panelTab === name;

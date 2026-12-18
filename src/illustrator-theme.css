@@ -330,3 +330,8 @@ kbd { border-color: var(--ui-line); border-radius: 2px; color: var(--ui-text-dim
 #editor-canvas.view-outline .scene [data-id] { fill: none !important; stroke: var(--ui-text-bright, #475569) !important; stroke-width: 1px !important; filter: none !important; }
 #editor-canvas.view-outline .scene [data-id] text { fill: none !important; stroke: var(--ui-text-bright, #475569) !important; }
 #editor-canvas.view-pixel .scene { image-rendering: pixelated; shape-rendering: crispEdges; }
+
+
+.layer-search { display:block; width:calc(100% - 16px); height:25px; margin:7px 8px; padding:0 7px; border:1px solid var(--ui-line); border-radius:2px; color:var(--ui-text); background:var(--ui-field); font-size:11px; }
+.layer-search:focus { outline:0; border-color:var(--ui-accent); }
+.layer-object-row[hidden], .layer-list-row[hidden], .layer-object-tree[hidden] { display:none !important; }

@@ -960,3 +960,10 @@ These slices are committed to `feat/illustrator-parity`. Automated tests remain 
 
 - [x] Preview and Outline display modes.
 - [~] Pixel Preview uses browser crisp-edge rendering; true rasterized pixel simulation and per-device-pixel alignment remain outstanding.
+
+
+## Illustrator parity — Layers search (2026-12-18)
+
+- [x] Live Layers panel search across object and layer names.
+- [x] Kind, lock and visibility query filters (`type:`, `locked:`, `visible:`) without mutating document state.
+- [ ] Layer colours, template-layer locking semantics and advanced filtering remain outstanding.
