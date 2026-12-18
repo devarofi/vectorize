@@ -147,3 +147,9 @@ Remaining P0 work: image placement/embed model, ruler and guide interaction, gri
 - Added a browser-local recovery snapshot written from the central document commit path, including undo/redo commits, document replacement and new-document creation.
 - On first editor load, a valid snapshot prompts the user to restore. File → Discard recovery snapshot removes it explicitly.
 - Snapshots are capped at 4 MB serialized size; oversized documents keep the previous valid recovery point rather than overwriting it. This is a single-document recovery mechanism, not multi-document tabs or cloud sync.
+
+
+### PDF output (2026-12-18)
+
+- Added File → Print / Save PDF. It opens a print-ready multi-page document with one page per artboard and invokes the browser print dialog, where the user can choose Save as PDF.
+- This uses the browser's print/PDF pipeline rather than a bundled PDF writer; page sizing and colour management therefore depend on browser and print settings. Dedicated PDF options, bleed/marks and CMYK output remain outstanding.

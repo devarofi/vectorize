@@ -992,3 +992,9 @@ These slices are committed to `feat/illustrator-parity`. Automated tests remain 
 - [x] Browser-local autosave snapshot on document commits, import/replacement and new-document creation.
 - [x] First-load recovery prompt and explicit discard command; bounded to 4 MB serialized data.
 - [ ] Multi-document tabs, named recovery history, autosave interval controls and cloud recovery remain outstanding.
+
+
+## Illustrator parity — PDF output (2026-12-18)
+
+- [x] Multi-artboard print-ready output with one page per artboard via browser Print / Save as PDF.
+- [~] Dedicated PDF generation/options, bleed, crop marks, PDF/X and colour-managed CMYK output remain outstanding.

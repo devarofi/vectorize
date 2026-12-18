@@ -775,7 +775,7 @@ function renderEditor() {
   }
 
   const menuItems = {
-    File: [['New', 'new'], ['Open JSON…', 'open'], ['Import SVG…', 'open-svg'], ['Place image…', 'place-image'], ['Place image into selection…', 'place-image-into'], ['Save JSON', 'save'], ['Discard recovery snapshot', 'clear-recovery'], ['Export SVG', 'svg'], ['Export PNG (1×)', 'png']],
+    File: [['New', 'new'], ['Open JSON…', 'open'], ['Import SVG…', 'open-svg'], ['Place image…', 'place-image'], ['Place image into selection…', 'place-image-into'], ['Save JSON', 'save'], ['Discard recovery snapshot', 'clear-recovery'], ['Export SVG', 'svg'], ['Export PNG (1×)', 'png'], ['Print / Save PDF…', 'print-pdf']],
     Edit: [['Undo', 'undo'], ['Redo', 'redo'], ['Cut', 'cut'], ['Copy', 'copy'], ['Paste', 'paste'], ['Paste in front', 'paste-front'], ['Paste in back', 'paste-back'], ['Paste in place', 'paste-place'], ['Select all', 'select-all'], ['Deselect', 'deselect'], ['Duplicate', 'duplicate'], ['Delete', 'delete']],
     Object: [['Group', 'group'], ['Ungroup', 'ungroup'], ['Average Anchors', 'average-both'], ['Average Horizontally', 'average-horizontal'], ['Average Vertically', 'average-vertical'], ['Expand', 'expand'], ['Outline stroke', 'outline-stroke'], ['Add shading', 'shade'], ['Add soft shading', 'soft-shade'], ['Add gradient shade', 'gradient-shade'], ['Add highlight', 'highlight'], ['Add fur', 'add-fur'], ['Image fit: Cover', 'image-fit-cover'], ['Image fit: Contain', 'image-fit-contain'], ['Image fit: Stretch', 'image-fit-stretch'], ['Roughen', 'roughen'], ['Make blend', 'make-blend'], ['Draw inside', 'draw-inside'], ['Bring to front', 'front'], ['Bring forward', 'forward'], ['Send backward', 'backward'], ['Send to back', 'back'], ['Hide', 'hide'], ['Show all', 'show-all'], ['Rotate 90°', 'rotate-90'], ['Flip horizontal', 'flip-horizontal'], ['Flip vertical', 'flip-vertical'], ['Align left', 'align-left'], ['Center horizontally', 'align-center-x'], ['Align right', 'align-right'], ['Align top', 'align-top'], ['Center vertically', 'align-center-y'], ['Align bottom', 'align-bottom'], ['Distribute horizontally', 'distribute-x'], ['Distribute vertically', 'distribute-y']],
     Type: [['Create text', 'unsupported-type']],
@@ -802,6 +802,7 @@ function renderEditor() {
       case 'save': downloadFile(`${doc.name || 'vectorize'}.vectorize.json`, JSON.stringify({ format: 'vectorize', version: 1, document: doc }, null, 2), 'application/json'); break;
       case 'svg': downloadFile(`${doc.name || 'vectorize'}.svg`, exportSvg(doc), 'image/svg+xml'); break;
       case 'png': exportPng(doc); break;
+      case 'print-pdf': printDocumentPdf(doc); break;
       case 'undo': store.undo(); break;
       case 'redo': store.redo(); break;
       case 'select-all': store.selectAll(); break;
@@ -1934,6 +1935,17 @@ function updatePanels() {
   });
 }
 
+
+function printDocumentPdf(doc) {
+  const boards = Array.isArray(doc.artboards) && doc.artboards.length ? doc.artboards : [{ id: 'artboard-1', name: 'Artboard 1', x: 0, y: 0, width: doc.width, height: doc.height }];
+  const pages = boards.map((board, index) => '<section class="page"><header>' + escapeHtml(board.name || ('Artboard ' + (index + 1))) + '</header>' + exportSvg(doc, board) + '</section>').join('');
+  const title = escapeHtml((doc.name || 'Vectorize') + ' — PDF export');
+  const html = '<!doctype html><html><head><meta charset="utf-8"><title>' + title + '</title><style>@page{size:auto;margin:8mm}*{box-sizing:border-box}body{margin:0;font:12px system-ui;color:#222}.page{break-after:page;page-break-after:always;min-height:90vh;display:flex;flex-direction:column;align-items:center;justify-content:center}.page:last-child{break-after:auto;page-break-after:auto}.page header{width:100%;padding:0 0 5mm;font-weight:600}.page svg{display:block;max-width:100%;max-height:85vh;width:auto;height:auto}</style></head><body>' + pages + '<script>window.addEventListener("load",()=>{window.focus();window.print();});</script></body></html>';
+  const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+  const popup = window.open(url, '_blank');
+  if (!popup) { URL.revokeObjectURL(url); alert('Allow pop-ups to open the print / PDF export window.'); return; }
+  popup.addEventListener('beforeunload', () => URL.revokeObjectURL(url), { once: true });
+}
 
 function downloadFile(filename, content, type) {
   const url = URL.createObjectURL(new Blob([content], { type }));
