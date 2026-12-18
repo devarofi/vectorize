@@ -406,3 +406,12 @@ kbd { border-color: var(--ui-line); border-radius: 2px; color: var(--ui-text-dim
 .layer-color { width:16px; height:16px; flex:0 0 16px; padding:0; border:1px solid var(--ui-line); border-radius:2px; background:var(--ui-field); }
 .layer-template { width:20px; height:20px; flex:0 0 20px; border:1px solid var(--ui-line-soft); border-radius:2px; color:var(--ui-text-dim); background:transparent; font-size:10px; }
 .layer-template[aria-pressed="true"] { color:#fff; border-color:var(--ui-accent); background:var(--ui-accent); }
+
+
+/* Chrome-free presentation mode */
+body.presentation-mode .topbar, body.presentation-mode .tool-rail, body.presentation-mode .inspector, body.presentation-mode .statusbar, body.presentation-mode .canvas-meta { display:none !important; }
+body.presentation-mode .workspace { grid-template-columns:minmax(0,1fr) !important; }
+body.presentation-mode .canvas-area { width:100%; height:100%; grid-column:1; }
+body.presentation-mode .canvas-wrap { min-height:0; }
+.presentation-exit { position:absolute; z-index:30; top:12px; right:12px; padding:7px 10px; border:1px solid rgba(255,255,255,.28); border-radius:4px; color:#fff; background:rgba(15,23,42,.78); font-size:11px; opacity:.35; transition:opacity .15s; }
+.presentation-exit:hover { opacity:1; }

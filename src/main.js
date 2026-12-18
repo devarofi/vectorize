@@ -400,7 +400,7 @@ function renderEditor() {
         <input id="place-image-input" type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/avif" hidden />
         <section class="canvas-area" aria-label="Drawing canvas">
           <div class="canvas-meta doc-tabs" aria-label="Open documents"><div id="document-tabs" role="tablist" aria-label="Document tabs"></div><button type="button" id="new-document-tab" class="new-document-tab" title="New document tab" aria-label="New document tab">＋</button><span class="doc-tab-mode">@ <span id="zoom-label">100%</span> <span id="document-colour-mode">(RGB/Preview)</span></span></div>
-          <div class="canvas-wrap"><svg id="editor-canvas" role="img" aria-label="Vector artwork canvas"></svg></div>
+          <div class="canvas-wrap"><svg id="editor-canvas" role="img" aria-label="Vector artwork canvas"></svg><button type="button" id="presentation-exit" class="presentation-exit" hidden>Exit presentation · Esc</button></div>
           <footer class="statusbar"><span class="status-artboard" id="artboard-size">Artboard 1280 × 800</span><span id="status-text">Ready</span><span id="object-count">0 objects</span></footer>
         </section>
         <aside class="inspector" aria-label="Properties and document panels">
@@ -840,7 +840,7 @@ function renderEditor() {
     Select: [['Select all', 'select-all'], ['Deselect', 'deselect'], ['---1', '---'], ['Same Fill', 'select-same-fill'], ['Same Stroke', 'select-same-stroke'], ['Same Opacity', 'select-same-opacity'], ['Inverse', 'select-inverse'], ['---2', '---'], ['Next Object Above', 'select-next-object'], ['Previous Object Below', 'select-previous-object']],
     Effect: [['Effects are not available for current geometry model', 'noop']],
     // A '---*' command paints a separator instead of an item.
-    View: [['Fit artboard', 'fit'], ['Zoom in', 'zoom-in'], ['Zoom out', 'zoom-out'], ['---1', '---'], ['Preview', 'view-preview'], ['Outline', 'view-outline'], ['Pixel Preview', 'view-pixel'], ['CMYK Soft Proof (approx.)', 'toggle-cmyk-proof'], ['---2', '---'], ['Show Rulers', 'toggle-rulers'], ['Set Ruler Origin…', 'ruler-origin'], ['Reset Ruler Origin', 'ruler-origin-reset'], ['Show Guides', 'toggle-guides'], ['Lock Guides', 'lock-guides'], ['Make Guides from Selection', 'make-guides'], ['Clear Guides', 'clear-guides'], ['---g', '---'], ['Show Grid', 'show-grid'], ['Set Grid Spacing…', 'grid-spacing'], ['Snap to Grid', 'snap-grid'], ['Snap to objects', 'snap-objects'], ['High-contrast chrome', 'contrast-cycle'], ['Artboard background…', 'artboard-background']],
+    View: [['Fit artboard', 'fit'], ['Zoom in', 'zoom-in'], ['Zoom out', 'zoom-out'], ['---1', '---'], ['Preview', 'view-preview'], ['Outline', 'view-outline'], ['Pixel Preview', 'view-pixel'], ['CMYK Soft Proof (approx.)', 'toggle-cmyk-proof'], ['Presentation Mode', 'presentation-mode'], ['---2', '---'], ['Show Rulers', 'toggle-rulers'], ['Set Ruler Origin…', 'ruler-origin'], ['Reset Ruler Origin', 'ruler-origin-reset'], ['Show Guides', 'toggle-guides'], ['Lock Guides', 'lock-guides'], ['Make Guides from Selection', 'make-guides'], ['Clear Guides', 'clear-guides'], ['---g', '---'], ['Show Grid', 'show-grid'], ['Set Grid Spacing…', 'grid-spacing'], ['Snap to Grid', 'snap-grid'], ['Snap to objects', 'snap-objects'], ['High-contrast chrome', 'contrast-cycle'], ['Artboard background…', 'artboard-background']],
     Window: [['Preferences…', 'preferences'], ['Properties panel', 'panel-properties'], ['Layers panel', 'panel-layers'], ['Assets panel', 'panel-assets']],
     Help: [['Keyboard shortcuts', 'shortcuts'], ['Feature support', 'support']],
   };
@@ -959,6 +959,7 @@ function renderEditor() {
       case 'view-outline': store.setViewMode('outline'); break;
       case 'view-pixel': store.setViewMode('pixel'); break;
       case 'toggle-cmyk-proof': store.toggleCmykSoftProof(); break;
+      case 'presentation-mode': togglePresentationMode(); break;
       case 'show-grid':
         store.showGrid.value = !store.showGrid.peek();
         scheduleRender();
@@ -1040,6 +1041,7 @@ function renderEditor() {
   // while the palette is open and the input keeps typing normally.
   addRenderListener(document, 'keydown', (event) => {
     const paletteOpen = !palette.hidden;
+    if (presentationMode && event.key === 'Escape') { event.preventDefault(); togglePresentationMode(false); return; }
     const editing = /input|textarea|select/i.test(event.target?.tagName || '');
     const shortcuts = loadPreferences().shortcuts || {};
     const matches = (spec) => {
@@ -1179,6 +1181,8 @@ function renderEditor() {
   });
   document.querySelector('#document-tabs').addEventListener('click', (event) => { const close = event.target.closest('[data-close-document-tab]'); if (close) { closeDocumentTab(close.dataset.closeDocumentTab); return; } const tab = event.target.closest('[data-document-tab]'); if (tab) activateDocumentTab(tab.dataset.documentTab); });
   document.querySelector('#new-document-tab').addEventListener('click', createNewDocumentTab);
+  document.querySelector('#presentation-exit').addEventListener('click', () => togglePresentationMode(false));
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && presentationMode) togglePresentationMode(false); });
   document.querySelector('#layer-search').addEventListener('input', applyLayerSearch);
   document.querySelector('#navigator-preview').addEventListener('click', (event) => {
     const svg = event.currentTarget.querySelector('svg'); if (!svg) return;
@@ -2414,6 +2418,16 @@ function closeDocumentTab(id) {
   if (!documentTabs.length) { createNewDocumentTab(); return; }
   if (tab.id === activeDocumentTabId) { const next = documentTabs[Math.max(0, index - 1)]; activeDocumentTabId = next.id; store.restoreDocumentSession(next.session); next.lastDocument = store.doc.peek(); }
   renderDocumentTabs(); scheduleRender();
+}
+
+let presentationMode = false;
+function togglePresentationMode(force = null) {
+  presentationMode = force == null ? !presentationMode : !!force;
+  document.body.classList.toggle('presentation-mode', presentationMode);
+  const exit = document.querySelector('#presentation-exit'); if (exit) exit.hidden = !presentationMode;
+  if (presentationMode && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+  else if (!presentationMode && document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  scheduleRender();
 }
 
 function renderNotFound() {

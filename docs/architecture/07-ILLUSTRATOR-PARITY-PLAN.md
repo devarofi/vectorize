@@ -243,3 +243,8 @@ Remaining parity gaps include full Illustrator Expand Appearance semantics, per-
 
 - Added a per-layer colour control and Template toggle. Template layers remain visible on canvas, are excluded from normal selection and SVG/PDF export, and cannot remain the active drawing layer. Both changes are document-history tracked.
 - Template-layer semantics currently apply at the layer level; per-layer locking and printing/export overrides remain outstanding.
+
+
+### Presentation mode (2026-12-18)
+
+- Added a chrome-free presentation mode that hides the menu, tool rail, inspector, document tabs and status bar, expands the canvas, and optionally requests browser fullscreen. Escape or the on-canvas exit control returns to editing.
