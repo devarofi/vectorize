@@ -915,3 +915,17 @@ Fixes committed:
 - **P0/P1 integration slice:** user-reported `pnpm test` = 119 passed / 0 failed; `pnpm test:browser` = 14 passed / 0 failed. This verifies the integrated P0/P1 test set at that point, not every remaining P0/P1 roadmap item.
 - **P2 flyout/contextual-taskbar tests:** executed locally and green as part of the latest-main run below.
 - **Latest-main verification (after P2 completion):** `pnpm test` = **129 passed / 0 failed** (119 existing + 10 new unit tests); `pnpm test:browser` = **24 passed / 0 failed** (16 existing + 8 new scenarios). Both suites were executed twice with stable results.
+
+
+## 10. Illustrator parity implementation log
+
+Implementation is underway on `feat/illustrator-parity`. The first delivered command slices are:
+
+- [x] Select Same Fill / Stroke / Opacity and Select Inverse.
+- [x] Average selected path anchors (both axes, horizontal, vertical).
+- [x] Expand rectangle and ellipse primitives into editable paths.
+- [ ] Rulers, ruler-origin control, drag-out guides, grid visibility and grid snapping.
+- [ ] Embedded/linked image objects and image context actions.
+- [ ] Remaining parity scope P1–P5.
+
+The new commands are integrated into the Select and Object menus and route through the history-tracked document store. Automated tests are intentionally deferred until all planned feature implementation is complete; no test or build result is claimed here.

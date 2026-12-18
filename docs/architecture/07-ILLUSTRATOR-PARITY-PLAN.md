@@ -1,6 +1,6 @@
 # Illustrator Parity — Screen Analysis and Plan
 
-> Status: **Plan** (2026-12-18). Source: a screenshot of Adobe Illustrator 28 (flat landscape illustration, Color / Swatches / Color Guide / Brushes / Layers docks, a third-party plugin panel, a "Place and link / Place and embed" context menu) plus the menu bar. Companion to `04-ILLUSTRATOR-FEATURE-PROGRESS.md` (older, partly stale) — this file is the current source of truth.
+> Status: **Implementation in progress** (2026-12-18). Source: a screenshot of Adobe Illustrator 28 (flat landscape illustration, Color / Swatches / Color Guide / Brushes / Layers docks, a third-party plugin panel, a "Place and link / Place and embed" context menu) plus the menu bar. Companion to `04-ILLUSTRATOR-FEATURE-PROGRESS.md` (older, partly stale) — this file is the current source of truth.
 >
 > Rules kept: no Adobe logos, icon artwork, fonts or proprietary assets; only behaviour is imitated. Image Trace stays out of scope (it would turn arbitrary existing artwork into vectors).
 
@@ -72,3 +72,15 @@ Every item ships as its own commit on `feat/illustrator-parity`, with a unit tes
 - Behaviour matches the Illustrator manual's description of each command (modifier keys, defaults, undo as one step).
 - Disabled controls remain disabled with a reason until implemented — no fake affordances.
 - Docs `04-…` are updated per phase; this file records the status column.
+
+
+## 5. Implementation log
+
+The following work has landed on `feat/illustrator-parity`. This log records code delivery only; it does not imply that the full phase acceptance gates have passed.
+
+| Slice | Delivered behavior | Status |
+|---|---|---|
+| Select Same / Inverse | Select Same Fill, Stroke and Opacity; Inverse selection; respects currently selectable objects (visible, unlocked, active isolation scope). Gradient fills compare by their full descriptor. | Implemented; tests pending |
+| Path Average / Expand | Average all anchors of selected path-like objects on both/horizontal/vertical axes; expand rectangle and ellipse primitives into editable paths. | Implemented; tests pending |
+
+Remaining P0 work: image placement/embed model, ruler and guide interaction, grid display/snap controls, and full path expansion semantics. P1–P5 remain to be implemented. Unit and browser tests will be added after feature implementation is complete, as requested.
