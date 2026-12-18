@@ -24,6 +24,7 @@ import {
   boundsOf,
   translateShape,
   validateDocument,
+  createRect,
   DEFAULT_STYLE,
   resizeShapeToBox,
 } from '../core/document.js';
@@ -2786,4 +2787,50 @@ export function gradientShadeSelected({ angle = 0, amount = 0.45, mode = 'shade'
   });
   if (made.length) { selection.value = made; statusText.value = 'Gradient shade added'; }
   return made.length > 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* Place image (embedded raster fill)                                   */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Place an embedded raster. With a shape selected (and `intoSelection`) the image
+ * becomes that shape's fill, so any outline acts as a crop mask; otherwise a new
+ * rectangle sized to the picture is added, centred in the first artboard.
+ * `image` is `{ href: 'data:image/...;base64,...', width, height, name }`.
+ */
+export function placeImage(image, { intoSelection = false, at = null } = {}) {
+  if (!image?.href || !(image.width > 0) || !(image.height > 0)) { statusText.value = 'Place: invalid image'; return false; }
+  const fillImage = { href: image.href, width: image.width, height: image.height, fit: 'cover' };
+  const targets = intoSelection ? getSelectedShapes().filter((shape) => ['path', 'rect', 'ellipse', 'compound'].includes(shape.kind)) : [];
+  if (targets.length) {
+    transact('Place image into shape', (draft) => {
+      for (const target of targets) {
+        const found = findShape(draft, target.id);
+        if (found) found.shape.style = { ...found.shape.style, fillImage, fillGradient: null, fill: found.shape.style.fill || '#ffffff' };
+      }
+    });
+    statusText.value = 'Image placed into the selected shape';
+    return true;
+  }
+  const board = doc.peek().artboards?.[0] || { x: 0, y: 0, width: doc.peek().width, height: doc.peek().height };
+  const scale = Math.min(1, (board.width * 0.8) / image.width, (board.height * 0.8) / image.height);
+  const width = Math.round(image.width * scale), height = Math.round(image.height * scale);
+  const cx = at?.x ?? board.x + board.width / 2, cy = at?.y ?? board.y + board.height / 2;
+  const rect = createRect(Math.round(cx - width / 2), Math.round(cy - height / 2), width, height, { fill: '#ffffff', stroke: null, strokeWidth: 0, fillImage });
+  rect.name = image.name || 'Image';
+  addShape(rect);
+  statusText.value = `Placed ${rect.name}`;
+  return true;
+}
+
+/** Set how the image fills its shape: cover (crop), contain (letterbox) or stretch. */
+export function setImageFit(fit) {
+  if (!['cover', 'contain', 'stretch'].includes(fit)) return false;
+  const ids = selection.peek().filter((id) => findShape(doc.peek(), id)?.shape.style?.fillImage);
+  if (!ids.length) { statusText.value = 'Image fit: select an image'; return false; }
+  transact('Image fit', (draft) => {
+    for (const id of ids) { const found = findShape(draft, id); if (found) found.shape.style = { ...found.shape.style, fillImage: { ...found.shape.style.fillImage, fit } }; }
+  });
+  return true;
 }

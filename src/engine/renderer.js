@@ -61,6 +61,7 @@ export class SvgRenderer {
     this.overlayRoot = el('g', { class: 'overlay' });  // screen-space chrome
     this.defs = el('defs');
     this.gradientNodes = new Map();
+    this.imageNodes = new Map();
     this.clipNodes = new Map();
     this.markerNodes = new Map(); // shape id -> markers in <defs>
     this._isoIds = null;
@@ -251,7 +252,7 @@ export class SvgRenderer {
     const s = shape.style;
     const gradientId = `vectorize-gradient-${String(shape.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
     return {
-      fill: s.fillGradient ? `url(#${gradientId})` : (s.fill || 'none'),
+      fill: s.fillImage ? `url(#vectorize-image-${String(shape.id).replace(/[^a-zA-Z0-9_-]/g, '_')})` : s.fillGradient ? `url(#${gradientId})` : (s.fill || 'none'),
       stroke: s.stroke || 'none',
       'stroke-width': s.stroke ? fmt(s.strokeWidth) : '0',
       opacity: fmt(s.opacity),
@@ -266,6 +267,26 @@ export class SvgRenderer {
       'fill-rule': shape.kind === 'compound' ? 'evenodd' : 'nonzero',
       style: (s.blendMode && s.blendMode !== 'normal' ? `mix-blend-mode:${s.blendMode};` : '') + filterCss(s),
     };
+  }
+
+  #syncImage(shape) {
+    const image = shape.style?.fillImage;
+    const existing = this.imageNodes.get(shape.id);
+    if (!image) { existing?.remove(); this.imageNodes.delete(shape.id); return; }
+    const id = `vectorize-image-${String(shape.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+    let pattern = existing;
+    if (!pattern) {
+      pattern = el('pattern', { id, patternUnits: 'objectBoundingBox', width: 1, height: 1 });
+      this.imageNodes.set(shape.id, pattern);
+      this.defs.append(pattern);
+    }
+    pattern.setAttribute('viewBox', `0 0 ${image.width} ${image.height}`);
+    pattern.setAttribute('preserveAspectRatio', image.fit === 'stretch' ? 'none' : image.fit === 'contain' ? 'xMidYMid meet' : 'xMidYMid slice');
+    let node = pattern.firstChild;
+    if (!node) { node = el('image', {}); pattern.append(node); }
+    node.setAttribute('width', image.width);
+    node.setAttribute('height', image.height);
+    if (node.getAttribute('href') !== image.href) node.setAttribute('href', image.href);
   }
 
   #syncGradient(shape) {
@@ -440,6 +461,7 @@ export class SvgRenderer {
 
     // Build a signature; skip setAttribute work when nothing changed.
     this.#syncGradient(shape);
+    this.#syncImage(shape);
     const dimmed = Boolean(this._isoIds) && !this._isoIds.has(shape.id);
     const geo = this.#geometryAttrs(shape);
     const paint = this.#paintAttrs(shape);
@@ -635,6 +657,9 @@ export class SvgRenderer {
   #pruneNodes(liveIds) {
     for (const [id, gradient] of this.gradientNodes) {
       if (!liveIds.has(id)) { gradient.remove(); this.gradientNodes.delete(id); }
+    }
+    for (const [id, pattern] of this.imageNodes) {
+      if (!liveIds.has(id)) { pattern.remove(); this.imageNodes.delete(id); }
     }
     for (const [id, markers] of this.markerNodes) {
       if (!liveIds.has(id)) { markers.forEach((m) => m.remove()); this.markerNodes.delete(id); }

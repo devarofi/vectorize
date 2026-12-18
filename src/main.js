@@ -339,6 +339,7 @@ function renderEditor() {
         </aside>        </aside>
         <input id="open-document-input" type="file" accept=".json,.vectorize.json,application/json" hidden />
         <input id="open-svg-input" type="file" accept=".svg,image/svg+xml" hidden />
+        <input id="place-image-input" type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/avif" hidden />
         <section class="canvas-area" aria-label="Drawing canvas">
           <div class="canvas-meta doc-tabs" role="tablist" aria-label="Open documents">
             <div class="doc-tab active" role="tab" aria-selected="true"><span class="document-name">Untitled <span class="unsaved-dot" title="Unsaved changes"></span></span><span class="doc-tab-mode">@ <span id="zoom-label">100%</span> (RGB/Preview)</span></div>
@@ -702,9 +703,9 @@ function renderEditor() {
   }
 
   const menuItems = {
-    File: [['New', 'new'], ['Open JSON…', 'open'], ['Import SVG…', 'open-svg'], ['Save JSON', 'save'], ['Export SVG', 'svg'], ['Export PNG (1×)', 'png']],
+    File: [['New', 'new'], ['Open JSON…', 'open'], ['Import SVG…', 'open-svg'], ['Place image…', 'place-image'], ['Place image into selection…', 'place-image-into'], ['Save JSON', 'save'], ['Export SVG', 'svg'], ['Export PNG (1×)', 'png']],
     Edit: [['Undo', 'undo'], ['Redo', 'redo'], ['Cut', 'cut'], ['Copy', 'copy'], ['Paste', 'paste'], ['Paste in front', 'paste-front'], ['Paste in back', 'paste-back'], ['Paste in place', 'paste-place'], ['Select all', 'select-all'], ['Deselect', 'deselect'], ['Duplicate', 'duplicate'], ['Delete', 'delete']],
-    Object: [['Group', 'group'], ['Ungroup', 'ungroup'], ['Average Anchors', 'average-both'], ['Average Horizontally', 'average-horizontal'], ['Average Vertically', 'average-vertical'], ['Expand', 'expand'], ['Outline stroke', 'outline-stroke'], ['Add shading', 'shade'], ['Add soft shading', 'soft-shade'], ['Add gradient shade', 'gradient-shade'], ['Add highlight', 'highlight'], ['Add fur', 'add-fur'], ['Roughen', 'roughen'], ['Make blend', 'make-blend'], ['Draw inside', 'draw-inside'], ['Bring to front', 'front'], ['Bring forward', 'forward'], ['Send backward', 'backward'], ['Send to back', 'back'], ['Hide', 'hide'], ['Show all', 'show-all'], ['Rotate 90°', 'rotate-90'], ['Flip horizontal', 'flip-horizontal'], ['Flip vertical', 'flip-vertical'], ['Align left', 'align-left'], ['Center horizontally', 'align-center-x'], ['Align right', 'align-right'], ['Align top', 'align-top'], ['Center vertically', 'align-center-y'], ['Align bottom', 'align-bottom'], ['Distribute horizontally', 'distribute-x'], ['Distribute vertically', 'distribute-y']],
+    Object: [['Group', 'group'], ['Ungroup', 'ungroup'], ['Average Anchors', 'average-both'], ['Average Horizontally', 'average-horizontal'], ['Average Vertically', 'average-vertical'], ['Expand', 'expand'], ['Outline stroke', 'outline-stroke'], ['Add shading', 'shade'], ['Add soft shading', 'soft-shade'], ['Add gradient shade', 'gradient-shade'], ['Add highlight', 'highlight'], ['Add fur', 'add-fur'], ['Image fit: Cover', 'image-fit-cover'], ['Image fit: Contain', 'image-fit-contain'], ['Image fit: Stretch', 'image-fit-stretch'], ['Roughen', 'roughen'], ['Make blend', 'make-blend'], ['Draw inside', 'draw-inside'], ['Bring to front', 'front'], ['Bring forward', 'forward'], ['Send backward', 'backward'], ['Send to back', 'back'], ['Hide', 'hide'], ['Show all', 'show-all'], ['Rotate 90°', 'rotate-90'], ['Flip horizontal', 'flip-horizontal'], ['Flip vertical', 'flip-vertical'], ['Align left', 'align-left'], ['Center horizontally', 'align-center-x'], ['Align right', 'align-right'], ['Align top', 'align-top'], ['Center vertically', 'align-center-y'], ['Align bottom', 'align-bottom'], ['Distribute horizontally', 'distribute-x'], ['Distribute vertically', 'distribute-y']],
     Type: [['Create text', 'unsupported-type']],
     Select: [['Select all', 'select-all'], ['Deselect', 'deselect'], ['---1', '---'], ['Same Fill', 'select-same-fill'], ['Same Stroke', 'select-same-stroke'], ['Same Opacity', 'select-same-opacity'], ['Inverse', 'select-inverse'], ['---2', '---'], ['Next Object Above', 'select-next-object'], ['Previous Object Below', 'select-previous-object']],
     Effect: [['Effects are not available for current geometry model', 'noop']],
@@ -720,6 +721,11 @@ function renderEditor() {
       case 'new': if (confirm('Create a new document? Unsaved changes will be lost.')) store.newDocument(); break;
       case 'open': document.querySelector('#open-document-input').click(); break;
       case 'open-svg': document.querySelector('#open-svg-input').click(); break;
+      case 'place-image': placeMode = 'new'; document.querySelector('#place-image-input').click(); break;
+      case 'place-image-into': placeMode = 'into'; document.querySelector('#place-image-input').click(); break;
+      case 'image-fit-cover': store.setImageFit('cover'); break;
+      case 'image-fit-contain': store.setImageFit('contain'); break;
+      case 'image-fit-stretch': store.setImageFit('stretch'); break;
       case 'save': downloadFile(`${doc.name || 'vectorize'}.vectorize.json`, JSON.stringify({ format: 'vectorize', version: 1, document: doc }, null, 2), 'application/json'); break;
       case 'svg': downloadFile(`${doc.name || 'vectorize'}.svg`, exportSvg(doc), 'image/svg+xml'); break;
       case 'png': exportPng(doc); break;
@@ -945,6 +951,39 @@ function renderEditor() {
     }
     event.target.value = '';
     scheduleRender();
+  });
+  const readImageFile = (file) => new Promise((resolve, reject) => {
+    if (!/^image\/(png|jpe?g|gif|webp|avif)$/.test(file.type)) { reject(new Error('Unsupported image type')); return; }
+    if (file.size > 15_000_000) { reject(new Error('Image is larger than 15 MB')); return; }
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read the file'));
+    reader.onload = () => {
+      const href = String(reader.result);
+      const probe = new Image();
+      probe.onerror = () => reject(new Error('Not a valid image'));
+      probe.onload = () => resolve({ href, width: probe.naturalWidth, height: probe.naturalHeight, name: file.name.replace(/\.[^.]+$/, '') });
+      probe.src = href;
+    };
+    reader.readAsDataURL(file);
+  });
+  const placeFile = async (file, mode, at = null) => {
+    try { store.placeImage(await readImageFile(file), { intoSelection: mode === 'into', at }); } catch (error) { alert(`Could not place image: ${error.message}`); }
+    scheduleRender();
+  };
+  document.querySelector('#place-image-input').addEventListener('change', async (event) => {
+    const file = event.target.files?.[0];
+    if (file) await placeFile(file, placeMode);
+    event.target.value = '';
+  });
+  const canvasHost = document.querySelector('#editor-canvas');
+  canvasHost.addEventListener('dragover', (event) => { if ([...(event.dataTransfer?.types || [])].includes('Files')) event.preventDefault(); });
+  canvasHost.addEventListener('drop', async (event) => {
+    const file = [...(event.dataTransfer?.files || [])].find((f) => f.type.startsWith('image/'));
+    if (!file) return;
+    event.preventDefault();
+    const vp = store.viewport.peek();
+    const rect = canvasHost.getBoundingClientRect();
+    await placeFile(file, 'new', { x: (event.clientX - rect.left - vp.x) / vp.scale, y: (event.clientY - rect.top - vp.y) / vp.scale });
   });
   document.querySelector('#open-svg-input').addEventListener('change', async (event) => {
     const file = event.target.files?.[0];
@@ -1965,6 +2004,8 @@ function starPoints(cx, cy, outer, inner, count) {
     return { x: cx + Math.cos(angle) * radius, y: cy + Math.sin(angle) * radius };
   });
 }
+let placeMode = 'new';
+
 function roughSettings() {
   return {
     size: Number(document.querySelector('#rough-size').value) || 0,
