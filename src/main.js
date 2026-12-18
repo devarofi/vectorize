@@ -49,6 +49,7 @@ const app = document.querySelector('#app');
 let renderer;
 let interactions;
 let autosaveRestoreChecked = false;
+let autosaveRecoveryRestored = false;
 let navigatorDocumentSnapshot = null;
 let resizeObserver;
 let renderQueued = false;
@@ -338,6 +339,7 @@ function renderEditor() {
     autosaveRestoreChecked = true;
     const recovery = loadAutosave();
     if (recovery && confirm('A recovery snapshot from ' + new Date(recovery.savedAt).toLocaleString() + ' is available. Restore it?')) {
+      autosaveRecoveryRestored = true;
       try { store.replaceDocument(recovery.document); store.statusText.value = 'Recovered autosaved document'; }
       catch { clearAutosave(); alert('The recovery snapshot was invalid and has been discarded.'); }
     }
@@ -2472,6 +2474,7 @@ function restoreDocumentTabsFromStorage() {
     documentTabSequence = Math.max(documentTabSequence, ...documentTabs.map((tab) => Number(tab.id.split('-').at(-1)) + 1 || 1));
     activeDocumentTabId = documentTabs.some((tab) => tab.id === saved.activeId) ? saved.activeId : documentTabs[0].id;
     const active = documentTabs.find((tab) => tab.id === activeDocumentTabId);
+    if (autosaveRecoveryRestored) { active.session = store.captureDocumentSession(); active.savedSnapshot = null; active.dirty = true; }
     store.restoreDocumentSession(active.session);
     active.session = store.captureDocumentSession();
     active.lastDocument = store.doc.peek();
