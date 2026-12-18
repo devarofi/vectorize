@@ -6,6 +6,7 @@
  * in reactive state; the engine renders them; the exporter serialises them.
  */
 
+import { validPattern } from './patterns.js';
 import { validGuides } from './guides.js';
 import { nextId } from './id.js';
 import { validEffects } from './effects.js';
@@ -35,6 +36,7 @@ export const DEFAULT_STYLE = Object.freeze({
  * @property {string|null} [strokeDasharray]
  * @property {'normal'|'multiply'|'screen'|'overlay'|'darken'|'lighten'|'color-dodge'|'color-burn'|'difference'|'exclusion'} [blendMode]
  * @property {{type:'linear'|'radial',angle:number,stops:{offset:number,color:string,opacity:number}[]}|null} [fillGradient]
+ * @property {{type:string,size:number,color:string,background?:string|null,angle?:number,thickness?:number}|null} [fillPattern] procedural pattern fill
  * @property {{href:string,width:number,height:number,fit?:'cover'|'contain'|'stretch'}|null} [fillImage] embedded raster fill (data URL)
  *
  * @typedef {Object} Shape
@@ -544,6 +546,7 @@ export function validateDocument(value) {
     if (image != null && (typeof image.href !== 'string' || !/^data:image\/(png|jpe?g|gif|webp|svg\+xml|avif);base64,[A-Za-z0-9+/=]+$/.test(image.href) ||
         image.href.length > 25_000_000 || !finite(image.width) || !finite(image.height) || image.width <= 0 || image.height <= 0 ||
         !['cover', 'contain', 'stretch'].includes(image.fit || 'cover'))) throw new TypeError('Invalid image fill');
+    if (style.fillPattern != null && !validPattern(style.fillPattern)) throw new TypeError('Invalid pattern fill');
     const g = node.geometry;
     if (gradient != null && [gradient.from, gradient.to].some((p) => p != null && (!finite(p.x) || !finite(p.y)))) throw new TypeError('Invalid gradient appearance');
     if (g.widths != null && (!Array.isArray(g.widths) || g.widths.some((s) => !s || !finite(s.t) || !finite(s.width) || s.width < 0))) throw new TypeError('Invalid stroke width profile');

@@ -97,5 +97,24 @@ export function mountLibraryPanels({ store, host, onChange }) {
   rc.querySelector('#guide-rule').addEventListener('change', renderRecolor);
   renderRecolor();
 
+  // ---- Patterns -------------------------------------------------------
+  const pt = section(host, 'patterns-panel', 'Patterns', 'Fill the selection',
+    `<div class="library-grid" id="pattern-presets">${['dots', 'stripes', 'grid', 'checker', 'crosshatch'].map((t) => `<button type="button" class="library-item" data-pattern="${t}"><span class="library-thumb pattern-thumb">${t}</span></button>`).join('')}</div>
+     <div class="transform-grid fur-grid"><label class="property-field"><span>Size</span><input id="pattern-size" type="number" min="2" max="500" value="14" /></label>
+     <label class="property-field"><span>Angle</span><input id="pattern-angle" type="number" min="-180" max="180" value="0" /></label>
+     <label class="property-field"><span>Weight</span><input id="pattern-weight" type="number" min="0.05" max="1" step="0.05" value="0.3" /></label>
+     <label class="property-field"><span>Ink</span><input id="pattern-color" type="color" value="#1f2937" /></label>
+     <label class="property-field"><span>Paper</span><input id="pattern-bg" type="color" value="#ffffff" /></label></div>
+     <div class="property-row"><button type="button" class="ui-button" id="pattern-remove">Remove pattern</button></div>`);
+  pt.addEventListener('click', (event) => {
+    const preset = event.target.closest('[data-pattern]');
+    if (preset) {
+      store.setPatternFill({ type: preset.dataset.pattern, size: Number(pt.querySelector('#pattern-size').value), angle: Number(pt.querySelector('#pattern-angle').value),
+        thickness: Number(pt.querySelector('#pattern-weight').value), color: pt.querySelector('#pattern-color').value, background: pt.querySelector('#pattern-bg').value });
+      onChange();
+    }
+    if (event.target.id === 'pattern-remove') { store.setPatternFill(null); onChange(); }
+  });
+
   return { refreshRecolor: renderRecolor, section: (id, title, hint, body) => section(host, id, title, hint, body), esc };
 }

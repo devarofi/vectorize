@@ -13,6 +13,7 @@
  *  - Derived values use computed(); list rendering uses listOf()+loop().
  */
 
+import { normalizePattern } from '../core/patterns.js';
 import { stateOf, computed, batch } from '@daevsoft/jetz';
 import {
   createDocument,
@@ -2832,6 +2833,23 @@ export function setImageFit(fit) {
   if (!ids.length) { statusText.value = 'Image fit: select an image'; return false; }
   transact('Image fit', (draft) => {
     for (const id of ids) { const found = findShape(draft, id); if (found) found.shape.style = { ...found.shape.style, fillImage: { ...found.shape.style.fillImage, fit } }; }
+  });
+  return true;
+}
+
+/** Apply (or with null remove) a procedural pattern fill on the selection. */
+export function setPatternFill(spec) {
+  const ids = selection.peek().filter((id) => { const f = findShape(doc.peek(), id); return f && f.shape.kind !== 'group'; });
+  if (!ids.length) { statusText.value = 'Pattern: select a shape'; return false; }
+  const value = spec ? normalizePattern(spec) : null;
+  transact(value ? 'Pattern fill' : 'Remove pattern', (draft) => {
+    for (const id of ids) {
+      const found = findShape(draft, id);
+      if (!found) continue;
+      const style = { ...found.shape.style };
+      if (value) { style.fillPattern = value; delete style.fillImage; } else delete style.fillPattern;
+      found.shape.style = style;
+    }
   });
   return true;
 }

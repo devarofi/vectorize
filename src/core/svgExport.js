@@ -7,6 +7,7 @@
  * compound paths serialize with the export-wide even-odd fill rule.
  */
 
+import { patternMarkup } from './patterns.js';
 import { renderableShape } from './freeform.js';
 import { arrowheadsOf, arrowMarkerMarkup } from './arrowheads.js';
 import { escapeHtml } from '../utils/html.js';
@@ -40,6 +41,8 @@ export function exportSvg(doc, frame = doc.artboards?.[0] || { x: 0, y: 0, width
     const par = im.fit === 'stretch' ? 'none' : im.fit === 'contain' ? 'xMidYMid meet' : 'xMidYMid slice';
     return `<pattern id="${imageId(shape)}" patternUnits="objectBoundingBox" width="1" height="1" viewBox="0 0 ${im.width} ${im.height}" preserveAspectRatio="${par}"><image href="${escapeHtml(im.href)}" width="${im.width}" height="${im.height}"/></pattern>`;
   }).join('');
+  const patternId = (shape) => `vectorize-pattern-${String(shape.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+  const patternDefs = shapes.filter((shape) => shape.style?.fillPattern).map((shape) => patternMarkup(patternId(shape), shape.style.fillPattern)).join('');
   const renderNode = (rawNode) => {
     const node = renderableShape(rawNode);
     if (!node.visible) return '';
@@ -64,7 +67,7 @@ export function exportSvg(doc, frame = doc.artboards?.[0] || { x: 0, y: 0, width
       return `<g id="${id}" aria-label="${label}"${groupAttrs}>${children.map(renderNode).join('')}</g>`;
     }
     const s = node.style || {};
-    const fill = s.fillImage ? `url(#${imageId(node)})` : s.fillGradient ? `url(#${gradientId(node)})` : (s.fill || 'none');
+    const fill = s.fillImage ? `url(#${imageId(node)})` : s.fillPattern ? `url(#${patternId(node)})` : s.fillGradient ? `url(#${gradientId(node)})` : (s.fill || 'none');
     const paint = `fill="${escapeHtml(fill)}" stroke="${escapeHtml(s.stroke || 'none')}" stroke-width="${Number(s.strokeWidth) || 0}" stroke-linecap="${s.strokeLinecap || 'butt'}" stroke-linejoin="${s.strokeLinejoin || 'miter'}" stroke-miterlimit="${Number(s.strokeMiterLimit ?? 10)}" stroke-dasharray="${s.strokeDasharray || 'none'}" opacity="${Number.isFinite(s.opacity) ? s.opacity : 1}" style="mix-blend-mode:${s.blendMode || 'normal'};${filterCss(s)}"`;
     const g = node.geometry;
     // Inside/outside stroke: a doubled stroke kept to one side by a clip or mask.
@@ -139,5 +142,5 @@ export function exportSvg(doc, frame = doc.artboards?.[0] || { x: 0, y: 0, width
     return '';
   };
   const nodes = doc.layers.filter((layer) => layer.visible).flatMap((layer) => layer.shapes).map(renderNode).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${frame.width}" height="${frame.height}" viewBox="${frame.x} ${frame.y} ${frame.width} ${frame.height}"><defs>${defs}${imageDefs}</defs>${nodes}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${frame.width}" height="${frame.height}" viewBox="${frame.x} ${frame.y} ${frame.width} ${frame.height}"><defs>${defs}${imageDefs}${patternDefs}</defs>${nodes}</svg>`;
 }

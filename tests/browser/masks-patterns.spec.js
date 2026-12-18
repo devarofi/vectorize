@@ -23,3 +23,21 @@ test('opacity mask: gradient mask fades artwork in canvas and export; invert and
   expect(await editor(page, 'return store.doc.peek().layers[0].shapes.length;')).toBe(2);
   expect(errors).toEqual([]);
 });
+
+test('pattern fill renders, exports, validates and can be removed', async ({ page }) => {
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await open(page);
+  const id = await add(page, "model.createRect(100,100,200,200,{fill:'#fff'})");
+  await editor(page, "store.select(arg); store.setPatternFill({type:'stripes',size:10,color:'#ff0000',angle:45,background:'#ffffff'}); window.dispatchEvent(new Event('resize'));", [id]);
+  await page.mouse.move(700, 500);
+  await page.waitForTimeout(300);
+  await expect(page.locator('#editor-canvas defs pattern[id^="vectorize-pattern-"]')).toHaveCount(1);
+  await expect(page.locator(`#editor-canvas [data-id="${id}"]`)).toHaveAttribute('fill', /vectorize-pattern-/);
+  const svg = await editor(page, "const { exportSvg } = await import('/src/core/svgExport.js'); return exportSvg(store.doc.peek());");
+  expect(svg).toMatch(/<pattern id="vectorize-pattern-[^"]+"[^>]*rotate\(45\)/);
+  const removed = await editor(page, 'store.select(arg); return store.setPatternFill(null);', [id]); expect(removed).toBe(true); await editor(page, 'window.dispatchEvent(new Event("resize"));');
+  await page.mouse.move(720, 520);
+  await page.waitForTimeout(300);
+  await expect(page.locator('#editor-canvas defs pattern[id^="vectorize-pattern-"]')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

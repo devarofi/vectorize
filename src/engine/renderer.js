@@ -11,6 +11,7 @@
  *    the full geometry sync happens once when the gesture commits.
  */
 
+import { patternAttrs, patternInner } from '../core/patterns.js';
 import { artboardsOf, findShape, shapeBounds } from '../core/document.js';
 import { renderableShape, shapeToPath } from '../core/freeform.js';
 import { handleVisibleSet } from '../core/pathEditing.js';
@@ -62,6 +63,7 @@ export class SvgRenderer {
     this.defs = el('defs');
     this.gradientNodes = new Map();
     this.imageNodes = new Map();
+    this.patternNodes = new Map();
     this.clipNodes = new Map();
     this.markerNodes = new Map(); // shape id -> markers in <defs>
     this._isoIds = null;
@@ -255,7 +257,7 @@ export class SvgRenderer {
     const s = shape.style;
     const gradientId = `vectorize-gradient-${String(shape.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
     return {
-      fill: s.fillImage ? `url(#vectorize-image-${String(shape.id).replace(/[^a-zA-Z0-9_-]/g, '_')})` : s.fillGradient ? `url(#${gradientId})` : (s.fill || 'none'),
+      fill: s.fillImage ? `url(#vectorize-image-${String(shape.id).replace(/[^a-zA-Z0-9_-]/g, '_')})` : s.fillPattern ? `url(#vectorize-pattern-${String(shape.id).replace(/[^a-zA-Z0-9_-]/g, '_')})` : s.fillGradient ? `url(#${gradientId})` : (s.fill || 'none'),
       stroke: s.stroke || 'none',
       'stroke-width': s.stroke ? fmt(s.strokeWidth) : '0',
       opacity: fmt(s.opacity),
@@ -287,6 +289,21 @@ export class SvgRenderer {
       const d = g.axis === 'x' ? `M ${fmt(screen)} 0 V ${height}` : `M 0 ${fmt(screen)} H ${width}`;
       return el('path', { class: 'ruler-guide', d });
     }));
+  }
+
+  #syncPattern(shape) {
+    const spec = shape.style?.fillPattern;
+    const existing = this.patternNodes.get(shape.id);
+    if (!spec) { existing?.remove(); this.patternNodes.delete(shape.id); return; }
+    const id = `vectorize-pattern-${String(shape.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+    let node = existing;
+    if (!node) { node = el('pattern', { id }); this.patternNodes.set(shape.id, node); this.defs.append(node); }
+    const key = JSON.stringify(spec);
+    if (node.dataset.key === key) return;
+    node.dataset.key = key;
+    node.removeAttribute('patternTransform');
+    for (const [k, v] of Object.entries(patternAttrs(spec))) node.setAttribute(k, v);
+    node.innerHTML = patternInner(spec);
   }
 
   #syncImage(shape) {
@@ -484,6 +501,7 @@ export class SvgRenderer {
     // Build a signature; skip setAttribute work when nothing changed.
     this.#syncGradient(shape);
     this.#syncImage(shape);
+    this.#syncPattern(shape);
     const dimmed = Boolean(this._isoIds) && !this._isoIds.has(shape.id);
     const geo = this.#geometryAttrs(shape);
     const paint = this.#paintAttrs(shape);
@@ -679,6 +697,9 @@ export class SvgRenderer {
   #pruneNodes(liveIds) {
     for (const [id, gradient] of this.gradientNodes) {
       if (!liveIds.has(id)) { gradient.remove(); this.gradientNodes.delete(id); }
+    }
+    for (const [id, pattern] of this.patternNodes) {
+      if (!liveIds.has(id)) { pattern.remove(); this.patternNodes.delete(id); }
     }
     for (const [id, pattern] of this.imageNodes) {
       if (!liveIds.has(id)) { pattern.remove(); this.imageNodes.delete(id); }
