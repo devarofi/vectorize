@@ -292,3 +292,9 @@ Remaining parity gaps include full Illustrator Expand Appearance semantics, per-
 
 - Added per-selection pattern colour, tile size and angle controls for the existing dot/stripe/crosshatch/checker vector pattern fills. Values are document appearance data and export through SVG patterns.
 - Custom tile geometry, multi-object pattern authoring and pattern libraries remain outstanding.
+
+
+### Freeform gradient point editing (2026-12-18)
+
+- Added point-level colour, X/Y position and radius controls, plus add/remove point actions (2–8 points). Point positions/radii are normalized to the artwork bounds; each update is a single undoable appearance change.
+- Interpolation remains a layered radial-field approximation rather than a true native freeform mesh.

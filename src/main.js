@@ -84,6 +84,7 @@ function removeRenderListeners() {
 let lastLayerListHtml = '';
 let lastTaskbarHtml = '';
 let lastGradientStopsHtml = '';
+let lastFreeformPointsHtml = '';
 
 /* Open flyout entries of the current editor render (module scope so        */
 /* updatePanels can keep menu content in sync with the current tool).       */
@@ -493,7 +494,7 @@ function renderEditor() {
             <section class="panel-section selection-properties" id="gradient-properties">
               <div class="section-heading"><h3>Gradient</h3></div>
               <div class="gradient-preview" id="gradient-preview"></div>
-              <div id="gradient-stops"></div>
+              <div id="gradient-stops"></div><div id="freeform-gradient-points"></div>
               <div class="property-row"><label for="prop-gradient-type">Type</label><select id="prop-gradient-type" class="compact-select"><option value="solid">Solid</option><option value="linear">Linear</option><option value="radial">Radial</option><option value="freeform">Freeform</option><option value="mixed" disabled>Mixed</option></select></div>
               <div class="property-row"><label for="prop-gradient-angle">Angle</label><input id="prop-gradient-angle" class="compact-number" type="number" min="-360" max="360" step="1" value="0" /></div>
             </section>
@@ -2117,6 +2118,44 @@ function updatePanels() {
       <button type="button" class="mini-icon-button" data-stop-remove="${index}" title="Remove stop" aria-label="Remove stop ${index + 1}" ${stops.length <= 2 ? 'disabled' : ''}>×</button>
     </div>`).join('')}
     <button type="button" class="mini-icon-button" data-stop-add title="Add gradient stop">＋ Add stop</button>`;
+  const freeformHost = document.querySelector('#freeform-gradient-points');
+  const freeformPoints = gradientType === 'freeform' ? (firstGradient?.points || []) : [];
+  const freeformRowsHtml = freeformPoints.length ? `<div class="freeform-point-list">${freeformPoints.map((point, index) => `
+    <div class="freeform-point-row">
+      <span class="muted">Point ${index + 1}</span>
+      <input type="color" data-freeform-color="${index}" value="${escapeHtml(point.color)}" aria-label="Freeform point ${index + 1} colour" />
+      <input type="number" min="0" max="100" step="1" data-freeform-x="${index}" value="${Math.round(point.x * 100)}" aria-label="Freeform point ${index + 1} X percent" />
+      <input type="number" min="0" max="100" step="1" data-freeform-y="${index}" value="${Math.round(point.y * 100)}" aria-label="Freeform point ${index + 1} Y percent" />
+      <input type="number" min="1" max="100" step="1" data-freeform-radius="${index}" value="${Math.round(point.radius * 100)}" aria-label="Freeform point ${index + 1} radius percent" />
+      <button type="button" class="mini-icon-button" data-freeform-remove="${index}" title="Remove point" ${freeformPoints.length <= 2 ? 'disabled' : ''}>×</button>
+    </div>`).join('')}
+    <button type="button" class="mini-icon-button" data-freeform-add ${freeformPoints.length >= 8 ? 'disabled' : ''}>＋ Add point</button></div>` : '';
+  if (freeformRowsHtml !== lastFreeformPointsHtml) {
+    lastFreeformPointsHtml = freeformRowsHtml;
+    freeformHost.innerHTML = freeformRowsHtml;
+    const updateFreeformPoints = () => {
+      const current = firstLeaf(store.getSelectedShapes()[0])?.style?.fillGradient;
+      if (current?.type !== 'freeform') return;
+      const next = current.points.map((point, index) => {
+        const read = (selector, fallback) => { const value = freeformHost.querySelector(selector)?.value; return value == null || value === '' ? fallback : Number(value); };
+        return { ...point, color: read(`[data-freeform-color="${index}"]`, point.color), x: read(`[data-freeform-x="${index}"]`, point.x * 100) / 100, y: read(`[data-freeform-y="${index}"]`, point.y * 100) / 100, radius: read(`[data-freeform-radius="${index}"]`, point.radius * 100) / 100 };
+      });
+      if (next.some((point) => !Number.isFinite(point.x) || !Number.isFinite(point.y) || !Number.isFinite(point.radius) || point.x < 0 || point.x > 1 || point.y < 0 || point.y > 1 || point.radius <= 0 || point.radius > 1)) return;
+      store.patchSelectedStyle({ fillGradient: { ...current, points: next } }); scheduleRender();
+    };
+    freeformHost.querySelectorAll('[data-freeform-color],[data-freeform-x],[data-freeform-y],[data-freeform-radius]').forEach((input) => input.addEventListener('change', updateFreeformPoints));
+    freeformHost.querySelectorAll('[data-freeform-remove]').forEach((button) => button.addEventListener('click', () => {
+      const current = firstLeaf(store.getSelectedShapes()[0])?.style?.fillGradient;
+      if (current?.type !== 'freeform' || current.points.length <= 2) return;
+      store.patchSelectedStyle({ fillGradient: { ...current, points: current.points.filter((_, index) => index !== Number(button.dataset.freeformRemove)) } }); scheduleRender();
+    }));
+    freeformHost.querySelectorAll('[data-freeform-add]').forEach((button) => button.addEventListener('click', () => {
+      const current = firstLeaf(store.getSelectedShapes()[0])?.style?.fillGradient;
+      if (current?.type !== 'freeform' || current.points.length >= 8) return;
+      const last = current.points.at(-1);
+      store.patchSelectedStyle({ fillGradient: { ...current, points: [...current.points, { x: .5, y: .5, radius: .55, color: last.color, opacity: 1 }] } }); scheduleRender();
+    }));
+  }
   if (stopRowsHtml !== lastGradientStopsHtml) {
     lastGradientStopsHtml = stopRowsHtml;
     gradientStopsHost.innerHTML = stopRowsHtml;

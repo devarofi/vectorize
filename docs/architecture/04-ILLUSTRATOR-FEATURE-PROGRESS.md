@@ -1144,3 +1144,6 @@ These slices are committed to `feat/illustrator-parity`. Automated tests remain 
 
 - [~] Pattern type, colour, tile size and angle are editable for selected artwork.
 - [ ] Custom tile geometry and pattern libraries remain outstanding.
+
+
+- [~] Freeform gradient points now support colour, X/Y position, radius and add/remove controls (2–8 points); the renderer blends layered radial fields, not a native mesh gradient.
