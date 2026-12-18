@@ -157,7 +157,7 @@ function renderUserBrushes() {
 }
 
 const GRAPHIC_STYLE_KEY = 'vectorize.graphic-styles.v1';
-const GRAPHIC_STYLE_FIELDS = ['fill', 'stroke', 'strokeWidth', 'opacity', 'strokeLinecap', 'strokeLinejoin', 'strokeMiterLimit', 'strokeDasharray', 'strokeAlign', 'blendMode', 'fillGradient', 'blur', 'shadow'];
+const GRAPHIC_STYLE_FIELDS = ['fill', 'stroke', 'strokeWidth', 'opacity', 'strokeLinecap', 'strokeLinejoin', 'strokeMiterLimit', 'strokeDasharray', 'strokeAlign', 'blendMode', 'fillGradient', 'fillPattern', 'opacityMask', 'blur', 'shadow'];
 function loadGraphicStyles() {
   try { const value = JSON.parse(localStorage.getItem(GRAPHIC_STYLE_KEY) || '[]'); return Array.isArray(value) ? value.filter((item) => item && typeof item.name === 'string' && item.style && typeof item.style === 'object').slice(0, 100) : []; }
   catch { return []; }
@@ -399,7 +399,7 @@ function renderEditor() {
         <input id="place-image-input" type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/avif" hidden />
         <section class="canvas-area" aria-label="Drawing canvas">
           <div class="canvas-meta doc-tabs" role="tablist" aria-label="Open documents">
-            <div class="doc-tab active" role="tab" aria-selected="true"><span class="document-name">Untitled <span class="unsaved-dot" title="Unsaved changes"></span></span><span class="doc-tab-mode">@ <span id="zoom-label">100%</span> (RGB/Preview)</span></div>
+            <div class="doc-tab active" role="tab" aria-selected="true"><span class="document-name">Untitled <span class="unsaved-dot" title="Unsaved changes"></span></span><span class="doc-tab-mode">@ <span id="zoom-label">100%</span> <span id="document-colour-mode">(RGB/Preview)</span></span></div>
           </div>
           <div class="canvas-wrap"><svg id="editor-canvas" role="img" aria-label="Vector artwork canvas"></svg></div>
           <footer class="statusbar"><span class="status-artboard" id="artboard-size">Artboard 1280 × 800</span><span id="status-text">Ready</span><span id="object-count">0 objects</span></footer>
@@ -815,7 +815,7 @@ function renderEditor() {
     Select: [['Select all', 'select-all'], ['Deselect', 'deselect'], ['---1', '---'], ['Same Fill', 'select-same-fill'], ['Same Stroke', 'select-same-stroke'], ['Same Opacity', 'select-same-opacity'], ['Inverse', 'select-inverse'], ['---2', '---'], ['Next Object Above', 'select-next-object'], ['Previous Object Below', 'select-previous-object']],
     Effect: [['Effects are not available for current geometry model', 'noop']],
     // A '---*' command paints a separator instead of an item.
-    View: [['Fit artboard', 'fit'], ['Zoom in', 'zoom-in'], ['Zoom out', 'zoom-out'], ['---1', '---'], ['Preview', 'view-preview'], ['Outline', 'view-outline'], ['Pixel Preview', 'view-pixel'], ['---2', '---'], ['Show Rulers', 'toggle-rulers'], ['Show Guides', 'toggle-guides'], ['Lock Guides', 'lock-guides'], ['Make Guides from Selection', 'make-guides'], ['Clear Guides', 'clear-guides'], ['---g', '---'], ['Show Grid', 'show-grid'], ['Set Grid Spacing…', 'grid-spacing'], ['Snap to Grid', 'snap-grid'], ['Snap to objects', 'snap-objects'], ['High-contrast chrome', 'contrast-cycle'], ['Artboard background…', 'artboard-background']],
+    View: [['Fit artboard', 'fit'], ['Zoom in', 'zoom-in'], ['Zoom out', 'zoom-out'], ['---1', '---'], ['Preview', 'view-preview'], ['Outline', 'view-outline'], ['Pixel Preview', 'view-pixel'], ['CMYK Soft Proof (approx.)', 'toggle-cmyk-proof'], ['---2', '---'], ['Show Rulers', 'toggle-rulers'], ['Show Guides', 'toggle-guides'], ['Lock Guides', 'lock-guides'], ['Make Guides from Selection', 'make-guides'], ['Clear Guides', 'clear-guides'], ['---g', '---'], ['Show Grid', 'show-grid'], ['Set Grid Spacing…', 'grid-spacing'], ['Snap to Grid', 'snap-grid'], ['Snap to objects', 'snap-objects'], ['High-contrast chrome', 'contrast-cycle'], ['Artboard background…', 'artboard-background']],
     Window: [['Properties panel', 'panel-properties'], ['Layers panel', 'panel-layers'], ['Assets panel', 'panel-assets']],
     Help: [['Keyboard shortcuts', 'shortcuts'], ['Feature support', 'support']],
   };
@@ -916,6 +916,7 @@ function renderEditor() {
       case 'view-preview': store.setViewMode('preview'); break;
       case 'view-outline': store.setViewMode('outline'); break;
       case 'view-pixel': store.setViewMode('pixel'); break;
+      case 'toggle-cmyk-proof': store.toggleCmykSoftProof(); break;
       case 'show-grid':
         store.showGrid.value = !store.showGrid.peek();
         scheduleRender();
@@ -1570,6 +1571,8 @@ function updatePanels() {
   updateNavigatorAndInfo();
   document.querySelector('.document-name').firstChild.textContent = store.doc.peek().name || 'Untitled';
   document.querySelector('#artboard-size').textContent = `Artboard ${store.doc.peek().width} × ${store.doc.peek().height}`;
+  const colourModeLabel = document.querySelector('#document-colour-mode');
+  if (colourModeLabel) colourModeLabel.textContent = store.cmykSoftProof.peek() ? '(RGB document / CMYK proof approximation)' : '(RGB/Preview)';
   const layerList = document.querySelector('#layer-list');
   if (layerList) {
     const documentLayers = store.doc.peek().layers;

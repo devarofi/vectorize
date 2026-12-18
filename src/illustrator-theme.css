@@ -365,3 +365,7 @@ kbd { border-color: var(--ui-line); border-radius: 2px; color: var(--ui-text-dim
 .navigator-preview svg { display:block; max-width:100%; max-height:100%; }
 .navigator-preview .navigator-viewport { fill:rgba(20,115,230,.12); stroke:#1473e6; stroke-width:2; vector-effect:non-scaling-stroke; }
 .info-readout { padding:6px 7px; border:1px solid var(--ui-line-soft); color:var(--ui-text); background:var(--ui-bg-deep); font:11px ui-monospace,monospace; line-height:1.6; overflow-wrap:anywhere; }
+
+
+/* Generic CMYK proof approximation; not a colour-managed ICC transform. */
+#editor-canvas.view-cmyk-proof .scene { filter:saturate(.82) contrast(.97) hue-rotate(-2deg); }

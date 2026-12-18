@@ -135,6 +135,7 @@ export class SvgRenderer {
     const mode = this.store.viewMode?.peek?.() || 'preview';
     this.svg.classList.toggle('view-outline', mode === 'outline');
     this.svg.classList.toggle('view-pixel', mode === 'pixel');
+    this.svg.classList.toggle('view-cmyk-proof', !!this.store.cmykSoftProof?.peek?.());
 
     // Viewport transform: single group update, never re-renders children.
     this.sceneRoot.setAttribute(

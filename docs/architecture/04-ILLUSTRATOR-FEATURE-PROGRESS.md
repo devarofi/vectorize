@@ -1012,3 +1012,9 @@ These slices are committed to `feat/illustrator-parity`. Automated tests remain 
 - [x] Live SVG Navigator with viewport indicator and click-to-centre pan.
 - [x] Selection aggregate bounds readout in Info panel.
 - [~] Detailed pointer sampling, colour values and full artboard navigation remain outstanding.
+
+
+## Illustrator parity — CMYK preview
+
+- [~] Added a clearly labelled approximate CMYK soft-proof display toggle; source document remains RGB and export is unchanged.
+- [ ] ICC-profile conversion, document CMYK mode, gamut warning and colour-managed PDF export remain outstanding.

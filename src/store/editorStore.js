@@ -69,6 +69,9 @@ export const gridSize = stateOf(0); // 0 disables snapping
 export const showGrid = stateOf(false);
 /** Canvas display mode; independent of artwork and undo history. */
 export const viewMode = stateOf('preview');
+/** Approximate generic CMYK soft-proof display toggle; document data stays RGB. */
+export const cmykSoftProof = stateOf(false);
+export function toggleCmykSoftProof() { cmykSoftProof.value = !cmykSoftProof.peek(); statusText.value = cmykSoftProof.peek() ? 'CMYK soft proof (approximate RGB display transform)' : 'RGB preview'; return cmykSoftProof.peek(); }
 export function setViewMode(mode) {
   if (!['preview', 'outline', 'pixel'].includes(mode)) throw new TypeError('Invalid canvas view mode');
   viewMode.value = mode;

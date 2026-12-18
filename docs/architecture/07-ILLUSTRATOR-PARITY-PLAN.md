@@ -167,3 +167,9 @@ Remaining P0 work: image placement/embed model, ruler and guide interaction, gri
 - Added an Info readout for the current selection's aggregate X/Y/width/height bounds. These are read-only view panels; precise pointer-coordinate sampling and per-object colour/measurement readouts remain outstanding.
 
 - Navigator follow-up: the artwork thumbnail is regenerated only when the document snapshot changes; viewport movement updates only the viewport rectangle. Click coordinates are converted through the SVG screen matrix so letterboxed thumbnails centre accurately.
+
+
+### CMYK soft-proof display (2026-12-18)
+
+- Added a view-only CMYK proof approximation toggle. It leaves the source document and exported RGB colour values unchanged and labels the document tab accordingly.
+- The current display transform is a generic saturation/contrast approximation, not a device/profile-specific CMYK conversion or gamut warning. A real ICC-profile soft-proof engine remains outstanding.
