@@ -185,3 +185,6 @@ Remaining P0 work: image placement/embed model, ruler and guide interaction, gri
 
 - Added Object → Split into Grid for selected plain rectangles. Rows and columns are configurable (1–50 each, 400 cells maximum); the result is one editable group of independent rectangle cells and a single undo step.
 - Complex fills (gradient, image, pattern, opacity mask), non-rectangular geometry and per-cell gap/guide controls are intentionally rejected rather than silently changing appearance.
+
+- Follow-up correctness: applying a saved Graphic Style now clears incompatible prior fill modes unless the saved style explicitly includes them; solid custom swatches clear gradient/image/pattern fills. Recolor Artwork also hue-shifts pattern foreground/background colours.
+- Navigator artwork generation is deferred while the Assets page is hidden and refreshed when Assets opens; viewport-only updates continue to reuse the thumbnail.

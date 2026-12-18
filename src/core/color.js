@@ -30,5 +30,6 @@ export function recolorNode(node, degrees) {
   if (style.fill) style.fill = rotateHue(style.fill, degrees);
   if (style.stroke) style.stroke = rotateHue(style.stroke, degrees);
   if (style.fillGradient?.stops) style.fillGradient.stops.forEach((stop) => { stop.color = rotateHue(stop.color, degrees); });
+  if (style.fillPattern) { style.fillPattern.color = rotateHue(style.fillPattern.color, degrees); if (style.fillPattern.background) style.fillPattern.background = rotateHue(style.fillPattern.background, degrees); }
   if (node.kind === 'mesh' && Array.isArray(node.geometry?.colors)) node.geometry.colors = node.geometry.colors.map((color) => rotateHue(color, degrees));
 }

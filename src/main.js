@@ -1164,7 +1164,7 @@ function renderEditor() {
     if (apply) {
       const item = customSwatches[Number(apply.dataset.customSwatchUse)];
       if (!item) return;
-      if (store.selection.peek().length) store.patchSelectedStyle(withVisibleStroke({ [colorTarget]: item.color }));
+      if (store.selection.peek().length) store.patchSelectedStyle(withVisibleStroke({ [colorTarget]: item.color, fillGradient: null, fillImage: null, fillPattern: null }));
       else store.setCurrentStyle({ [colorTarget]: item.color });
       scheduleRender();
     } else if (remove) {
@@ -1234,7 +1234,7 @@ function renderEditor() {
   });
   document.querySelector('#graphic-style-list').addEventListener('click', (event) => {
     const apply = event.target.closest('[data-graphic-style-use]'), remove = event.target.closest('[data-graphic-style-delete]');
-    if (apply) { const item = graphicStyles[Number(apply.dataset.graphicStyleUse)]; if (!item) return; store.patchSelectedStyle(structuredClone(item.style)); scheduleRender(); }
+    if (apply) { const item = graphicStyles[Number(apply.dataset.graphicStyleUse)]; if (!item) return; store.patchSelectedStyle({ fillGradient: null, fillImage: null, fillPattern: null, opacityMask: null, ...structuredClone(item.style) }); scheduleRender(); }
     else if (remove) { const index = Number(remove.dataset.graphicStyleDelete); if (!Number.isInteger(index) || !graphicStyles[index]) return; graphicStyles = graphicStyles.filter((_, i) => i !== index); saveGraphicStyles(); renderGraphicStyles(); }
   });
   document.querySelector('#create-symbol').addEventListener('click', () => {
@@ -2254,7 +2254,8 @@ function roughSettings() {
 function updateNavigatorAndInfo() {
   const host = document.querySelector('#navigator-preview');
   const doc = store.doc.peek(), vp = store.viewport.peek();
-  if (host) {
+  const assetsPage = host?.closest('.inspector-page');
+  if (host && (!assetsPage || !assetsPage.hidden)) {
     if (navigatorDocumentSnapshot !== doc) { host.innerHTML = exportSvg(doc); navigatorDocumentSnapshot = doc; }
     const svg = host.querySelector('svg');
     if (svg) {
@@ -2301,6 +2302,7 @@ function switchPanel(name) {
   document.querySelectorAll('.inspector-scroll > .panel-section, .inspector-scroll > .inspector-page').forEach((panel) => {
     panel.hidden = name === 'properties' ? panel.id === 'panel-layers' || panel.id === 'panel-assets' : panel.id !== `panel-${name}`;
   });
+  if (name === 'assets') updateNavigatorAndInfo();
 }
 
 function renderNotFound() {
