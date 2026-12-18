@@ -581,6 +581,10 @@ function renderEditor() {
                 </div>
                 <div id="custom-swatch-list" class="custom-swatch-list"></div>
               </div>
+              <div class="panel-section export-screens-panel">
+                <div class="section-heading"><h3>Export for Screens</h3><span class="muted">All artboards</span></div>
+                <div class="property-row"><button type="button" class="ui-button" id="export-artboards-svg">Export SVGs</button><button type="button" class="ui-button" id="export-artboards-png">Export PNGs</button></div>
+              </div>
               <div class="panel-section navigator-panel">
                 <div class="section-heading"><h3>Navigator</h3><span class="muted">Click to centre</span></div>
                 <div id="navigator-preview" class="navigator-preview" aria-label="Document navigator"></div>
@@ -808,7 +812,7 @@ function renderEditor() {
   }
 
   const menuItems = {
-    File: [['New', 'new'], ['Open JSON…', 'open'], ['Import SVG…', 'open-svg'], ['Place image…', 'place-image'], ['Place image into selection…', 'place-image-into'], ['Save JSON', 'save'], ['Discard recovery snapshot', 'clear-recovery'], ['Export SVG', 'svg'], ['Export PNG (1×)', 'png'], ['Print / Save PDF…', 'print-pdf']],
+    File: [['New', 'new'], ['Open JSON…', 'open'], ['Import SVG…', 'open-svg'], ['Place image…', 'place-image'], ['Place image into selection…', 'place-image-into'], ['Save JSON', 'save'], ['Discard recovery snapshot', 'clear-recovery'], ['Export SVG', 'svg'], ['Export PNG (1×)', 'png'], ['Print / Save PDF…', 'print-pdf'], ['Export all artboards (SVG)', 'export-artboards-svg'], ['Export all artboards (PNG)', 'export-artboards-png']],
     Edit: [['Undo', 'undo'], ['Redo', 'redo'], ['Cut', 'cut'], ['Copy', 'copy'], ['Paste', 'paste'], ['Paste in front', 'paste-front'], ['Paste in back', 'paste-back'], ['Paste in place', 'paste-place'], ['Select all', 'select-all'], ['Deselect', 'deselect'], ['Duplicate', 'duplicate'], ['Delete', 'delete']],
     Object: [['Group', 'group'], ['Ungroup', 'ungroup'], ['Average Anchors', 'average-both'], ['Average Horizontally', 'average-horizontal'], ['Average Vertically', 'average-vertical'], ['Expand', 'expand'], ['Outline stroke', 'outline-stroke'], ['Add shading', 'shade'], ['Add soft shading', 'soft-shade'], ['Add gradient shade', 'gradient-shade'], ['Add highlight', 'highlight'], ['Add fur', 'add-fur'], ['Image fit: Cover', 'image-fit-cover'], ['Image fit: Contain', 'image-fit-contain'], ['Image fit: Stretch', 'image-fit-stretch'], ['Roughen', 'roughen'], ['Make blend', 'make-blend'], ['Draw inside', 'draw-inside'], ['Bring to front', 'front'], ['Bring forward', 'forward'], ['Send backward', 'backward'], ['Send to back', 'back'], ['Hide', 'hide'], ['Show all', 'show-all'], ['Rotate 90°', 'rotate-90'], ['Flip horizontal', 'flip-horizontal'], ['Flip vertical', 'flip-vertical'], ['Align left', 'align-left'], ['Center horizontally', 'align-center-x'], ['Align right', 'align-right'], ['Align top', 'align-top'], ['Center vertically', 'align-center-y'], ['Align bottom', 'align-bottom'], ['Distribute horizontally', 'distribute-x'], ['Distribute vertically', 'distribute-y']],
     Type: [['Create text', 'unsupported-type']],
@@ -836,6 +840,8 @@ function renderEditor() {
       case 'svg': downloadFile(`${doc.name || 'vectorize'}.svg`, exportSvg(doc), 'image/svg+xml'); break;
       case 'png': exportPng(doc); break;
       case 'print-pdf': printDocumentPdf(doc); break;
+      case 'export-artboards-svg': exportAllArtboardsSvg(doc); break;
+      case 'export-artboards-png': exportAllArtboardsPng(doc); break;
       case 'undo': store.undo(); break;
       case 'redo': store.redo(); break;
       case 'select-all': store.selectAll(); break;
@@ -1133,6 +1139,8 @@ function renderEditor() {
     scheduleRender();
   });
 
+  document.querySelector('#export-artboards-svg').addEventListener('click', () => exportAllArtboardsSvg(store.doc.peek()));
+  document.querySelector('#export-artboards-png').addEventListener('click', () => exportAllArtboardsPng(store.doc.peek()));
   renderCustomSwatches();
   document.querySelector('#add-custom-swatch').addEventListener('click', () => {
     const color = document.querySelector('#custom-swatch-color').value.toLowerCase();
@@ -2184,42 +2192,35 @@ function importSvgDocument(source, filename = 'Imported SVG') {
   return { document: documentModel, imported: countImported(layer.shapes), skipped };
 }
 
-function exportPng(doc) {
-  if (doc.width * doc.height > 64000000 || doc.width > 16384 || doc.height > 16384) {
-    alert('PNG export is limited to 64 megapixels and 16384 px per side.');
-    return;
-  }
-  const source = new Blob([exportSvg(doc)], { type: 'image/svg+xml;charset=utf-8' });
+function exportPng(doc, frame = null, filename = null) {
+  const output = frame || doc.artboards?.[0] || { x: 0, y: 0, width: doc.width, height: doc.height, name: 'Artboard 1' };
+  if (output.width * output.height > 64000000 || output.width > 16384 || output.height > 16384) { alert('PNG export is limited to 64 megapixels and 16384 px per side.'); return; }
+  const source = new Blob([exportSvg(doc, output)], { type: 'image/svg+xml;charset=utf-8' });
   const url = URL.createObjectURL(source);
   const releaseSource = () => URL.revokeObjectURL(url);
-  const fail = () => {
-    releaseSource();
-    alert('PNG export failed.');
-  };
+  const fail = () => { releaseSource(); alert('PNG export failed for ' + (output.name || 'artboard') + '.'); };
   const image = new Image();
   image.onload = () => {
     try {
-      const canvas = document.createElement('canvas');
-      canvas.width = doc.width;
-      canvas.height = doc.height;
-      const context = canvas.getContext('2d');
-      if (!context) { fail(); return; }
+      const canvas = document.createElement('canvas'); canvas.width = output.width; canvas.height = output.height;
+      const context = canvas.getContext('2d'); if (!context) { fail(); return; }
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      canvas.toBlob((blob) => {
-        if (!blob) { fail(); return; }
-        try {
-          downloadBlob(`${doc.name || 'vectorize'}.png`, blob);
-          releaseSource();
-        } catch {
-          fail();
-        }
-      }, 'image/png');
-    } catch {
-      fail();
-    }
+      canvas.toBlob((blob) => { if (!blob) { fail(); return; } try { downloadBlob(filename || `${doc.name || 'vectorize'}.png`, blob); releaseSource(); } catch { fail(); } }, 'image/png');
+    } catch { fail(); }
   };
-  image.onerror = fail;
-  image.src = url;
+  image.onerror = fail; image.src = url;
+}
+
+function artboardsForExport(doc) { return Array.isArray(doc.artboards) && doc.artboards.length ? doc.artboards : [{ id: 'artboard-1', name: 'Artboard 1', x: 0, y: 0, width: doc.width, height: doc.height }]; }
+function exportAllArtboardsSvg(doc) {
+  const boards = artboardsForExport(doc);
+  boards.forEach((board, index) => { const name = String(board.name || ('Artboard ' + (index + 1))).replace(/[^\\w .-]+/g, '_'); downloadFile(`${doc.name || 'vectorize'}-${name}.svg`, exportSvg(doc, board), 'image/svg+xml'); });
+  store.statusText.value = `Exported ${boards.length} artboard SVG(s)`;
+}
+function exportAllArtboardsPng(doc) {
+  const boards = artboardsForExport(doc);
+  boards.forEach((board, index) => { const name = String(board.name || ('Artboard ' + (index + 1))).replace(/[^\\w .-]+/g, '_'); exportPng(doc, board, `${doc.name || 'vectorize'}-${name}.png`); });
+  store.statusText.value = `Preparing ${boards.length} artboard PNG export(s)`;
 }
 function downloadBlob(filename, blob) {
   const url = URL.createObjectURL(blob);

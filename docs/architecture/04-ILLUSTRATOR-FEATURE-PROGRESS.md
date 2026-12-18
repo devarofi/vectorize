@@ -1018,3 +1018,9 @@ These slices are committed to `feat/illustrator-parity`. Automated tests remain 
 
 - [~] Added a clearly labelled approximate CMYK soft-proof display toggle; source document remains RGB and export is unchanged.
 - [ ] ICC-profile conversion, document CMYK mode, gamut warning and colour-managed PDF export remain outstanding.
+
+
+## Illustrator parity — Export for Screens (2026-12-18)
+
+- [x] Export every artboard as a separately named SVG or PNG using its own bounds.
+- [~] Export scale sets, asset slices, format presets and ZIP packaging remain outstanding.

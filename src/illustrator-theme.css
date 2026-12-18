@@ -369,3 +369,5 @@ kbd { border-color: var(--ui-line); border-radius: 2px; color: var(--ui-text-dim
 
 /* Generic CMYK proof approximation; not a colour-managed ICC transform. */
 #editor-canvas.view-cmyk-proof .scene { filter:saturate(.82) contrast(.97) hue-rotate(-2deg); }
+
+.export-screens-panel .property-row { display:flex; gap:6px; flex-wrap:wrap; }

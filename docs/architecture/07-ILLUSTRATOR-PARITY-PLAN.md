@@ -173,3 +173,9 @@ Remaining P0 work: image placement/embed model, ruler and guide interaction, gri
 
 - Added a view-only CMYK proof approximation toggle. It leaves the source document and exported RGB colour values unchanged and labels the document tab accordingly.
 - The current display transform is a generic saturation/contrast approximation, not a device/profile-specific CMYK conversion or gamut warning. A real ICC-profile soft-proof engine remains outstanding.
+
+
+### Export for Screens (2026-12-18)
+
+- Added multi-artboard SVG and PNG export actions. Each artboard is exported using its own bounds and a filename suffix derived from its artboard name; PNG retains the existing megapixel/dimension guard.
+- Browser multiple-download permissions may be required for documents with several artboards. Export profiles, scale multipliers, formats beyond SVG/PNG and ZIP packaging remain outstanding.
