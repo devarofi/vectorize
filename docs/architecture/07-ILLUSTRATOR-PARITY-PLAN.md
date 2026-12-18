@@ -83,12 +83,13 @@ The following work has landed on `feat/illustrator-parity`. This log records cod
 | Select Same / Inverse | Select Same Fill, Stroke and Opacity; Inverse selection; respects currently selectable objects (visible, unlocked, active isolation scope). Gradient fills compare by their full descriptor. | Implemented; tests pending |
 | Path Average / Expand | Average all anchors of selected path-like objects on both/horizontal/vertical axes; expand rectangle and ellipse primitives into editable paths. | Implemented; tests pending |
 
-Remaining P0 work: image placement/embed model, ruler and guide interaction, grid display/snap controls, and full path expansion semantics. P1–P5 remain to be implemented. Unit and browser tests will be added after feature implementation is complete, as requested.
+Remaining parity gaps include full Illustrator Expand Appearance semantics, per-artboard ruler origins, and advanced brush, distortion, colour-management and workspace features. Unit and browser tests will be added after feature implementation is complete, as requested.
 
 
 ### Additional implementation slices (2026-12-18)
 
-- Grid: added Show Grid, Set Grid Spacing, and Snap to Grid commands. Grid is rendered as a world-space SVG pattern clipped to the primary artboard; grid spacing is shared with the existing drawing snap engine. This does not yet provide ruler-origin control or drag-out guides.
+- Grid: added Show Grid, Set Grid Spacing, and Snap to Grid commands. Grid is rendered as a world-space SVG pattern clipped to the primary artboard; grid spacing is shared with the existing drawing snap engine.
+- Rulers/guides: added a configurable world-space ruler origin, with set/reset commands. Existing guides can now be dragged to reposition them and dropped back onto their ruler to delete; guide locking prevents edits. Guide movement is one undoable document transaction.
 - Selection: added Next Object Above and Previous Object Below using the currently selectable document stacking order.
 - Tests remain intentionally deferred until feature implementation is complete; no test/build execution is claimed.
 

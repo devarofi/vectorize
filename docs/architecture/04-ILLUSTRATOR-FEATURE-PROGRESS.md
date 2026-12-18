@@ -21,7 +21,7 @@
 - [x] Select all, Deselect, Duplicate, Delete
 - [x] Arrange to front/back and align selected objects
 - [x] View zoom in/out and fit artboard
-- [ ] Save As / Revert / autosave and recovery
+- [~] Browser-local autosave/recovery snapshot is implemented; Save As, Revert and named recovery history remain.
 - [ ] Document tabs and multi-document workspace
 - [ ] Unsaved state derived from document history
 - [ ] Preferences and keyboard shortcut editor
@@ -34,8 +34,8 @@
 - [ ] Multiple artboards and artboard navigation
 - [ ] Rulers, canvas guides, smart guides, grids
 - [ ] Canvas outline/bleed/safe-area display
-- [ ] Presentation and outline modes
-- [ ] Navigator/minimap panel
+- [~] Preview, Outline and Pixel Preview modes are implemented; presentation mode remains.
+- [x] Navigator/minimap panel with click-to-centre viewport navigation.
 
 ## 2. Left toolbar — tool inventory
 
@@ -1042,3 +1042,10 @@ These slices are committed to `feat/illustrator-parity`. Automated tests remain 
 
 - [x] Preferences can edit and persist Save, Undo, Redo, Command Palette, Rulers and Guides shortcuts.
 - [~] Tool hotkeys, shortcut conflict detection, reset-to-default UI and platform-aware modifier labels remain outstanding.
+
+
+## Illustrator parity — ruler origin and guide editing (2026-12-18)
+
+- [x] Set and reset the ruler origin in document coordinates; tick labels are offset from the configured origin without moving artwork or guides.
+- [x] Drag an existing guide to reposition it; drop it onto its matching ruler strip to delete it. Locked guides ignore pointer edits.
+- Guide movement/deletion uses the document transaction path, so each completed gesture is a single undoable change. Automated tests are intentionally deferred until the feature scope is complete.

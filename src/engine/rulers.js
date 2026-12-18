@@ -18,6 +18,29 @@ export class Rulers {
     for (const node of [this.h, this.v, this.corner]) { node.hidden = true; host.append(node); }
     this.h.addEventListener('pointerdown', (e) => this.#drag(e, 'y'));
     this.v.addEventListener('pointerdown', (e) => this.#drag(e, 'x'));
+    host.addEventListener('pointerdown', (e) => this.#moveGuide(e), true);
+  }
+
+  #moveGuide(event) {
+    const node = event.target?.closest?.('.ruler-guide[data-guide-id]');
+    if (!node || event.button !== 0 || this.store.lockGuides.peek()) return;
+    const id = node.getAttribute('data-guide-id');
+    const guide = this.store.documentGuides().find((item) => item.id === id);
+    if (!guide) return;
+    event.preventDefault(); event.stopPropagation();
+    const target = this.host; target.setPointerCapture?.(event.pointerId);
+    const rect = this.host.getBoundingClientRect();
+    const position = (e) => { const vp = this.store.viewport.peek(); return guide.axis === 'x' ? (e.clientX - rect.left - vp.x) / vp.scale : (e.clientY - rect.top - vp.y) / vp.scale; };
+    const move = (e) => { this.store.guidePreview.value = { id, axis: guide.axis, position: position(e) }; this.onChange(); };
+    const finish = (e, cancelled) => {
+      target.removeEventListener('pointermove', move); target.removeEventListener('pointerup', up); target.removeEventListener('pointercancel', cancel); target.releasePointerCapture?.(e.pointerId);
+      const x = e.clientX - rect.left, y = e.clientY - rect.top, onRuler = guide.axis === 'x' ? x < THICKNESS : y < THICKNESS;
+      this.store.guidePreview.value = null;
+      if (!cancelled) { if (onRuler) this.store.removeGuide(id); else this.store.moveGuide(id, position(e)); }
+      this.onChange();
+    };
+    const up = (e) => finish(e, false), cancel = (e) => finish(e, true);
+    target.addEventListener('pointermove', move); target.addEventListener('pointerup', up); target.addEventListener('pointercancel', cancel); move(event);
   }
 
   #drag(event, axis) {
@@ -65,7 +88,8 @@ export class Rulers {
     ctx.fillStyle = '#3a3a3a'; ctx.fillRect(0, 0, width, height);
     ctx.strokeStyle = '#8a8a8a'; ctx.fillStyle = '#cfcfcf'; ctx.font = '9px system-ui, sans-serif'; ctx.lineWidth = 1;
     const step = rulerStep(vp.scale), sub = step / 10;
-    const origin = axis === 'x' ? vp.x - THICKNESS : vp.y - THICKNESS;
+    const zero = this.store.rulerOrigin?.peek?.() ?? { x: 0, y: 0 };
+    const origin = axis === 'x' ? vp.x - THICKNESS + zero.x * vp.scale : vp.y - THICKNESS + zero.y * vp.scale;
     const length = axis === 'x' ? width : height;
     const first = Math.floor(-origin / vp.scale / sub) * sub;
     for (let value = first; value * vp.scale + origin <= length; value += sub) {
@@ -78,7 +102,8 @@ export class Rulers {
       if (axis === 'x') { ctx.moveTo(pos, THICKNESS); ctx.lineTo(pos, THICKNESS - size); } else { ctx.moveTo(THICKNESS, pos); ctx.lineTo(THICKNESS - size, pos); }
       ctx.stroke();
       if (major) {
-        const label = String(Math.round(value * 100) / 100);
+        const offset = axis === 'x' ? zero.x : zero.y;
+        const label = String(Math.round((value - offset) * 100) / 100);
         if (axis === 'x') ctx.fillText(label, pos + 3, 9);
         else { ctx.save(); ctx.translate(9, pos - 3); ctx.rotate(-Math.PI / 2); ctx.fillText(label, 0, 0); ctx.restore(); }
       }

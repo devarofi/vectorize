@@ -2898,6 +2898,15 @@ export function setImageFit(fit) {
 
 /** View state (not part of the artwork). */
 export const showRulers = stateOf(false);
+/** World-space coordinate displayed as zero on each ruler axis. */
+export const rulerOrigin = snapshotState({ x: 0, y: 0 });
+export function setRulerOrigin(x, y) {
+  const next = { x: Number(x), y: Number(y) };
+  if (!Number.isFinite(next.x) || !Number.isFinite(next.y) || Math.abs(next.x) > 1e6 || Math.abs(next.y) > 1e6) { statusText.value = 'Ruler origin must be finite and within ±1,000,000 units'; return false; }
+  rulerOrigin.value = { x: Math.round(next.x * 100) / 100, y: Math.round(next.y * 100) / 100 };
+  statusText.value = 'Ruler origin updated'; return true;
+}
+export function resetRulerOrigin() { rulerOrigin.value = { x: 0, y: 0 }; statusText.value = 'Ruler origin reset'; }
 export const showGuides = stateOf(true);
 export const lockGuides = stateOf(false);
 /** Guide being dragged out of a ruler or moved: `{ id|null, axis, position, remove? }`. */

@@ -291,7 +291,7 @@ export class SvgRenderer {
     this.guideRoot.replaceChildren(...all.map((g) => {
       const screen = g.axis === 'x' ? vp.x + g.position * vp.scale : vp.y + g.position * vp.scale;
       const d = g.axis === 'x' ? `M ${fmt(screen)} 0 V ${height}` : `M 0 ${fmt(screen)} H ${width}`;
-      return el('path', { class: 'ruler-guide', d });
+      return el('path', { class: 'ruler-guide', d, 'data-guide-id': g.id, 'pointer-events': 'stroke', 'stroke-width': 10 });
     }));
   }
 

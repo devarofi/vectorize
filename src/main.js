@@ -841,7 +841,7 @@ function renderEditor() {
     Select: [['Select all', 'select-all'], ['Deselect', 'deselect'], ['---1', '---'], ['Same Fill', 'select-same-fill'], ['Same Stroke', 'select-same-stroke'], ['Same Opacity', 'select-same-opacity'], ['Inverse', 'select-inverse'], ['---2', '---'], ['Next Object Above', 'select-next-object'], ['Previous Object Below', 'select-previous-object']],
     Effect: [['Effects are not available for current geometry model', 'noop']],
     // A '---*' command paints a separator instead of an item.
-    View: [['Fit artboard', 'fit'], ['Zoom in', 'zoom-in'], ['Zoom out', 'zoom-out'], ['---1', '---'], ['Preview', 'view-preview'], ['Outline', 'view-outline'], ['Pixel Preview', 'view-pixel'], ['CMYK Soft Proof (approx.)', 'toggle-cmyk-proof'], ['---2', '---'], ['Show Rulers', 'toggle-rulers'], ['Show Guides', 'toggle-guides'], ['Lock Guides', 'lock-guides'], ['Make Guides from Selection', 'make-guides'], ['Clear Guides', 'clear-guides'], ['---g', '---'], ['Show Grid', 'show-grid'], ['Set Grid Spacing…', 'grid-spacing'], ['Snap to Grid', 'snap-grid'], ['Snap to objects', 'snap-objects'], ['High-contrast chrome', 'contrast-cycle'], ['Artboard background…', 'artboard-background']],
+    View: [['Fit artboard', 'fit'], ['Zoom in', 'zoom-in'], ['Zoom out', 'zoom-out'], ['---1', '---'], ['Preview', 'view-preview'], ['Outline', 'view-outline'], ['Pixel Preview', 'view-pixel'], ['CMYK Soft Proof (approx.)', 'toggle-cmyk-proof'], ['---2', '---'], ['Show Rulers', 'toggle-rulers'], ['Set Ruler Origin…', 'ruler-origin'], ['Reset Ruler Origin', 'ruler-origin-reset'], ['Show Guides', 'toggle-guides'], ['Lock Guides', 'lock-guides'], ['Make Guides from Selection', 'make-guides'], ['Clear Guides', 'clear-guides'], ['---g', '---'], ['Show Grid', 'show-grid'], ['Set Grid Spacing…', 'grid-spacing'], ['Snap to Grid', 'snap-grid'], ['Snap to objects', 'snap-objects'], ['High-contrast chrome', 'contrast-cycle'], ['Artboard background…', 'artboard-background']],
     Window: [['Preferences…', 'preferences'], ['Properties panel', 'panel-properties'], ['Layers panel', 'panel-layers'], ['Assets panel', 'panel-assets']],
     Help: [['Keyboard shortcuts', 'shortcuts'], ['Feature support', 'support']],
   };
@@ -967,6 +967,13 @@ function renderEditor() {
       case 'zoom-out': store.zoom(0.8); break;
       case 'snap-objects': store.snapToObjects.value = !store.snapToObjects.peek(); store.statusText.value = store.snapToObjects.peek() ? 'Snap to objects on (hold Ctrl/Cmd to bypass)' : 'Snap to objects off (hold Ctrl/Cmd to snap)'; break;
       case 'toggle-rulers': store.toggleRulers(); break;
+      case 'ruler-origin': {
+        const origin = store.rulerOrigin.peek();
+        const answer = window.prompt('Ruler origin X, Y (document units):', origin.x + ', ' + origin.y);
+        if (answer !== null) { const values = answer.split(/[;,]/).map((part) => Number(part.trim())); if (values.length !== 2 || values.some((value) => !Number.isFinite(value))) alert('Enter two finite numbers separated by a comma.'); else store.setRulerOrigin(values[0], values[1]); }
+        break;
+      }
+      case 'ruler-origin-reset': store.resetRulerOrigin(); break;
       case 'toggle-guides': store.toggleGuides(); break;
       case 'lock-guides': store.toggleLockGuides(); break;
       case 'make-guides': store.guidesFromSelection(); break;
