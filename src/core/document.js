@@ -536,10 +536,15 @@ export function validateDocument(value) {
         !validEffects(style) ||
         (style.strokeDasharray != null && (typeof style.strokeDasharray !== 'string' || !/^[0-9. ]+$/.test(style.strokeDasharray)))) throw new TypeError('Invalid shape appearance');
     const gradient = style.fillGradient;
-    if (gradient != null && (!['linear', 'radial'].includes(gradient.type) || !finite(gradient.angle) ||
+    if (gradient != null && (!['linear', 'radial', 'freeform'].includes(gradient.type) || !finite(gradient.angle) ||
         !Array.isArray(gradient.stops) || gradient.stops.length < 2 ||
         gradient.stops.some((stop) => !stop || !finite(stop.offset) || stop.offset < 0 || stop.offset > 1 ||
-          !validColor(stop.color) || !finite(stop.opacity ?? 1) || (stop.opacity ?? 1) < 0 || (stop.opacity ?? 1) > 1))) throw new TypeError('Invalid gradient appearance');
+          !validColor(stop.color) || !finite(stop.opacity ?? 1) || (stop.opacity ?? 1) < 0 || (stop.opacity ?? 1) > 1) ||
+        (gradient.type === 'freeform' && (!Array.isArray(gradient.points) || gradient.points.length < 2 || gradient.points.length > 8 ||
+          gradient.points.some((point) => !point || !finite(point.x) || point.x < 0 || point.x > 1 || !finite(point.y) || point.y < 0 || point.y > 1 ||
+            !validColor(point.color) || !finite(point.opacity ?? 1) || (point.opacity ?? 1) < 0 || (point.opacity ?? 1) > 1 ||
+            !finite(point.radius) || point.radius <= 0 || point.radius > 1) ||
+          (gradient.background != null && !validColor(gradient.background))))) throw new TypeError('Invalid gradient appearance');
     const pattern = style.fillPattern;
     if (pattern != null && (!['dots', 'stripes', 'crosshatch', 'checker'].includes(pattern.type) || !validColor(pattern.color) || (pattern.background != null && !validColor(pattern.background)) || !finite(pattern.size) || pattern.size < 4 || pattern.size > 256 || !finite(pattern.angle ?? 45) || Math.abs(pattern.angle ?? 45) > 360)) throw new TypeError('Invalid pattern fill');
     const opacityMask = style.opacityMask;

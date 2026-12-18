@@ -358,13 +358,36 @@ export class SvgRenderer {
       this.gradientNodes.delete(shape.id);
       return;
     }
-    const tag = descriptor.type === 'radial' ? 'radialGradient' : 'linearGradient';
+    const tag = descriptor.type === 'freeform' ? 'pattern' : descriptor.type === 'radial' ? 'radialGradient' : 'linearGradient';
     let gradient = existing;
     if (!gradient || gradient.tagName !== tag) {
       gradient?.remove();
-      gradient = el(tag, { id, gradientUnits: 'objectBoundingBox' });
+      gradient = el(tag, tag === 'pattern' ? { id, patternUnits: 'objectBoundingBox', patternContentUnits: 'objectBoundingBox', width: 1, height: 1 } : { id, gradientUnits: 'objectBoundingBox' });
       this.gradientNodes.set(shape.id, gradient);
       this.defs.append(gradient);
+    }
+    if (descriptor.type === 'freeform') {
+      gradient.setAttribute('patternUnits', 'objectBoundingBox');
+      gradient.setAttribute('patternContentUnits', 'objectBoundingBox');
+      gradient.setAttribute('width', '1'); gradient.setAttribute('height', '1');
+      const defs = el('defs', {});
+      const circles = [];
+      const pointDefs = [];
+      (descriptor.points || []).forEach((point, index) => {
+        const pointId = id + '-point-' + index;
+        const radial = el('radialGradient', { id: pointId, gradientUnits: 'objectBoundingBox', cx: fmt(point.x, 6), cy: fmt(point.y, 6), r: fmt(point.radius, 6) });
+        radial.append(el('stop', { offset: '0', 'stop-color': point.color, 'stop-opacity': fmt(point.opacity ?? 1) }));
+        radial.append(el('stop', { offset: '1', 'stop-color': point.color, 'stop-opacity': '0' }));
+        pointDefs.push(radial);
+        circles.push(el('circle', { cx: fmt(point.x, 6), cy: fmt(point.y, 6), r: fmt(point.radius, 6), fill: 'url(#' + pointId + ')' }));
+      });
+      defs.replaceChildren(...pointDefs);
+      gradient.replaceChildren(
+        el('rect', { x: 0, y: 0, width: 1, height: 1, fill: descriptor.background || 'none' }),
+        defs,
+        ...circles,
+      );
+      return;
     }
     const { from, to } = descriptor;
     if (from && to) {

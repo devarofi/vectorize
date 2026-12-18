@@ -492,7 +492,7 @@ function renderEditor() {
               <div class="section-heading"><h3>Gradient</h3></div>
               <div class="gradient-preview" id="gradient-preview"></div>
               <div id="gradient-stops"></div>
-              <div class="property-row"><label for="prop-gradient-type">Type</label><select id="prop-gradient-type" class="compact-select"><option value="solid">Solid</option><option value="linear">Linear</option><option value="radial">Radial</option><option value="mixed" disabled>Mixed</option></select></div>
+              <div class="property-row"><label for="prop-gradient-type">Type</label><select id="prop-gradient-type" class="compact-select"><option value="solid">Solid</option><option value="linear">Linear</option><option value="radial">Radial</option><option value="freeform">Freeform</option><option value="mixed" disabled>Mixed</option></select></div>
               <div class="property-row"><label for="prop-gradient-angle">Angle</label><input id="prop-gradient-angle" class="compact-number" type="number" min="-360" max="360" step="1" value="0" /></div>
             </section>
 
@@ -1500,7 +1500,15 @@ function renderEditor() {
         { offset: 0, color: first?.style?.fill || '#4f8ef7', opacity: 1 },
         { offset: 1, color: '#ffffff', opacity: 1 },
       ];
-      store.patchSelectedStyle({ fillGradient: { type, angle: current?.angle || 0, stops } });
+      if (type === 'freeform') {
+        const base = first?.style?.fill || '#4f8ef7';
+        const light = '#ffffff', accent = '#f59e0b';
+        store.patchSelectedStyle({ fill: null, fillGradient: { type: 'freeform', angle: 0, background: base, stops: [{ offset: 0, color: base, opacity: 1 }, { offset: .5, color: light, opacity: 1 }, { offset: 1, color: accent, opacity: 1 }], points: [
+          { x: .22, y: .28, radius: .68, color: base, opacity: 1 },
+          { x: .78, y: .3, radius: .68, color: light, opacity: 1 },
+          { x: .52, y: .78, radius: .68, color: accent, opacity: .9 },
+        ] } });
+      } else store.patchSelectedStyle({ fillGradient: { type, angle: current?.angle || 0, stops } });
     }
     scheduleRender();
   });
@@ -2029,16 +2037,19 @@ function updatePanels() {
   gradientAngle.disabled = !hasSelection || gradientType === 'solid';
   if (document.activeElement !== gradientAngle) gradientAngle.value = String(firstGradient?.angle || 0);
   const gradientPreview = document.querySelector('#gradient-preview');
-  gradientPreview.style.background = gradientType === 'radial'
-    ? `radial-gradient(circle, ${firstGradient?.stops?.map((stop) => stop.color).join(', ') || '#4f8ef7, #ffffff'})`
-    : `linear-gradient(${firstGradient?.angle || 0}deg, ${firstGradient?.stops?.map((stop) => stop.color).join(', ') || '#4f8ef7, #ffffff'})`;
+  gradientPreview.style.background = gradientType === 'freeform'
+    ? (firstGradient?.points || []).map((point) => `radial-gradient(circle at ${point.x * 100}% ${point.y * 100}%, ${point.color} 0%, transparent ${point.radius * 100}%)`).join(', ') || '#fff'
+    : gradientType === 'radial'
+      ? `radial-gradient(circle, ${firstGradient?.stops?.map((stop) => stop.color).join(', ') || '#4f8ef7, #ffffff'})`
+      : `linear-gradient(${firstGradient?.angle || 0}deg, ${firstGradient?.stops?.map((stop) => stop.color).join(', ') || '#4f8ef7, #ffffff'})`;
   // Gradient stop editing: per-stop color and offset with add/remove.
   const gradientStopsHost = document.querySelector('#gradient-stops');
   const stops = firstGradient?.stops || [];
   const applyGradientStops = (nextStops) => {
     const current = firstLeaf(store.getSelectedShapes()[0])?.style?.fillGradient;
     if (!current) return;
-    store.patchSelectedStyle({ fillGradient: { ...current, stops: nextStops } });
+    const points = current.type === 'freeform' ? current.points.map((point, index) => ({ ...point, color: nextStops[index]?.color || point.color, opacity: nextStops[index]?.opacity ?? point.opacity })) : current.points;
+    store.patchSelectedStyle({ fillGradient: { ...current, stops: nextStops, ...(points ? { points } : {}) } });
     scheduleRender();
   };
   const updateGradientStops = () => {

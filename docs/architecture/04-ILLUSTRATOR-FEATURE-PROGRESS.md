@@ -1116,3 +1116,9 @@ These slices are committed to `feat/illustrator-parity`. Automated tests remain 
 
 
 - [x] Layer-level lock/unlock; locked layers remain visible and exportable but are excluded from selection and drawing targets.
+
+
+## Illustrator parity — Freeform Gradient
+
+- [~] Three-point radial-field gradient preset with editable point colours, validated document data, hue recolouring and SVG export.
+- [ ] Point insertion/removal/dragging and true mesh-gradient interpolation remain outstanding.

@@ -26,7 +26,7 @@ Object ▸ Transform / Arrange / Group / Lock / Expand / Path (Join, Average, Ou
 Legend: ✅ done · 🟡 partial · ❌ missing
 
 ### Toolbar — 100 % of Illustrator's tool *families* are present
-All 70 entries in `toolCatalog.js` are `ready` (selection, path, type, shapes, paint, transform/distort, symbols & graphs, navigation). Remaining tool-level gaps: Gradient Mesh editing is basic 🟡, Blend along spine is partial 🟡, Free-form Gradient ❌, Shaper gesture recognition is partial 🟡, Puppet Warp is single-pin only 🟡, Perspective Selection is basic 🟡.
+All 70 entries in `toolCatalog.js` are `ready` (selection, path, type, shapes, paint, transform/distort, symbols & graphs, navigation). Remaining tool-level gaps: Gradient Mesh editing is basic 🟡, Blend along spine is partial 🟡, Free-form Gradient is now an editable three-point radial blend 🟡, Shaper gesture recognition is partial 🟡, Puppet Warp is single-pin only 🟡, Perspective Selection is basic 🟡.
 
 ### Commands and panels
 | # | Capability | Status | Notes |
@@ -262,3 +262,9 @@ Remaining parity gaps include full Illustrator Expand Appearance semantics, per-
 
 
 - Layer locking follow-up: added a persistent document-level layer lock. Locked layers remain visible/exportable but cannot be selected or receive new artwork; locking the active layer moves the drawing target to the next available unlocked layer.
+
+
+### Freeform Gradient — multi-point fill (2026-12-18)
+
+- Added a Freeform gradient type with three independently coloured radial colour fields over a base colour. The gradient stop colour editor updates the corresponding point colours; the descriptor is validated, recolourable and exported as SVG pattern/gradient definitions.
+- Arbitrary point add/remove/drag controls and true mesh-gradient interpolation remain outstanding; this is a radial-field approximation rather than Illustrator's native freeform gradient engine.

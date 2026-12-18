@@ -22,6 +22,15 @@ export function exportSvg(doc, frame = doc.artboards?.[0] || { x: 0, y: 0, width
   const defs = shapes.filter((shape) => shape.style?.fillGradient).map((shape) => {
     const gradient = shape.style.fillGradient;
     const id = gradientId(shape);
+    if (gradient.type === 'freeform') {
+      const pointDefs = gradient.points.map((point, index) => {
+        const pid = id + '-point-' + index;
+        return '<radialGradient id="' + pid + '" gradientUnits="objectBoundingBox" cx="' + point.x + '" cy="' + point.y + '" r="' + point.radius + '"><stop offset="0" stop-color="' + escapeHtml(point.color) + '" stop-opacity="' + (point.opacity ?? 1) + '"/><stop offset="1" stop-color="' + escapeHtml(point.color) + '" stop-opacity="0"/></radialGradient>';
+      }).join('');
+      const circles = gradient.points.map((point, index) => '<circle cx="' + point.x + '" cy="' + point.y + '" r="' + point.radius + '" fill="url(#' + id + '-point-' + index + ')"/>').join('');
+      const background = gradient.background ? '<rect x="0" y="0" width="1" height="1" fill="' + escapeHtml(gradient.background) + '"/>' : '';
+      return '<pattern id="' + id + '" patternUnits="objectBoundingBox" patternContentUnits="objectBoundingBox" width="1" height="1">' + background + '<defs>' + pointDefs + '</defs>' + circles + '</pattern>';
+    }
     const stops = gradient.stops.map((stop) =>
       `<stop offset="${stop.offset * 100}%" stop-color="${escapeHtml(stop.color)}" stop-opacity="${stop.opacity ?? 1}"/>`
     ).join('');
