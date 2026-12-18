@@ -31,8 +31,8 @@ All 70 entries in `toolCatalog.js` are `ready` (selection, path, type, shapes, p
 ### Commands and panels
 | # | Capability | Status | Notes |
 |---|---|---|---|
-| 1 | Place images (embed / link), image object, opacity, clip to shape | ❌ | The screenshot's context menu; needed for references and mockups |
-| 2 | Rulers, ruler origin, document guides, Snap to grid, Show grid | 🟡 | Grid visibility, configurable grid spacing and grid snapping commands implemented; rulers, ruler origin and drag-out guides remain missing |
+| 1 | Place images (embed / link), image object, opacity, clip to shape | ✅ | Embedded raster fills (File ▸ Place image…, drag-drop, Place into selection, Cover/Contain/Stretch). Any shape is the crop mask. Linking to external files is not applicable in a browser. |
+| 2 | Rulers, ruler origin, document guides, Snap to grid, Show grid | 🟡 | Rulers (Ctrl+R), drag-out guides, move/delete/lock/clear guides, Make Guides from selection, snapping of drawing and moves to guides, grid visibility and snapping implemented; movable ruler origin and per-artboard rulers remain missing |
 | 3 | Swatches panel (add, delete, global colour, groups, libraries) | 🟡 | User-defined named swatches with persistent local palette, apply-to-selection/current-style and delete implemented; global swatches, groups and libraries remain missing |
 | 4 | Brushes panel (calligraphic, art, scatter, pattern, bristle) + Brush Libraries | ❌ | only width/taper options |
 | 5 | Symbols panel (create, place, instances, sprayer exists) | 🟡 | |

@@ -6,6 +6,7 @@
  * in reactive state; the engine renders them; the exporter serialises them.
  */
 
+import { validGuides } from './guides.js';
 import { nextId } from './id.js';
 import { validEffects } from './effects.js';
 import { round } from '../utils/format.js';
@@ -501,6 +502,7 @@ export function setShapeFromBox(kind, box, style) {
  * render and hit-test correctly.
  */
 export function validateDocument(value) {
+  if (value && !validGuides(value.guides)) throw new TypeError('Invalid guides');
   const finite = (number) => Number.isFinite(number);
   const validColor = (color) => color === null || (typeof color === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(color));
   if (!value || typeof value !== 'object' || typeof value.id !== 'string' || typeof value.name !== 'string' || !Array.isArray(value.layers) ||

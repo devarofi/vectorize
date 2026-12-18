@@ -17,6 +17,7 @@ import { cubicPoint, moveAnchor, moveAnchorHandle, filletAnchor, cornerWidgetGeo
 import { autoSmooth, simplifyPoints, flattenOutline, resample, shapeToPath, radialPoints, quarterArc } from '../core/freeform.js';
 import { boxFromCorners, resizeBox, snapToGrid } from '../utils/geometry.js';
 import { CURSORS } from './cursors.js';
+import { nearestGuide, snapBoxToGuides, snapPointToGuides } from '../core/guides.js';
 import { hitTest, shapesInMarquee, pickHandle, pickRotationHandle, HANDLE_CURSORS } from '../core/hitTest.js';
 import { screenToWorld, worldToScreen, wheelZoomFactor } from '../core/viewport.js';
 import { magnetMove } from '../core/magnet.js';
@@ -154,6 +155,14 @@ export class InteractionController {
   }
 
   /** Client coords -> canvas-local CSS px (accounts for element offset & DPR-free layout). */
+  /** Guide within 4 screen px of the pointer, if guides can be grabbed. */
+  #guideAt(e) {
+    const point = this.#world(e);
+    const tol = 4 / (store.viewport.peek().scale || 1);
+    const guides = store.documentGuides();
+    return nearestGuide(guides, 'x', point.x, tol) || nearestGuide(guides, 'y', point.y, tol);
+  }
+
   #toCanvasPoint(e) {
     const r = this.svg.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -166,7 +175,12 @@ export class InteractionController {
   #snap(p, profile = getToolProfile(store.activeTool.peek())) {
     if (!profile.snapping) return p;
     const g = store.gridSize.peek();
-    return { x: snapToGrid(p.x, g), y: snapToGrid(p.y, g) };
+    let out = { x: snapToGrid(p.x, g), y: snapToGrid(p.y, g) };
+    if (store.showGuides.peek() && store.documentGuides().length) {
+      const hit = snapPointToGuides(p, store.documentGuides(), 6 / (store.viewport.peek().scale || 1));
+      out = { x: hit.snappedX ? hit.x : out.x, y: hit.snappedY ? hit.y : out.y };
+    }
+    return out;
   }
 
   /**
@@ -198,7 +212,17 @@ export class InteractionController {
    */
   #constrainMove(gesture, point, shiftKey, magnet = false) {
     const delta = { x: point.x - gesture.origin.x, y: point.y - gesture.origin.y };
-    const constrained = shiftKey ? constrainDirection(delta) : delta;
+    let constrained = shiftKey ? constrainDirection(delta) : delta;
+    if (store.showGuides.peek() && store.documentGuides().length) {
+      if (!gesture.guideBox) {
+        const doc = store.doc.peek();
+        const boxes = gesture.ids.map((id) => findShape(doc, id)?.shape).filter(Boolean).map(shapeBounds);
+        const gx1 = Math.min(...boxes.map((b) => b.x)), gy1 = Math.min(...boxes.map((b) => b.y));
+        gesture.guideBox = { x: gx1, y: gy1, width: Math.max(...boxes.map((b) => b.x + b.width)) - gx1, height: Math.max(...boxes.map((b) => b.y + b.height)) - gy1 };
+      }
+      const snapped = snapBoxToGuides(gesture.guideBox, constrained, store.documentGuides(), 6 / (store.viewport.peek().scale || 1));
+      constrained = { x: snapped.x, y: snapped.y };
+    }
     if (!magnet) { if (gesture.magnetShown) { this.renderer.hideGuides?.(); gesture.magnetShown = false; } return constrained; }
     // Magnet (hold Ctrl/Cmd while dragging): attach edges and centres to other objects.
     if (!gesture.magnetBox) {
@@ -315,6 +339,17 @@ export class InteractionController {
       return;
     }
     if (e.button !== 0) return;
+
+    if ((initialTool === 'select' || initialTool === 'directSelect') && store.showGuides.peek() && !store.lockGuides.peek()) {
+      const hitGuide = this.#guideAt(e);
+      if (hitGuide) {
+        this.gesture = { mode: 'guide-move', profile: getToolProfile(initialTool), guide: hitGuide };
+        store.guidePreview.value = { id: hitGuide.id, axis: hitGuide.axis, position: hitGuide.position };
+        this.#setCursor(hitGuide.axis === 'x' ? 'col-resize' : 'row-resize');
+        e.preventDefault();
+        return;
+      }
+    }
 
     const point = this.#world(e);
     const tool = store.activeTool.peek();
@@ -691,6 +726,12 @@ export class InteractionController {
         this.renderer.render();
         break;
       }
+      case 'guide-move': {
+        const w = this.#world(e);
+        store.guidePreview.value = { id: g.guide.id, axis: g.guide.axis, position: g.guide.axis === 'x' ? w.x : w.y };
+        this.renderer.render();
+        break;
+      }
       case 'segment-bend': {
         if (!g.points && !this.#dragged(g, screen)) break;
         const w = this.#world(e);
@@ -814,6 +855,10 @@ export class InteractionController {
     const doc = store.doc.peek();
     const hover = (shape, text = null) => this.renderer.showHover?.(shape, text ? { text, at: screen } : null);
     if (this.spaceDown) { this.#setCursor('grab'); hover(null); return; }
+    if ((tool === 'select' || tool === 'directSelect') && store.showGuides.peek() && !store.lockGuides.peek()) {
+      const guide = this.#guideAt(e);
+      if (guide) { hover(null); this.#setCursor(guide.axis === 'x' ? 'col-resize' : 'row-resize'); return; }
+    }
 
     const selectedPaths = () => store.getSelectedShapes().filter((s) => shapeToPath(s));
     const near = (a, b) => Math.hypot(point.x - a.x, point.y - a.y) * vp.scale;
@@ -970,6 +1015,17 @@ export class InteractionController {
         break;
       }
 
+      case 'guide-move': {
+        const c = this.#toCanvasPoint(e), w = this.#world(e);
+        // Dropping a guide back on its ruler removes it.
+        const onRuler = store.showRulers.peek() && (g.guide.axis === 'x' ? c.x < 18 : c.y < 18);
+        if (onRuler || c.x < 0 || c.y < 0) store.removeGuide(g.guide.id);
+        else store.moveGuide(g.guide.id, g.guide.axis === 'x' ? w.x : w.y);
+        store.guidePreview.value = null;
+        this.#setCursor('default');
+        this.renderer.render();
+        break;
+      }
       case 'segment-bend': {
         if (g.points) store.commitPathEdit(g.shapeId, g.points, 'Bend segment');
         else store.pathEditPreview.value = null;

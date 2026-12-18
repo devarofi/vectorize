@@ -2834,3 +2834,61 @@ export function setImageFit(fit) {
   });
   return true;
 }
+
+/* ------------------------------------------------------------------ */
+/* Rulers and guides                                                    */
+/* ------------------------------------------------------------------ */
+
+/** View state (not part of the artwork). */
+export const showRulers = stateOf(false);
+export const showGuides = stateOf(true);
+export const lockGuides = stateOf(false);
+/** Guide being dragged out of a ruler or moved: `{ id|null, axis, position, remove? }`. */
+export const guidePreview = stateOf(null);
+
+export const documentGuides = () => doc.peek().guides ?? [];
+
+export function toggleRulers() { showRulers.value = !showRulers.peek(); statusText.value = showRulers.peek() ? 'Rulers shown' : 'Rulers hidden'; }
+export function toggleGuides() { showGuides.value = !showGuides.peek(); statusText.value = showGuides.peek() ? 'Guides shown' : 'Guides hidden'; }
+export function toggleLockGuides() { lockGuides.value = !lockGuides.peek(); statusText.value = lockGuides.peek() ? 'Guides locked' : 'Guides unlocked'; }
+
+export function addGuide(axis, position) {
+  if (!['x', 'y'].includes(axis) || !Number.isFinite(position)) return null;
+  const id = nextId('guide');
+  transact('Add guide', (draft) => { draft.guides = [...(draft.guides ?? []), { id, axis, position: Math.round(position * 100) / 100 }]; });
+  showGuides.value = true;
+  return id;
+}
+
+export function moveGuide(id, position) {
+  if (!Number.isFinite(position) || !documentGuides().some((g) => g.id === id)) return false;
+  transact('Move guide', (draft) => { const g = (draft.guides ?? []).find((item) => item.id === id); if (g) g.position = Math.round(position * 100) / 100; });
+  return true;
+}
+
+export function removeGuide(id) {
+  if (!documentGuides().some((g) => g.id === id)) return false;
+  transact('Delete guide', (draft) => { draft.guides = (draft.guides ?? []).filter((g) => g.id !== id); });
+  return true;
+}
+
+export function clearGuides() {
+  if (!documentGuides().length) return false;
+  transact('Clear guides', (draft) => { draft.guides = []; });
+  return true;
+}
+
+/** Make a guide from each selected object's edges (Object > Guides > Make Guides, simplified). */
+export function guidesFromSelection() {
+  const shapes = getSelectedShapes();
+  if (!shapes.length) return false;
+  const boxes = shapes.map(shapeBounds);
+  const x1 = Math.min(...boxes.map((b) => b.x)), y1 = Math.min(...boxes.map((b) => b.y));
+  const x2 = Math.max(...boxes.map((b) => b.x + b.width)), y2 = Math.max(...boxes.map((b) => b.y + b.height));
+  transact('Make guides', (draft) => {
+    draft.guides = [...(draft.guides ?? []),
+      ...[['x', x1], ['x', x2], ['y', y1], ['y', y2]].map(([axis, position]) => ({ id: nextId('guide'), axis, position: Math.round(position * 100) / 100 }))];
+  });
+  showGuides.value = true;
+  return true;
+}

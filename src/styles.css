@@ -600,3 +600,9 @@ textarea.canvas-text-editor { resize: both; min-width: 14ch; }
 .hover-path-halo { fill: none; stroke: rgba(255,255,255,.8); stroke-linejoin: round; }
 .hover-path { fill: none; stroke: #2f6bff; stroke-linejoin: round; }
 .interaction-label { font: 11px/1 system-ui, sans-serif; fill: #0b2a6f; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
+
+.ruler-guide { fill: none; stroke: #00b7d6; stroke-width: 1; }
+.ruler { position: absolute; z-index: 5; background: #3a3a3a; color: #cfcfcf; }
+.ruler-h { left: 18px; top: 0; height: 18px; right: 0; cursor: row-resize; }
+.ruler-v { left: 0; top: 18px; width: 18px; bottom: 0; cursor: col-resize; }
+.ruler-corner { position: absolute; z-index: 6; left: 0; top: 0; width: 18px; height: 18px; background: #343434; border-right: 1px solid #1f1f1f; border-bottom: 1px solid #1f1f1f; }

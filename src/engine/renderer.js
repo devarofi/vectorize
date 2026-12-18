@@ -109,10 +109,11 @@ export class SvgRenderer {
     // Traces of the selected objects themselves, under the box and handles.
     this.selectionRoot = el('g', { class: 'selection-paths', 'pointer-events': 'none' });
     // Thin highlight of the object under the pointer, plus a Smart-Guide style label.
+    this.guideRoot = el('g', { class: 'ruler-guides', 'pointer-events': 'none' });
     this.hoverRoot = el('g', { class: 'hover-highlight', 'pointer-events': 'none' });
     this.hoverLabel = el('text', { class: 'interaction-label', visibility: 'hidden', 'pointer-events': 'none' });
     this.overlayRoot.prepend(this.overlay.brushCursorRing);
-    this.overlayRoot.append(this.hoverRoot, this.hoverLabel, this.selectionRoot, this.overlay.outline, this.handleGroup, this.overlay.rotationControls, this.overlay.ghost, this.overlay.ghostEllipse, this.overlay.ghostLine, this.overlay.ghostPath, this.overlay.marquee, this.overlay.penPath, this.overlay.penAnchors, this.overlay.penCursor, this.overlay.guides, this.overlay.anchors, this.overlay.brushCursor, this.overlay.dimensions, this.overlay.regions, this.pathEditingRoot);
+    this.overlayRoot.append(this.guideRoot, this.hoverRoot, this.hoverLabel, this.selectionRoot, this.overlay.outline, this.handleGroup, this.overlay.rotationControls, this.overlay.ghost, this.overlay.ghostEllipse, this.overlay.ghostLine, this.overlay.ghostPath, this.overlay.marquee, this.overlay.penPath, this.overlay.penAnchors, this.overlay.penCursor, this.overlay.guides, this.overlay.anchors, this.overlay.brushCursor, this.overlay.dimensions, this.overlay.regions, this.pathEditingRoot);
   }
 
   /* ---------------------------------------------------------------- */
@@ -173,6 +174,8 @@ export class SvgRenderer {
     } else {
       this.gridRect.setAttribute('visibility', 'hidden');
     }
+
+    this.#syncGuides(doc, vp);
 
     // Layers → groups (order matters for z).
     this.#syncLayers(doc);
@@ -267,6 +270,23 @@ export class SvgRenderer {
       'fill-rule': shape.kind === 'compound' ? 'evenodd' : 'nonzero',
       style: (s.blendMode && s.blendMode !== 'normal' ? `mix-blend-mode:${s.blendMode};` : '') + filterCss(s),
     };
+  }
+
+  #syncGuides(doc, vp) {
+    const visible = this.store.showGuides?.peek?.() !== false;
+    const preview = this.store.guidePreview?.peek?.() ?? null;
+    const guides = (doc.guides ?? []).filter((g) => !(preview && preview.id === g.id));
+    const all = preview ? [...guides, { id: preview.id ?? '__new', axis: preview.axis, position: preview.position }] : guides;
+    const key = visible ? JSON.stringify([all, vp.x, vp.y, vp.scale, vp.width, vp.height]) : '';
+    if (key === this._guideKey) return;
+    this._guideKey = key;
+    if (!visible) { this.guideRoot.replaceChildren(); return; }
+    const width = Math.max(vp.width || 0, 4000), height = Math.max(vp.height || 0, 4000);
+    this.guideRoot.replaceChildren(...all.map((g) => {
+      const screen = g.axis === 'x' ? vp.x + g.position * vp.scale : vp.y + g.position * vp.scale;
+      const d = g.axis === 'x' ? `M ${fmt(screen)} 0 V ${height}` : `M 0 ${fmt(screen)} H ${width}`;
+      return el('path', { class: 'ruler-guide', d });
+    }));
   }
 
   #syncImage(shape) {
