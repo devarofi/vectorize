@@ -929,3 +929,13 @@ Implementation is underway on `feat/illustrator-parity`. The first delivered com
 - [ ] Remaining parity scope P1–P5.
 
 The new commands are integrated into the Select and Object menus and route through the history-tracked document store. Automated tests are intentionally deferred until all planned feature implementation is complete; no test or build result is claimed here.
+
+
+### Additional parity implementation
+
+- [x] Show Grid toggle, configurable grid spacing and Snap to Grid commands.
+- [x] Next Object Above / Previous Object Below selection commands.
+- [ ] Rulers, ruler origin and drag-out document guides.
+- [ ] Embedded/linked image objects and context actions.
+
+These slices are committed to `feat/illustrator-parity`. Automated tests remain deferred until the full feature scope is implemented, as requested.

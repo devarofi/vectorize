@@ -32,14 +32,14 @@ All 70 entries in `toolCatalog.js` are `ready` (selection, path, type, shapes, p
 | # | Capability | Status | Notes |
 |---|---|---|---|
 | 1 | Place images (embed / link), image object, opacity, clip to shape | ❌ | The screenshot's context menu; needed for references and mockups |
-| 2 | Rulers, ruler origin, document guides, Snap to grid, Show grid | 🟡 | guides/grid data exist in the store; no rulers UI, no drag-from-ruler |
+| 2 | Rulers, ruler origin, document guides, Snap to grid, Show grid | 🟡 | Grid visibility, configurable grid spacing and grid snapping commands implemented; rulers, ruler origin and drag-out guides remain missing |
 | 3 | Swatches panel (add, delete, global colour, groups, libraries) | 🟡 | only a colour row |
 | 4 | Brushes panel (calligraphic, art, scatter, pattern, bristle) + Brush Libraries | ❌ | only width/taper options |
 | 5 | Symbols panel (create, place, instances, sprayer exists) | 🟡 | |
 | 6 | Graphic Styles panel + Appearance multi fill/stroke | 🟡 | |
 | 7 | Opacity mask (gradient mask, "Make mask") | ❌ | |
 | 8 | Envelope Distort (warp / mesh / top object) | ❌ | warp tools exist as brushes only |
-| 9 | Object ▸ Path: Average, Expand, Expand Appearance, Split into grid | ❌ | Join, Offset, Simplify, Outline Stroke exist |
+| 9 | Object ▸ Path: Average, Expand, Expand Appearance, Split into grid | 🟡 | Average anchors and primitive Expand (rectangle/ellipse) implemented; Expand Appearance and Split into Grid remain missing |
 | 10 | Select ▸ Same fill/stroke/opacity, Inverse, Next object above/below | 🟡 | Magic Wand only |
 | 11 | Pattern: Make / edit pattern, pattern fills | ❌ | |
 | 12 | Recolor Artwork, Colour Guide, harmony rules | ❌ | |
@@ -84,3 +84,10 @@ The following work has landed on `feat/illustrator-parity`. This log records cod
 | Path Average / Expand | Average all anchors of selected path-like objects on both/horizontal/vertical axes; expand rectangle and ellipse primitives into editable paths. | Implemented; tests pending |
 
 Remaining P0 work: image placement/embed model, ruler and guide interaction, grid display/snap controls, and full path expansion semantics. P1–P5 remain to be implemented. Unit and browser tests will be added after feature implementation is complete, as requested.
+
+
+### Additional implementation slices (2026-12-18)
+
+- Grid: added Show Grid, Set Grid Spacing, and Snap to Grid commands. Grid is rendered as a world-space SVG pattern clipped to the primary artboard; grid spacing is shared with the existing drawing snap engine. This does not yet provide ruler-origin control or drag-out guides.
+- Selection: added Next Object Above and Previous Object Below using the currently selectable document stacking order.
+- Tests remain intentionally deferred until feature implementation is complete; no test/build execution is claimed.
