@@ -46,8 +46,8 @@ All 70 entries in `toolCatalog.js` are `ready` (selection, path, type, shapes, p
 | 13 | CMYK colour mode, document colour mode, gamut warning | 🟡 | View-only generic CMYK proof approximation; source/export remain RGB and ICC profiles/gamut warning are not implemented |
 | 14 | Export: PDF, multi-artboard Export for Screens, Asset Export | 🟡 | Browser print-to-PDF and multi-artboard SVG/PNG export; dedicated PDF controls, export profiles, ZIP packaging and Asset Export remain missing |
 | 15 | Multiple document tabs, autosave/recovery | 🟡 | In-memory tabs with isolated undo/redo, dirty indicators and close confirmation; active-document browser recovery exists, but tab sessions do not persist across reload |
-| 16 | Outline / Preview / Pixel-preview view modes | 🟡 | Preview, Outline and browser crisp-edge Pixel Preview modes; true raster pixel preview and presentation mode remain missing |
-| 17 | Navigator panel, Info panel, rotate-view, artboard navigator in status bar | 🟡 | Live Navigator thumbnail with click-to-centre and selection bounds Info readout; rotate-view and status-bar artboard navigator remain missing |
+| 16 | Outline / Preview / Pixel-preview view modes | 🟡 | Preview, Outline, browser crisp-edge Pixel Preview and chrome-free Presentation Mode; true raster pixel preview remains missing |
+| 17 | Navigator panel, Info panel, rotate-view, artboard navigator in status bar | 🟡 | Live Navigator thumbnail with click-to-centre, selection bounds Info readout and status-bar artboard selector; rotate-view remains missing |
 | 18 | Preferences dialog + keyboard shortcut editor, Workspaces | 🟡 | Persistent Preferences and editable shortcuts for Save/Undo/Redo/Palette/Rulers/Guides; named workspaces and full command shortcut mapping remain missing |
 | 19 | Layers panel search/filter, layer colours, template layers | 🟡 | Live name/type/locked/visible filters, layer colour chips and template layers (visible, non-selectable, excluded from SVG/PDF export); layer-level locking and richer filters remain outstanding |
 | 20 | Effect menu: Stylize, Blur, Texture, SVG filters | 🟡 | blur and drop shadow only |
