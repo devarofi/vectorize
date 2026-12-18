@@ -998,6 +998,26 @@ export function selectInverse() {
   return true;
 }
 
+/** Select the adjacent drawable object in document stacking order. */
+export function selectRelativeObject(direction = 'next') {
+  if (!['next', 'previous'].includes(direction)) throw new TypeError('Invalid selection direction');
+  const ordered = selectableShapes();
+  if (!ordered.length) { selection.value = []; return false; }
+  const currentId = selection.peek()[0];
+  const currentIndex = ordered.findIndex((shape) => shape.id === currentId);
+  const delta = direction === 'next' ? 1 : -1;
+  const nextIndex = currentIndex < 0
+    ? (direction === 'next' ? 0 : ordered.length - 1)
+    : currentIndex + delta;
+  if (nextIndex < 0 || nextIndex >= ordered.length) {
+    statusText.value = `No object ${direction === 'next' ? 'above' : 'below'} the current selection`;
+    return false;
+  }
+  selection.value = [ordered[nextIndex].id];
+  statusText.value = `Selected object ${direction === 'next' ? 'above' : 'below'}`;
+  return true;
+}
+
 /**
  * Average all anchors of the selected path-like objects on one or both axes.
  * Handles move with their anchor so the curve shape is preserved locally.
