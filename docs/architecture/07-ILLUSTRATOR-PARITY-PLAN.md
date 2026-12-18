@@ -133,3 +133,10 @@ Remaining P0 work: image placement/embed model, ruler and guide interaction, gri
 
 - Added editable vector pattern fills: dots, diagonal stripes, crosshatch and checker tiles. Pattern descriptors are validated as document appearance data, rendered as SVG patterns and preserved in SVG export.
 - Assets panel presets apply the selected pattern to selected artwork in one undoable style update. Pattern editing, pattern swatch libraries, seamless tile authoring and object-specific scale/rotation controls remain outstanding.
+
+
+### Opacity masks (2026-12-18)
+
+- Added editable linear and radial opacity-mask descriptors with 2–16 opacity stops, validated in the document model and rendered/exported as SVG masks.
+- Assets panel presets create left/right linear fades or a radial fade, and Clear Mask removes the mask. Applying a mask to the current selection is one undoable appearance update.
+- Mask stop editing, clipping-mask interaction, opacity-mask thumbnail controls and nested multi-mask stacks remain outstanding.

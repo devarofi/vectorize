@@ -979,3 +979,9 @@ These slices are committed to `feat/illustrator-parity`. Automated tests remain 
 
 - [x] Dots, stripes, crosshatch and checker vector pattern fills with validated descriptors and SVG export.
 - [~] Pattern tile editing, reusable pattern swatches and pattern transform controls remain outstanding.
+
+
+## Illustrator parity — opacity masks (2026-12-18)
+
+- [x] Linear/radial opacity masks with validated stop opacity, SVG rendering/export, apply presets and clear action.
+- [~] Interactive stop editor, mask thumbnail workflow and nested mask stacks remain outstanding.

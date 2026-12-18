@@ -34,6 +34,13 @@ export function exportSvg(doc, frame = doc.artboards?.[0] || { x: 0, y: 0, width
     const x2 = 50 + Math.cos(angle) * 50, y2 = 50 + Math.sin(angle) * 50;
     return `<linearGradient id="${id}" x1="${x1}%" y1="${y1}%" x2="${x2}%" y2="${y2}%">${stops}</linearGradient>`;
   }).join('');
+  const opacityMaskId = (shape) => `vectorize-opacity-mask-${String(shape.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+  const opacityMaskDefs = shapes.filter((shape) => shape.style?.opacityMask).map((shape) => {
+    const mask = shape.style.opacityMask, id = opacityMaskId(shape), gid = id + '-gradient';
+    const stops = mask.stops.map((stop) => `<stop offset="${stop.offset * 100}%" stop-color="#fff" stop-opacity="${stop.opacity}"/>`).join('');
+    const gradient = mask.type === 'radial' ? `<radialGradient id="${gid}" cx="50%" cy="50%" r="70%">${stops}</radialGradient>` : `<linearGradient id="${gid}" x1="0%" y1="50%" x2="100%" y2="50%">${stops}</linearGradient>`;
+    return `<mask id="${id}" maskUnits="objectBoundingBox" maskContentUnits="objectBoundingBox">${gradient}<rect width="1" height="1" fill="url(#${gid})"/></mask>`;
+  }).join('');
   const imageId = (shape) => `vectorize-image-${String(shape.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
   const imageDefs = shapes.filter((shape) => shape.style?.fillImage).map((shape) => {
     const im = shape.style.fillImage;
@@ -66,8 +73,9 @@ export function exportSvg(doc, frame = doc.artboards?.[0] || { x: 0, y: 0, width
     const mark = p.type === 'dots' ? `<circle cx="${size / 2}" cy="${size / 2}" r="${Math.max(1, size * 0.12)}" fill="${color}"/>` : p.type === 'checker' ? `<path d="M0 0H${size/2}V${size/2}H0ZM${size/2} ${size/2}H${size}V${size}H${size/2}Z" fill="${color}"/>` : p.type === 'crosshatch' ? `<path d="M0 0L${size} ${size}M${size} 0L0 ${size}" stroke="${color}" stroke-width="${Math.max(1,size*.07)}" fill="none"/>` : `<path d="M0 0L${size} ${size}" stroke="${color}" stroke-width="${Math.max(1,size*.12)}" fill="none"/>`;
     return `<pattern id="${patternId(shape)}" patternUnits="userSpaceOnUse" width="${size}" height="${size}" patternTransform="rotate(${Number(p.angle) || 0})">${bg}${mark}</pattern>`;
   }).join('');
+  const maskAttr = s.opacityMask ? ` mask="url(#${opacityMaskId(node)})"` : '';
   const fill = s.fillImage ? `url(#${imageId(node)})` : s.fillPattern ? `url(#${patternId(node)})` : s.fillGradient ? `url(#${gradientId(node)})` : (s.fill || 'none');
-    const paint = `fill="${escapeHtml(fill)}" stroke="${escapeHtml(s.stroke || 'none')}" stroke-width="${Number(s.strokeWidth) || 0}" stroke-linecap="${s.strokeLinecap || 'butt'}" stroke-linejoin="${s.strokeLinejoin || 'miter'}" stroke-miterlimit="${Number(s.strokeMiterLimit ?? 10)}" stroke-dasharray="${s.strokeDasharray || 'none'}" opacity="${Number.isFinite(s.opacity) ? s.opacity : 1}" style="mix-blend-mode:${s.blendMode || 'normal'};${filterCss(s)}"`;
+    const paint = `fill="${escapeHtml(fill)}"${maskAttr} stroke="${escapeHtml(s.stroke || 'none')}" stroke-width="${Number(s.strokeWidth) || 0}" stroke-linecap="${s.strokeLinecap || 'butt'}" stroke-linejoin="${s.strokeLinejoin || 'miter'}" stroke-miterlimit="${Number(s.strokeMiterLimit ?? 10)}" stroke-dasharray="${s.strokeDasharray || 'none'}" opacity="${Number.isFinite(s.opacity) ? s.opacity : 1}" style="mix-blend-mode:${s.blendMode || 'normal'};${filterCss(s)}"`;
     const g = node.geometry;
     // Inside/outside stroke: a doubled stroke kept to one side by a clip or mask.
     const aligned = (draw, closed = true) => {
@@ -141,5 +149,5 @@ export function exportSvg(doc, frame = doc.artboards?.[0] || { x: 0, y: 0, width
     return '';
   };
   const nodes = doc.layers.filter((layer) => layer.visible).flatMap((layer) => layer.shapes).map(renderNode).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${frame.width}" height="${frame.height}" viewBox="${frame.x} ${frame.y} ${frame.width} ${frame.height}"><defs>${defs}${imageDefs}${patternDefs}</defs>${nodes}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${frame.width}" height="${frame.height}" viewBox="${frame.x} ${frame.y} ${frame.width} ${frame.height}"><defs>${defs}${imageDefs}${patternDefs}${opacityMaskDefs}</defs>${nodes}</svg>`;
 }

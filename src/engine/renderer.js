@@ -63,6 +63,7 @@ export class SvgRenderer {
     this.gradientNodes = new Map();
     this.imageNodes = new Map();
     this.patternNodes = new Map();
+    this.opacityMaskNodes = new Map();
     this.clipNodes = new Map();
     this.markerNodes = new Map(); // shape id -> markers in <defs>
     this._isoIds = null;
@@ -267,7 +268,7 @@ export class SvgRenderer {
       'stroke-linejoin': s.strokeLinejoin || 'miter',
       'stroke-miterlimit': fmt(s.strokeMiterLimit ?? 10),
       'clip-path': 'none',
-      mask: 'none',
+      mask: s.opacityMask ? `url(#vectorize-opacity-mask-${String(shape.id).replace(/[^a-zA-Z0-9_-]/g, '_')})` : 'none',
       'marker-start': 'none',
       'marker-end': 'none',
       'stroke-dasharray': s.strokeDasharray || 'none',
@@ -330,6 +331,21 @@ export class SvgRenderer {
     else if (descriptor.type === 'crosshatch') children.push(el('path', { d: `M 0 0 L ${size} ${size} M ${size} 0 L 0 ${size}`, fill: 'none', stroke: color, 'stroke-width': Math.max(1, size * 0.07) }));
     else children.push(el('path', { d: `M 0 0 L ${size} ${size}`, fill: 'none', stroke: color, 'stroke-width': Math.max(1, size * 0.12) }));
     pattern.replaceChildren(...children);
+  }
+
+  #syncOpacityMask(shape) {
+    const descriptor = shape.style?.opacityMask;
+    const id = `vectorize-opacity-mask-${String(shape.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+    const existing = this.opacityMaskNodes.get(shape.id);
+    if (!descriptor) { existing?.remove(); this.opacityMaskNodes.delete(shape.id); return; }
+    let mask = existing;
+    if (!mask) { mask = el('mask', { id, maskUnits: 'objectBoundingBox', maskContentUnits: 'objectBoundingBox' }); this.opacityMaskNodes.set(shape.id, mask); this.defs.append(mask); }
+    const gradientId = `${id}-gradient`, tag = descriptor.type === 'radial' ? 'radialGradient' : 'linearGradient';
+    const gradient = el(tag, { id: gradientId });
+    if (tag === 'radialGradient') { gradient.setAttribute('cx', '0.5'); gradient.setAttribute('cy', '0.5'); gradient.setAttribute('r', '0.7'); }
+    else { const angle = (Number(descriptor.angle) || 0) * Math.PI / 180, dx = Math.cos(angle) * 0.5, dy = Math.sin(angle) * 0.5; gradient.setAttribute('x1', String(0.5 - dx)); gradient.setAttribute('y1', String(0.5 - dy)); gradient.setAttribute('x2', String(0.5 + dx)); gradient.setAttribute('y2', String(0.5 + dy)); }
+    gradient.replaceChildren(...descriptor.stops.map((stop) => el('stop', { offset: String(Math.max(0, Math.min(1, stop.offset))), 'stop-color': '#ffffff', 'stop-opacity': String(Math.max(0, Math.min(1, stop.opacity))) })));
+    mask.replaceChildren(gradient, el('rect', { x: 0, y: 0, width: 1, height: 1, fill: `url(#${gradientId})` }));
   }
 
   #syncGradient(shape) {
@@ -505,6 +521,7 @@ export class SvgRenderer {
     // Build a signature; skip setAttribute work when nothing changed.
     this.#syncGradient(shape);
     this.#syncPattern(shape);
+    this.#syncOpacityMask(shape);
     this.#syncImage(shape);
     const dimmed = Boolean(this._isoIds) && !this._isoIds.has(shape.id);
     const geo = this.#geometryAttrs(shape);

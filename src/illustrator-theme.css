@@ -346,3 +346,5 @@ kbd { border-color: var(--ui-line); border-radius: 2px; color: var(--ui-text-dim
 .pattern-presets { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; }
 .pattern-presets button { min-width:0; height:25px; border:1px solid var(--ui-line); border-radius:2px; color:var(--ui-text); background:var(--ui-bg-raised); font-size:11px; }
 .pattern-presets button:hover { border-color:var(--ui-accent); }
+
+.opacity-mask-panel .pattern-presets { grid-template-columns:repeat(2,minmax(0,1fr)); }

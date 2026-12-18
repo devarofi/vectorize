@@ -558,6 +558,10 @@ function renderEditor() {
                 </div>
                 <div id="custom-swatch-list" class="custom-swatch-list"></div>
               </div>
+              <div class="panel-section opacity-mask-panel">
+                <div class="section-heading"><h3>Opacity Mask</h3><span class="muted">Transparency</span></div>
+                <div class="pattern-presets"><button type="button" data-opacity-mask="left">Fade left</button><button type="button" data-opacity-mask="right">Fade right</button><button type="button" data-opacity-mask="radial">Radial</button><button type="button" data-opacity-mask="clear">Clear mask</button></div>
+              </div>
               <div class="panel-section pattern-panel">
                 <div class="section-heading"><h3>Patterns</h3><span class="muted">Apply to Fill</span></div>
                 <div class="pattern-presets">
@@ -1105,6 +1109,13 @@ function renderEditor() {
   });
   renderSymbolLibrary();
   renderGraphicStyles();
+  document.querySelector('.opacity-mask-panel .pattern-presets').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-opacity-mask]'); if (!button) return;
+    if (!store.selection.peek().length) { alert('Select one or more objects before editing an opacity mask.'); return; }
+    const choice = button.dataset.opacityMask;
+    const opacityMask = choice === 'clear' ? null : choice === 'radial' ? { type: 'radial', angle: 0, stops: [{ offset: 0, opacity: 1 }, { offset: 1, opacity: 0 }] } : { type: 'linear', angle: choice === 'left' ? 0 : 180, stops: [{ offset: 0, opacity: 0 }, { offset: 1, opacity: 1 }] };
+    store.patchSelectedStyle({ opacityMask }); scheduleRender();
+  });
   document.querySelector('.pattern-presets').addEventListener('click', (event) => {
     const button = event.target.closest('[data-pattern]'); if (!button) return;
     if (!store.selection.peek().length) { alert('Select one or more closed objects before applying a pattern fill.'); return; }
