@@ -1285,7 +1285,7 @@ function renderEditor() {
     store.patchSelectedStyle({ opacityMask: { ...current, angle, stops } }); scheduleRender();
   };
   ['#mask-start-opacity', '#mask-end-opacity', '#mask-angle'].forEach((selector) => document.querySelector(selector).addEventListener('change', updateOpacityMask));
-  document.querySelector('.pattern-presets').addEventListener('click', (event) => {
+  document.querySelector('.pattern-panel .pattern-presets').addEventListener('click', (event) => {
     const button = event.target.closest('[data-pattern]'); if (!button) return;
     if (!store.selection.peek().length) { alert('Select one or more closed objects before applying a pattern fill.'); return; }
     const color = store.currentStyle.peek().fill || '#1e3a8a';
