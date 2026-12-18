@@ -127,3 +127,9 @@ Remaining P0 work: image placement/embed model, ruler and guide interaction, gri
 
 - Added a selection-aware hue-shift recolour operation that updates solid fills, strokes, gradient stops and mesh vertex colours while preserving each colour's saturation and lightness.
 - The entire selection recolours in one undoable document transaction. This is a hue-shift workflow; full per-colour mapping, harmony rules, spot/global colours and Color Guide suggestions remain outstanding.
+
+
+### Pattern fills (2026-12-18)
+
+- Added editable vector pattern fills: dots, diagonal stripes, crosshatch and checker tiles. Pattern descriptors are validated as document appearance data, rendered as SVG patterns and preserved in SVG export.
+- Assets panel presets apply the selected pattern to selected artwork in one undoable style update. Pattern editing, pattern swatch libraries, seamless tile authoring and object-specific scale/rotation controls remain outstanding.

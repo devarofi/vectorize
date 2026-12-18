@@ -540,6 +540,8 @@ export function validateDocument(value) {
         !Array.isArray(gradient.stops) || gradient.stops.length < 2 ||
         gradient.stops.some((stop) => !stop || !finite(stop.offset) || stop.offset < 0 || stop.offset > 1 ||
           !validColor(stop.color) || !finite(stop.opacity ?? 1) || (stop.opacity ?? 1) < 0 || (stop.opacity ?? 1) > 1))) throw new TypeError('Invalid gradient appearance');
+    const pattern = style.fillPattern;
+    if (pattern != null && (!['dots', 'stripes', 'crosshatch', 'checker'].includes(pattern.type) || !validColor(pattern.color) || (pattern.background != null && !validColor(pattern.background)) || !finite(pattern.size) || pattern.size < 4 || pattern.size > 256 || !finite(pattern.angle ?? 45) || Math.abs(pattern.angle ?? 45) > 360)) throw new TypeError('Invalid pattern fill');
     const image = style.fillImage;
     if (image != null && (typeof image.href !== 'string' || !/^data:image\/(png|jpe?g|gif|webp|svg\+xml|avif);base64,[A-Za-z0-9+/=]+$/.test(image.href) ||
         image.href.length > 25_000_000 || !finite(image.width) || !finite(image.height) || image.width <= 0 || image.height <= 0 ||

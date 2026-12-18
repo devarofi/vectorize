@@ -973,3 +973,9 @@ These slices are committed to `feat/illustrator-parity`. Automated tests remain 
 
 - [x] Apply a hue shift to selected solid fills, strokes, gradient stops and mesh vertex colours in one undoable operation.
 - [~] Full recolour mapping UI, harmony presets and Color Guide panel remain outstanding.
+
+
+## Illustrator parity — Pattern fills (2026-12-18)
+
+- [x] Dots, stripes, crosshatch and checker vector pattern fills with validated descriptors and SVG export.
+- [~] Pattern tile editing, reusable pattern swatches and pattern transform controls remain outstanding.

@@ -558,6 +558,13 @@ function renderEditor() {
                 </div>
                 <div id="custom-swatch-list" class="custom-swatch-list"></div>
               </div>
+              <div class="panel-section pattern-panel">
+                <div class="section-heading"><h3>Patterns</h3><span class="muted">Apply to Fill</span></div>
+                <div class="pattern-presets">
+                  <button type="button" data-pattern="dots">Dots</button><button type="button" data-pattern="stripes">Stripes</button>
+                  <button type="button" data-pattern="crosshatch">Crosshatch</button><button type="button" data-pattern="checker">Checker</button>
+                </div>
+              </div>
               <div class="panel-section recolor-panel">
                 <div class="section-heading"><h3>Recolor Artwork</h3><span class="muted">Hue-preserving values</span></div>
                 <div class="property-row"><label for="recolor-hue">Hue shift (degrees)</label><input id="recolor-hue" class="compact-number" type="number" min="-360" max="360" step="5" value="30" /></div>
@@ -1098,6 +1105,13 @@ function renderEditor() {
   });
   renderSymbolLibrary();
   renderGraphicStyles();
+  document.querySelector('.pattern-presets').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-pattern]'); if (!button) return;
+    if (!store.selection.peek().length) { alert('Select one or more closed objects before applying a pattern fill.'); return; }
+    const color = store.currentStyle.peek().fill || '#1e3a8a';
+    store.patchSelectedStyle({ fill: null, fillGradient: null, fillImage: null, fillPattern: { type: button.dataset.pattern, color, background: null, size: 16, angle: 45 } });
+    scheduleRender();
+  });
   document.querySelector('#recolor-apply').addEventListener('click', () => {
     const input = document.querySelector('#recolor-hue');
     const amount = Number(input.value);

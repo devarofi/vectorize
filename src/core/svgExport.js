@@ -58,7 +58,15 @@ export function exportSvg(doc, frame = doc.artboards?.[0] || { x: 0, y: 0, width
       return `<g id="${id}" aria-label="${label}"${groupAttrs}>${children.map(renderNode).join('')}</g>`;
     }
     const s = node.style || {};
-    const fill = s.fillImage ? `url(#${imageId(node)})` : s.fillGradient ? `url(#${gradientId(node)})` : (s.fill || 'none');
+    const patternId = (shape) => `vectorize-pattern-${String(shape.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+  const patternDefs = shapes.filter((shape) => shape.style?.fillPattern).map((shape) => {
+    const p = shape.style.fillPattern, size = Math.max(4, Math.min(256, Number(p.size) || 16));
+    const bg = p.background ? `<rect width="${size}" height="${size}" fill="${escapeHtml(p.background)}"/>` : '';
+    const color = escapeHtml(p.color || '#1e3a8a');
+    const mark = p.type === 'dots' ? `<circle cx="${size / 2}" cy="${size / 2}" r="${Math.max(1, size * 0.12)}" fill="${color}"/>` : p.type === 'checker' ? `<path d="M0 0H${size/2}V${size/2}H0ZM${size/2} ${size/2}H${size}V${size}H${size/2}Z" fill="${color}"/>` : p.type === 'crosshatch' ? `<path d="M0 0L${size} ${size}M${size} 0L0 ${size}" stroke="${color}" stroke-width="${Math.max(1,size*.07)}" fill="none"/>` : `<path d="M0 0L${size} ${size}" stroke="${color}" stroke-width="${Math.max(1,size*.12)}" fill="none"/>`;
+    return `<pattern id="${patternId(shape)}" patternUnits="userSpaceOnUse" width="${size}" height="${size}" patternTransform="rotate(${Number(p.angle) || 0})">${bg}${mark}</pattern>`;
+  }).join('');
+  const fill = s.fillImage ? `url(#${imageId(node)})` : s.fillPattern ? `url(#${patternId(node)})` : s.fillGradient ? `url(#${gradientId(node)})` : (s.fill || 'none');
     const paint = `fill="${escapeHtml(fill)}" stroke="${escapeHtml(s.stroke || 'none')}" stroke-width="${Number(s.strokeWidth) || 0}" stroke-linecap="${s.strokeLinecap || 'butt'}" stroke-linejoin="${s.strokeLinejoin || 'miter'}" stroke-miterlimit="${Number(s.strokeMiterLimit ?? 10)}" stroke-dasharray="${s.strokeDasharray || 'none'}" opacity="${Number.isFinite(s.opacity) ? s.opacity : 1}" style="mix-blend-mode:${s.blendMode || 'normal'};${filterCss(s)}"`;
     const g = node.geometry;
     // Inside/outside stroke: a doubled stroke kept to one side by a clip or mask.
@@ -133,5 +141,5 @@ export function exportSvg(doc, frame = doc.artboards?.[0] || { x: 0, y: 0, width
     return '';
   };
   const nodes = doc.layers.filter((layer) => layer.visible).flatMap((layer) => layer.shapes).map(renderNode).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${frame.width}" height="${frame.height}" viewBox="${frame.x} ${frame.y} ${frame.width} ${frame.height}"><defs>${defs}${imageDefs}</defs>${nodes}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${frame.width}" height="${frame.height}" viewBox="${frame.x} ${frame.y} ${frame.width} ${frame.height}"><defs>${defs}${imageDefs}${patternDefs}</defs>${nodes}</svg>`;
 }

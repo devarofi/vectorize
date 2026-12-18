@@ -62,6 +62,7 @@ export class SvgRenderer {
     this.defs = el('defs');
     this.gradientNodes = new Map();
     this.imageNodes = new Map();
+    this.patternNodes = new Map();
     this.clipNodes = new Map();
     this.markerNodes = new Map(); // shape id -> markers in <defs>
     this._isoIds = null;
@@ -258,7 +259,7 @@ export class SvgRenderer {
     const s = shape.style;
     const gradientId = `vectorize-gradient-${String(shape.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
     return {
-      fill: s.fillImage ? `url(#vectorize-image-${String(shape.id).replace(/[^a-zA-Z0-9_-]/g, '_')})` : s.fillGradient ? `url(#${gradientId})` : (s.fill || 'none'),
+      fill: s.fillImage ? `url(#vectorize-image-${String(shape.id).replace(/[^a-zA-Z0-9_-]/g, '_')})` : s.fillPattern ? `url(#vectorize-pattern-${String(shape.id).replace(/[^a-zA-Z0-9_-]/g, '_')})` : s.fillGradient ? `url(#${gradientId})` : (s.fill || 'none'),
       stroke: s.stroke || 'none',
       'stroke-width': s.stroke ? fmt(s.strokeWidth) : '0',
       opacity: fmt(s.opacity),
@@ -310,6 +311,25 @@ export class SvgRenderer {
     node.setAttribute('width', image.width);
     node.setAttribute('height', image.height);
     if (node.getAttribute('href') !== image.href) node.setAttribute('href', image.href);
+  }
+
+  #syncPattern(shape) {
+    const descriptor = shape.style?.fillPattern;
+    const id = `vectorize-pattern-${String(shape.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+    let pattern = this.patternNodes.get(shape.id);
+    if (!descriptor) { pattern?.remove(); this.patternNodes.delete(shape.id); return; }
+    if (!pattern) { pattern = el('pattern', { id, patternUnits: 'userSpaceOnUse' }); this.patternNodes.set(shape.id, pattern); this.defs.append(pattern); }
+    const size = Math.max(4, Math.min(256, Number(descriptor.size) || 16));
+    pattern.setAttribute('width', String(size)); pattern.setAttribute('height', String(size));
+    pattern.setAttribute('patternTransform', `rotate(${Number(descriptor.angle) || 0})`);
+    const color = descriptor.color || '#1e3a8a', bg = descriptor.background || 'none';
+    const children = [];
+    if (bg !== 'none') children.push(el('rect', { x: 0, y: 0, width: size, height: size, fill: bg }));
+    if (descriptor.type === 'dots') children.push(el('circle', { cx: size / 2, cy: size / 2, r: Math.max(1, size * 0.12), fill: color }));
+    else if (descriptor.type === 'checker') { children.push(el('rect', { x: 0, y: 0, width: size / 2, height: size / 2, fill: color })); children.push(el('rect', { x: size / 2, y: size / 2, width: size / 2, height: size / 2, fill: color })); }
+    else if (descriptor.type === 'crosshatch') children.push(el('path', { d: `M 0 0 L ${size} ${size} M ${size} 0 L 0 ${size}`, fill: 'none', stroke: color, 'stroke-width': Math.max(1, size * 0.07) }));
+    else children.push(el('path', { d: `M 0 0 L ${size} ${size}`, fill: 'none', stroke: color, 'stroke-width': Math.max(1, size * 0.12) }));
+    pattern.replaceChildren(...children);
   }
 
   #syncGradient(shape) {
@@ -484,6 +504,7 @@ export class SvgRenderer {
 
     // Build a signature; skip setAttribute work when nothing changed.
     this.#syncGradient(shape);
+    this.#syncPattern(shape);
     this.#syncImage(shape);
     const dimmed = Boolean(this._isoIds) && !this._isoIds.has(shape.id);
     const geo = this.#geometryAttrs(shape);
