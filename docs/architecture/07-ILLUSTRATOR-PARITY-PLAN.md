@@ -101,3 +101,10 @@ Remaining P0 work: image placement/embed model, ruler and guide interaction, gri
 - Placed instances are normal editable document groups with regenerated descendant IDs and one undoable Add operation; editing one instance does not mutate the saved definition or sibling instances.
 - Definitions are browser-local (`localStorage`), bounded to 100, and validated before rendering. This is not a cloud/shared library or linked-instance propagation.
 - Existing Symbol Sprayer and seven symbol-adjustment brushes remain available as separate canvas tools.
+
+
+### Graphic Styles implementation (2026-12-18)
+
+- Added a persistent local Graphic Styles library to Assets. A style can be created from the first selected object's supported appearance and applied to the current selection in one undoable appearance update.
+- Stored fields include fill/stroke, stroke geometry, opacity, blend mode, gradient, blur and shadow. Embedded image payloads are deliberately excluded to avoid duplicating large raster data into the style library.
+- Definitions are browser-local and limited to 100. Multi-fill/multi-stroke Appearance stacks and cloud libraries remain outstanding.

@@ -948,3 +948,9 @@ These slices are committed to `feat/illustrator-parity`. Automated tests remain 
 
 - [x] Assets panel symbol library: create a named symbol from selected artwork, persist definitions locally, place independent editable instances, and delete definitions.
 - [~] Symbol Sprayer and adjustment brushes remain canvas-based; linked-instance propagation, shared libraries and cross-device sync are not included.
+
+
+## Illustrator parity — Graphic Styles (2026-12-18)
+
+- [x] Create, persist, apply and delete reusable Graphic Styles from the Assets panel.
+- [~] Styles capture the supported single-appearance model; full multi-fill/multi-stroke Appearance stacks and shared libraries remain outstanding.

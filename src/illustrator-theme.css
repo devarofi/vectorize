@@ -318,3 +318,10 @@ kbd { border-color: var(--ui-line); border-radius: 2px; color: var(--ui-text-dim
 .symbol-library-thumb { display: grid; width: 19px; height: 19px; flex: 0 0 19px; place-items: center; border: 1px solid var(--ui-line); color: var(--ui-accent); }
 .symbol-library-delete { width: 25px; height: 25px; border: 1px solid var(--ui-line-soft); border-radius: 2px; color: var(--ui-text-dim); background: transparent; }
 .symbol-library-delete:hover { color: #fff; background: #8b3030; }
+/* Reusable graphic styles */
+.graphic-style-list { display: grid; gap: 3px; margin-top: 7px; }
+.graphic-style-row { display: flex; min-width: 0; align-items: center; gap: 4px; }
+.graphic-style-apply { display: flex; flex: 1; min-width: 0; align-items: center; gap: 8px; height: 30px; padding: 0 6px; border: 1px solid var(--ui-line-soft); border-radius: 2px; color: var(--ui-text); background: var(--ui-bg-raised); text-align: left; font-size: 11px; }
+.graphic-style-apply:hover { border-color: var(--ui-accent); }
+.graphic-style-apply > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.graphic-style-preview { width: 30px; height: 18px; flex: 0 0 30px; border: 2px solid var(--style-stroke); background: var(--style-fill); box-shadow: 0 0 0 1px var(--ui-line); }

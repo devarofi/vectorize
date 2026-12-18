@@ -141,6 +141,23 @@ function loadSymbolLibrary() {
   catch { return []; }
 }
 let symbolLibrary = loadSymbolLibrary();
+const GRAPHIC_STYLE_KEY = 'vectorize.graphic-styles.v1';
+const GRAPHIC_STYLE_FIELDS = ['fill', 'stroke', 'strokeWidth', 'opacity', 'strokeLinecap', 'strokeLinejoin', 'strokeMiterLimit', 'strokeDasharray', 'strokeAlign', 'blendMode', 'fillGradient', 'blur', 'shadow'];
+function loadGraphicStyles() {
+  try { const value = JSON.parse(localStorage.getItem(GRAPHIC_STYLE_KEY) || '[]'); return Array.isArray(value) ? value.filter((item) => item && typeof item.name === 'string' && item.style && typeof item.style === 'object').slice(0, 100) : []; }
+  catch { return []; }
+}
+let graphicStyles = loadGraphicStyles();
+function saveGraphicStyles() { try { localStorage.setItem(GRAPHIC_STYLE_KEY, JSON.stringify(graphicStyles)); } catch { alert('Could not save graphic styles in this browser storage.'); } }
+function renderGraphicStyles() {
+  const host = document.querySelector('#graphic-style-list'); if (!host) return;
+  host.innerHTML = graphicStyles.map((item, index) => {
+    const fill = /^#[0-9a-f]{3,8}$/i.test(item.style.fill || '') ? item.style.fill : 'transparent';
+    const stroke = /^#[0-9a-f]{3,8}$/i.test(item.style.stroke || '') ? item.style.stroke : 'transparent';
+    return '<div class="graphic-style-row"><button type="button" class="graphic-style-apply" data-graphic-style-use="' + index + '" title="Apply ' + escapeHtml(item.name) + '"><span class="graphic-style-preview" style="--style-fill:' + fill + ';--style-stroke:' + stroke + '"></span><span>' + escapeHtml(item.name) + '</span></button><button type="button" class="symbol-library-delete" data-graphic-style-delete="' + index + '" aria-label="Delete ' + escapeHtml(item.name) + '">×</button></div>';
+  }).join('') || '<p class="muted">Select styled artwork and choose Create from selection.</p>';
+}
+
 function saveSymbolLibrary() { try { localStorage.setItem(SYMBOL_LIBRARY_KEY, JSON.stringify(symbolLibrary)); } catch { alert('Could not save the symbol library in this browser storage.'); } }
 function renderSymbolLibrary() {
   const host = document.querySelector('#symbol-library-list'); if (!host) return;
@@ -539,6 +556,11 @@ function renderEditor() {
                   <button type="button" class="ui-button" id="add-custom-swatch">Add</button>
                 </div>
                 <div id="custom-swatch-list" class="custom-swatch-list"></div>
+              </div>
+              <div class="panel-section graphic-styles-panel">
+                <div class="section-heading"><h3>Graphic Styles</h3><span class="muted">Reusable appearance</span></div>
+                <div class="symbol-library-create"><input id="graphic-style-name" type="text" maxlength="64" placeholder="Style name" aria-label="Graphic style name" /><button type="button" class="ui-button" id="create-graphic-style">Create from selection</button></div>
+                <div id="graphic-style-list" class="graphic-style-list"></div>
               </div>
               <div class="panel-section symbol-library-panel">
                 <div class="section-heading"><h3>Symbols</h3><span class="muted">Local library</span></div>
@@ -1065,6 +1087,23 @@ function renderEditor() {
     }
   });
   renderSymbolLibrary();
+  renderGraphicStyles();
+  document.querySelector('#create-graphic-style').addEventListener('click', () => {
+    const selected = store.selectedNodes(); if (!selected.length) { alert('Select artwork before creating a graphic style.'); return; }
+    if (graphicStyles.length >= 100) { alert('The graphic style library can contain up to 100 entries.'); return; }
+    const input = document.querySelector('#graphic-style-name');
+    const name = input.value.trim() || ('Graphic Style ' + (graphicStyles.length + 1));
+    if (graphicStyles.some((item) => item.name.toLowerCase() === name.toLowerCase())) { alert('A graphic style with that name already exists.'); return; }
+    const source = selected[0].style || {}; const style = {};
+    for (const key of GRAPHIC_STYLE_FIELDS) if (source[key] !== undefined) style[key] = structuredClone(source[key]);
+    graphicStyles = [...graphicStyles, { id: nextId('graphic-style'), name, style }];
+    saveGraphicStyles(); renderGraphicStyles(); input.value = '';
+  });
+  document.querySelector('#graphic-style-list').addEventListener('click', (event) => {
+    const apply = event.target.closest('[data-graphic-style-use]'), remove = event.target.closest('[data-graphic-style-delete]');
+    if (apply) { const item = graphicStyles[Number(apply.dataset.graphicStyleUse)]; if (!item) return; store.patchSelectedStyle(structuredClone(item.style)); scheduleRender(); }
+    else if (remove) { const index = Number(remove.dataset.graphicStyleDelete); if (!Number.isInteger(index) || !graphicStyles[index]) return; graphicStyles = graphicStyles.filter((_, i) => i !== index); saveGraphicStyles(); renderGraphicStyles(); }
+  });
   document.querySelector('#create-symbol').addEventListener('click', () => {
     const selected = store.selectedNodes();
     if (!selected.length) { alert('Select one or more objects before creating a symbol.'); return; }
