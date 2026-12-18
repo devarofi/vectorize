@@ -13,6 +13,8 @@
  *  - Derived values use computed(); list rendering uses listOf()+loop().
  */
 
+import { brushById } from '../core/brushes.js';
+import { flattenSpine, sampleBySpacing, sampleSpine, mapAnchorPoints } from '../core/spine.js';
 import { normalizePattern } from '../core/patterns.js';
 import { stateOf, computed, batch } from '@daevsoft/jetz';
 import {
@@ -26,6 +28,7 @@ import {
   translateShape,
   validateDocument,
   createRect,
+  createEllipse,
   DEFAULT_STYLE,
   resizeShapeToBox,
 } from '../core/document.js';
@@ -2533,6 +2536,76 @@ export function setDrawingOptions(patch) {
   drawingOptions.value = { ...drawingOptions.peek(), ...patch };
 }
 
+export { BRUSH_PRESETS } from '../core/brushes.js';
+
+/** Active brush preset id (view state; drives the Paintbrush/Pencil options). */
+export const activeBrush = stateOf('round');
+
+/** Apply a brush preset: freehand options, current style, and any selected stroked paths. */
+export function applyBrush(id, { toSelection = true } = {}) {
+  const brush = brushById(id);
+  if (!brush) return false;
+  activeBrush.value = id;
+  setDrawingOptions({ width: brush.width, taper: brush.taper, taperAmount: brush.taperAmount ?? 0.3, pressure: brush.pressure, smoothing: brush.smoothing });
+  setCurrentStyle({ strokeWidth: brush.width, ...brush.style });
+  if (toSelection) {
+    const ids = selection.peek().filter((sid) => { const f = findShape(doc.peek(), sid); return f && f.shape.kind !== 'group' && f.shape.style?.stroke; });
+    if (ids.length) transact(`Brush ${brush.name}`, (draft) => {
+      for (const sid of ids) { const f = findShape(draft, sid); if (f) f.shape.style = { ...f.shape.style, strokeWidth: brush.width, ...brush.style }; }
+    });
+  }
+  statusText.value = `Brush: ${brush.name}`;
+  return true;
+}
+
+/**
+ * Scatter brush: stamp copies of a shape (a selected symbol/shape) or dots along the selected path.
+ * Select the path only for dots, or a path plus another shape (the stamp, the topmost) to scatter that.
+ */
+export function scatterAlongPath({ spacing = 24, size = 8, sizeJitter = 0.4, rotate = true, seed = 7 } = {}) {
+  const located = selection.peek().map((id) => findShape(doc.peek(), id)).filter(Boolean);
+  const spineItem = located.find((f) => f.shape.kind === 'path' && !f.shape.geometry.closed) || located.find((f) => f.shape.kind === 'path');
+  if (!spineItem) { statusText.value = 'Scatter: select a path'; return false; }
+  const stamp = located.find((f) => f !== spineItem && f.shape.kind !== 'group');
+  const path = shapeToPath(spineItem.shape);
+  const poly = flattenSpine(path.points, path.closed);
+  if (poly.length < 2) return false;
+  const samples = sampleBySpacing(poly, spacing);
+  let state = seed >>> 0;
+  const rand = () => { state = (state + 0x6D2B79F5) >>> 0; let t = state; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const fill = spineItem.shape.style.stroke || spineItem.shape.style.fill || '#1f2937';
+  const items = [];
+  for (const sample of samples) {
+    const r = Math.max(0.5, (size / 2) * (1 + (rand() * 2 - 1) * sizeJitter));
+    let made;
+    if (stamp) {
+      const b = shapeBounds(stamp.shape);
+      const outline = shapeToPath(stamp.shape);
+      if (!outline) continue;
+      const scale = (r * 2) / Math.max(1, Math.max(b.width, b.height));
+      const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+      const rad = rotate ? sample.angle : 0, cos = Math.cos(rad), sin = Math.sin(rad);
+      const move = (q) => { const dx = (q.x - cx) * scale, dy = (q.y - cy) * scale; return { x: sample.x + dx * cos - dy * sin, y: sample.y + dx * sin + dy * cos }; };
+      made = createPath(mapAnchorPoints(outline.points, move), { closed: outline.closed }, { ...stamp.shape.style });
+      made.name = 'Scatter item';
+    } else {
+      made = createEllipse({ x: sample.x - r, y: sample.y - r, width: r * 2, height: r * 2 }, { fill, stroke: null, strokeWidth: 0, opacity: 1 });
+      made.name = 'Scatter dot';
+    }
+    if (made) items.push(made);
+  }
+  if (!items.length) return false;
+  const groupId = nextId('group');
+  transact('Scatter along path', (draft) => {
+    const f = findShape(draft, spineItem.shape.id);
+    if (!f) return;
+    f.siblings.splice(f.shapeIndex + 1, 0, { id: groupId, kind: 'group', name: 'Scatter', visible: true, locked: false, children: items });
+  });
+  selection.value = [groupId];
+  statusText.value = `Scattered ${items.length} items`;
+  return true;
+}
+
 /** Convert the selected stroked paths into filled shapes (Object > Outline Stroke). */
 export function outlineSelectedStrokes() {
   const ids = selection.peek();
@@ -2722,14 +2795,29 @@ export function roughenSelected({ size = 3, spacing = 8, smooth = true, seed = 1
 /** Blend: N interpolated shapes between two selected closed shapes, grouped with them. */
 export function makeBlend(steps = 5) {
   const count = Math.max(1, Math.min(100, Math.round(Number(steps)) || 1));
-  const ids = selection.peek();
-  const located = ids.map((id) => findShape(doc.peek(), id));
-  const ok = located.length === 2 && located.every((item) => item && ['path', 'rect', 'ellipse'].includes(item.shape.kind) && shapeToPath(item.shape)?.closed);
-  if (!ok) { statusText.value = 'Blend: select exactly two closed shapes'; return false; }
+  const allLocated = selection.peek().map((id) => findShape(doc.peek(), id));
+  const isClosedShape = (item) => item && ['path', 'rect', 'ellipse'].includes(item.shape.kind) && shapeToPath(item.shape)?.closed;
+  // A third, open path selected alongside the two shapes is the spine to blend along.
+  const spineItem = allLocated.length === 3 ? allLocated.find((item) => item?.shape.kind === 'path' && !item.shape.geometry.closed) : null;
+  const located = spineItem ? allLocated.filter((item) => item !== spineItem) : allLocated;
+  const ok = located.length === 2 && located.every(isClosedShape);
+  if (!ok) { statusText.value = 'Blend: select exactly two closed shapes (plus an optional open path as spine)'; return false; }
   if (located[0].siblings !== located[1].siblings) { statusText.value = 'Blend: both shapes must share the same parent'; return false; }
   const [first, second] = [...located].sort((a, b) => a.shapeIndex - b.shapeIndex);
   const a = shapeToPath(first.shape), b = shapeToPath(second.shape);
-  const rings = blendOutlines(a.points, b.points, count);
+  let rings = blendOutlines(a.points, b.points, count);
+  const centroid = (pts) => ({ x: pts.reduce((m, p) => m + p.x, 0) / pts.length, y: pts.reduce((m, p) => m + p.y, 0) / pts.length });
+  let endShift = null;
+  if (spineItem) {
+    const sp = shapeToPath(spineItem.shape);
+    const spine = sampleSpine(flattenSpine(sp.points, false), count + 2);
+    const ca = centroid(flattenSpine(a.points, true)), cb = centroid(flattenSpine(b.points, true));
+    rings = rings.map((ring, i) => {
+      const c = centroid(ring), at = spine[i + 1];
+      return ring.map((p) => ({ x: p.x - c.x + at.x, y: p.y - c.y + at.y }));
+    });
+    endShift = [{ x: spine[0].x - ca.x, y: spine[0].y - ca.y }, { x: spine.at(-1).x - cb.x, y: spine.at(-1).y - cb.y }];
+  }
   const sa = first.shape.style, sb = second.shape.style;
   const mid = (x, y, t) => (Number.isFinite(x) && Number.isFinite(y) ? x + (y - x) * t : (t < 0.5 ? x : y));
   const groupId = nextId('group');
@@ -2750,10 +2838,12 @@ export function makeBlend(steps = 5) {
       shape.name = `Blend step ${i + 1}`;
       return shape;
     });
+    if (endShift) { translateShape(fa.shape, endShift[0].x, endShift[0].y); translateShape(fb.shape, endShift[1].x, endShift[1].y); }
     const members = [fa.shape, ...made, fb.shape];
     for (const item of [fa, fb]) { const at = list.indexOf(item.shape); if (at >= 0) list.splice(at, 1); }
     const insertAt = Math.min(Math.max(0, first.shapeIndex), list.length);
-    list.splice(insertAt, 0, { id: groupId, kind: 'group', name: 'Blend', visible: true, locked: false, children: members });
+    if (spineItem) { const fs = findShape(draft, spineItem.shape.id); if (fs) { const at = fs.siblings.indexOf(fs.shape); if (at >= 0) fs.siblings.splice(at, 1); } }
+    list.splice(Math.min(insertAt, list.length), 0, { id: groupId, kind: 'group', name: spineItem ? 'Blend (spine)' : 'Blend', visible: true, locked: false, children: members });
   });
   selection.value = [groupId];
   statusText.value = `Blend made with ${count} steps`;

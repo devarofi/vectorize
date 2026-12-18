@@ -116,5 +116,21 @@ export function mountLibraryPanels({ store, host, onChange }) {
     if (event.target.id === 'pattern-remove') { store.setPatternFill(null); onChange(); }
   });
 
+  // ---- Brushes ----------------------------------------------------------
+  const br = section(host, 'brushes-panel', 'Brushes', 'Paintbrush / Pencil presets',
+    `<div class="library-grid" id="brush-presets">${store.BRUSH_PRESETS.map((b) => `<button type="button" class="library-item" data-brush="${b.id}" title="${esc(b.name)}"><span class="library-thumb brush-thumb">${esc(b.name)}</span></button>`).join('')}</div>
+     <div class="transform-grid fur-grid"><label class="property-field"><span>Spacing</span><input id="scatter-spacing" type="number" min="2" max="500" value="24" /></label>
+     <label class="property-field"><span>Size</span><input id="scatter-size" type="number" min="1" max="500" value="8" /></label>
+     <label class="property-field"><span>Jitter</span><input id="scatter-jitter" type="number" min="0" max="1" step="0.1" value="0.4" /></label></div>
+     <div class="property-row"><button type="button" class="ui-button" id="scatter-apply" title="Select a path (and optionally a stamp shape)">Scatter along path</button></div>`);
+  br.addEventListener('click', (event) => {
+    const brush = event.target.closest('[data-brush]');
+    if (brush) { store.applyBrush(brush.dataset.brush); onChange(); }
+    if (event.target.id === 'scatter-apply') {
+      store.scatterAlongPath({ spacing: Number(br.querySelector('#scatter-spacing').value), size: Number(br.querySelector('#scatter-size').value), sizeJitter: Number(br.querySelector('#scatter-jitter').value) });
+      onChange();
+    }
+  });
+
   return { refreshRecolor: renderRecolor, section: (id, title, hint, body) => section(host, id, title, hint, body), esc };
 }

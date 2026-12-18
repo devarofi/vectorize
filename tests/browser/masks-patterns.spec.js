@@ -41,3 +41,22 @@ test('pattern fill renders, exports, validates and can be removed', async ({ pag
   await expect(page.locator('#editor-canvas defs pattern[id^="vectorize-pattern-"]')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('brush preset, scatter along path and blend along a spine', async ({ page }) => {
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await open(page);
+  const path = await add(page, "model.createPath([{x:100,y:300},{x:300,y:200},{x:500,y:300}],{closed:false},{fill:null,stroke:'#336',strokeWidth:2})");
+  await editor(page, "store.select(arg); store.applyBrush('marker');", [path]);
+  expect(await editor(page, 'return store.doc.peek().layers[0].shapes[0].style.strokeWidth;')).toBe(14);
+  expect(await editor(page, 'return store.scatterAlongPath({spacing:40,size:10});')).toBe(true);
+  const n = await editor(page, 'const g = store.doc.peek().layers[0].shapes.find((s) => s.name === "Scatter"); return g.children.length;');
+  expect(n).toBeGreaterThan(5);
+
+  const a = await add(page, "model.createEllipse({x:100,y:500,width:40,height:40},{fill:'#f00'})");
+  const b = await add(page, "model.createRect(200,500,80,80,{fill:'#00f'})");
+  const spine = await add(page, "model.createPath([{x:100,y:100},{x:300,y:50},{x:600,y:120}],{closed:false},{fill:null,stroke:'#000',strokeWidth:1})");
+  expect(await editor(page, 'store.select(arg); return store.makeBlend(3);', [a, b, spine])).toBe(true);
+  const count = await editor(page, "return store.doc.peek().layers[0].shapes.find((s) => s.name === 'Blend (spine)').children.length;");
+  expect(count).toBe(5);
+  expect(errors).toEqual([]);
+});
