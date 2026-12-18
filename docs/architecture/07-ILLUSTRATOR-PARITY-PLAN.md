@@ -188,3 +188,9 @@ Remaining P0 work: image placement/embed model, ruler and guide interaction, gri
 
 - Follow-up correctness: applying a saved Graphic Style now clears incompatible prior fill modes unless the saved style explicitly includes them; solid custom swatches clear gradient/image/pattern fills. Recolor Artwork also hue-shifts pattern foreground/background colours.
 - Navigator artwork generation is deferred while the Assets page is hidden and refreshed when Assets opens; viewport-only updates continue to reuse the thumbnail.
+
+
+### Preferences (2026-12-18)
+
+- Added a Preferences dialog for grid spacing/visibility, ruler and guide visibility, object snapping, default brush width and chrome contrast. Settings persist in browser-local storage and are restored when the editor opens.
+- The keyboard shortcut editor and named workspace presets are still outstanding; shortcuts remain the existing documented defaults.

@@ -371,3 +371,18 @@ kbd { border-color: var(--ui-line); border-radius: 2px; color: var(--ui-text-dim
 #editor-canvas.view-cmyk-proof .scene { filter:saturate(.82) contrast(.97) hue-rotate(-2deg); }
 
 .export-screens-panel .property-row { display:flex; gap:6px; flex-wrap:wrap; }
+
+
+/* Preferences dialog */
+.preferences-backdrop { position:fixed; z-index:80; inset:0; display:grid; place-items:center; padding:18px; background:rgba(0,0,0,.55); }
+.preferences-backdrop[hidden] { display:none; }
+.preferences-dialog { width:min(460px,100%); padding:14px; border:1px solid var(--ui-line); border-radius:5px; color:var(--ui-text); background:var(--ui-bg); box-shadow:0 18px 60px rgba(0,0,0,.4); }
+.preferences-dialog header,.preferences-dialog footer { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.preferences-dialog h2 { margin:0; font-size:15px; color:var(--ui-text-bright); }
+.preferences-dialog header button { width:26px; height:26px; border:1px solid var(--ui-line); color:var(--ui-text); background:var(--ui-bg-raised); }
+.preferences-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:18px 0; }
+.preferences-grid label:not(.pref-check) { display:grid; gap:5px; color:var(--ui-text-dim); font-size:11px; }
+.preferences-grid input:not([type=checkbox]),.preferences-grid select { width:100%; height:27px; }
+.preferences-grid .pref-check { display:flex; align-items:center; gap:8px; color:var(--ui-text); font-size:11px; }
+.preferences-dialog footer { justify-content:flex-end; padding-top:10px; border-top:1px solid var(--ui-line); }
+@media(max-width:480px){.preferences-grid{grid-template-columns:1fr;}}

@@ -1030,3 +1030,9 @@ These slices are committed to `feat/illustrator-parity`. Automated tests remain 
 
 - [x] Split plain rectangle objects into configurable editable cell groups in one undoable transaction.
 - [~] Non-rectangular clipping, live-effect expansion, gap controls and advanced grid options remain outstanding.
+
+
+## Illustrator parity — Preferences
+
+- [x] Persistent preferences for rulers, guides, grid spacing/visibility, object snapping, default brush width and chrome contrast.
+- [ ] Editable keyboard shortcut map and named workspace presets remain outstanding.

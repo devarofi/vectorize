@@ -333,6 +333,7 @@ const COMMAND_LIST = [
 ];
 
 function renderEditor() {
+  applySavedPreferences();
   if (!autosaveRestoreChecked) {
     autosaveRestoreChecked = true;
     const recovery = loadAutosave();
@@ -643,6 +644,21 @@ function renderEditor() {
             </section>
           </div>
         </aside>
+        <div class="preferences-backdrop" id="preferences-dialog" hidden>
+          <section class="preferences-dialog" role="dialog" aria-modal="true" aria-labelledby="preferences-title">
+            <header><h2 id="preferences-title">Preferences</h2><button type="button" id="preferences-close" aria-label="Close preferences">×</button></header>
+            <div class="preferences-grid">
+              <label><span>Grid spacing</span><input id="pref-grid-spacing" type="number" min="0" max="1000" step="1" /></label>
+              <label><span>Default brush width</span><input id="pref-brush-width" type="number" min="1" max="100" step="0.5" /></label>
+              <label class="pref-check"><input id="pref-show-rulers" type="checkbox" /><span>Show rulers</span></label>
+              <label class="pref-check"><input id="pref-show-guides" type="checkbox" /><span>Show guides</span></label>
+              <label class="pref-check"><input id="pref-show-grid" type="checkbox" /><span>Show grid</span></label>
+              <label class="pref-check"><input id="pref-snap-objects" type="checkbox" /><span>Snap to objects</span></label>
+              <label><span>Chrome contrast</span><select id="pref-contrast" class="compact-select"><option value="auto">Follow system</option><option value="normal">Normal</option><option value="high">High contrast</option></select></label>
+            </div>
+            <footer><button type="button" class="ui-button" id="preferences-cancel">Cancel</button><button type="button" class="ui-button primary" id="preferences-save">Save preferences</button></footer>
+          </section>
+        </div>
         <div class="command-palette-backdrop" id="command-palette" hidden>
           <div class="command-palette" role="dialog" aria-modal="true" aria-label="Command palette">
             <input id="command-palette-input" type="text" placeholder="Type a command… (Esc to close)" aria-label="Command palette input" autocomplete="off" />
@@ -820,7 +836,7 @@ function renderEditor() {
     Effect: [['Effects are not available for current geometry model', 'noop']],
     // A '---*' command paints a separator instead of an item.
     View: [['Fit artboard', 'fit'], ['Zoom in', 'zoom-in'], ['Zoom out', 'zoom-out'], ['---1', '---'], ['Preview', 'view-preview'], ['Outline', 'view-outline'], ['Pixel Preview', 'view-pixel'], ['CMYK Soft Proof (approx.)', 'toggle-cmyk-proof'], ['---2', '---'], ['Show Rulers', 'toggle-rulers'], ['Show Guides', 'toggle-guides'], ['Lock Guides', 'lock-guides'], ['Make Guides from Selection', 'make-guides'], ['Clear Guides', 'clear-guides'], ['---g', '---'], ['Show Grid', 'show-grid'], ['Set Grid Spacing…', 'grid-spacing'], ['Snap to Grid', 'snap-grid'], ['Snap to objects', 'snap-objects'], ['High-contrast chrome', 'contrast-cycle'], ['Artboard background…', 'artboard-background']],
-    Window: [['Properties panel', 'panel-properties'], ['Layers panel', 'panel-layers'], ['Assets panel', 'panel-assets']],
+    Window: [['Preferences…', 'preferences'], ['Properties panel', 'panel-properties'], ['Layers panel', 'panel-layers'], ['Assets panel', 'panel-assets']],
     Help: [['Keyboard shortcuts', 'shortcuts'], ['Feature support', 'support']],
   };
   const menuPopover = document.querySelector('#menu-popover');
@@ -957,6 +973,7 @@ function renderEditor() {
         store.setArtboardBackground(promptArtboardBackground());
         renderer?.render();
         break;
+      case 'preferences': openPreferences(); break;
       case 'panel-properties': switchPanel('properties'); break;
       case 'panel-layers': switchPanel('layers'); break;
       case 'panel-assets': switchPanel('assets'); break;
@@ -1130,6 +1147,15 @@ function renderEditor() {
     }
     event.target.value = '';
     scheduleRender();
+  });
+  document.querySelector('#preferences-close').addEventListener('click', closePreferences);
+  document.querySelector('#preferences-cancel').addEventListener('click', closePreferences);
+  document.querySelector('#preferences-dialog').addEventListener('click', (event) => { if (event.target.id === 'preferences-dialog') closePreferences(); });
+  document.querySelector('#preferences-save').addEventListener('click', () => {
+    const prefs = { gridSpacing: Math.max(0, Math.min(1000, Number(document.querySelector('#pref-grid-spacing').value) || 0)), brushWidth: Math.max(1, Math.min(100, Number(document.querySelector('#pref-brush-width').value) || 5)), showRulers: document.querySelector('#pref-show-rulers').checked, showGuides: document.querySelector('#pref-show-guides').checked, showGrid: document.querySelector('#pref-show-grid').checked, snapObjects: document.querySelector('#pref-snap-objects').checked, chromeContrast: document.querySelector('#pref-contrast').value };
+    try { localStorage.setItem(PREFERENCES_KEY, JSON.stringify(prefs)); } catch { alert('Preferences could not be saved in this browser.'); }
+    store.setGridSize(prefs.gridSpacing); store.showGrid.value = prefs.showGrid && prefs.gridSpacing > 0; store.showRulers.value = prefs.showRulers; store.showGuides.value = prefs.showGuides; store.snapToObjects.value = prefs.snapObjects; store.setDrawingOptions({ width: prefs.brushWidth }); applyChromeContrast(prefs.chromeContrast);
+    closePreferences(); scheduleRender();
   });
   document.querySelector('#layer-search').addEventListener('input', applyLayerSearch);
   document.querySelector('#navigator-preview').addEventListener('click', (event) => {
@@ -2293,6 +2319,27 @@ function applyLayerSearch() {
     if (tree) tree.hidden = tokens.length > 0 && !objectMatch;
   });
 }
+const PREFERENCES_KEY = 'vectorize.preferences.v1';
+function loadPreferences() {
+  const defaults = { gridSpacing: 16, brushWidth: 5, showRulers: false, showGuides: true, showGrid: false, snapObjects: false, chromeContrast: 'auto' };
+  try { const saved = JSON.parse(localStorage.getItem(PREFERENCES_KEY) || '{}'); return { ...defaults, ...saved }; } catch { return defaults; }
+}
+function applySavedPreferences() {
+  const p = loadPreferences(); store.setGridSize(p.gridSpacing); store.showGrid.value = !!p.showGrid; store.showRulers.value = !!p.showRulers; store.showGuides.value = !!p.showGuides; store.snapToObjects.value = !!p.snapObjects; store.setDrawingOptions({ width: Math.max(1, Math.min(100, Number(p.brushWidth) || 5)) }); applyChromeContrast(['auto','normal','high'].includes(p.chromeContrast) ? p.chromeContrast : 'auto');
+}
+function openPreferences() {
+  const p = loadPreferences();
+  document.querySelector('#pref-grid-spacing').value = store.gridSize.peek();
+  document.querySelector('#pref-brush-width').value = store.drawingOptions.peek().width;
+  document.querySelector('#pref-show-rulers').checked = store.showRulers.peek();
+  document.querySelector('#pref-show-guides').checked = store.showGuides.peek();
+  document.querySelector('#pref-show-grid').checked = store.showGrid.peek();
+  document.querySelector('#pref-snap-objects').checked = store.snapToObjects.peek();
+  document.querySelector('#pref-contrast').value = getChromeContrast();
+  document.querySelector('#preferences-dialog').hidden = false;
+}
+function closePreferences() { document.querySelector('#preferences-dialog').hidden = true; }
+
 function switchPanel(name) {
   document.querySelectorAll('[data-panel-tab]').forEach((tab) => {
     const active = tab.dataset.panelTab === name;
