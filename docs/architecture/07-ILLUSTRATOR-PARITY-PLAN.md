@@ -248,3 +248,8 @@ Remaining parity gaps include full Illustrator Expand Appearance semantics, per-
 ### Presentation mode (2026-12-18)
 
 - Added a chrome-free presentation mode that hides the menu, tool rail, inspector, document tabs and status bar, expands the canvas, and optionally requests browser fullscreen. Escape or the on-canvas exit control returns to editing.
+
+
+### Status-bar artboard navigation (2026-12-18)
+
+- Added a status-bar artboard selector that zooms and pans to the chosen artboard. Documents without explicit artboard arrays expose their document bounds as a single Artboard 1 entry.

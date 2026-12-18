@@ -401,7 +401,7 @@ function renderEditor() {
         <section class="canvas-area" aria-label="Drawing canvas">
           <div class="canvas-meta doc-tabs" aria-label="Open documents"><div id="document-tabs" role="tablist" aria-label="Document tabs"></div><button type="button" id="new-document-tab" class="new-document-tab" title="New document tab" aria-label="New document tab">＋</button><span class="doc-tab-mode">@ <span id="zoom-label">100%</span> <span id="document-colour-mode">(RGB/Preview)</span></span></div>
           <div class="canvas-wrap"><svg id="editor-canvas" role="img" aria-label="Vector artwork canvas"></svg><button type="button" id="presentation-exit" class="presentation-exit" hidden>Exit presentation · Esc</button></div>
-          <footer class="statusbar"><span class="status-artboard" id="artboard-size">Artboard 1280 × 800</span><span id="status-text">Ready</span><span id="object-count">0 objects</span></footer>
+          <footer class="statusbar"><span class="status-artboard" id="artboard-size">Artboard 1280 × 800</span><select id="status-artboard" class="status-artboard-select" aria-label="Navigate artboards"></select><span id="status-text">Ready</span><span id="object-count">0 objects</span></footer>
         </section>
         <aside class="inspector" aria-label="Properties and document panels">
           <div class="inspector-tabs" role="tablist" aria-label="Right panels">
@@ -1181,8 +1181,9 @@ function renderEditor() {
   });
   document.querySelector('#document-tabs').addEventListener('click', (event) => { const close = event.target.closest('[data-close-document-tab]'); if (close) { closeDocumentTab(close.dataset.closeDocumentTab); return; } const tab = event.target.closest('[data-document-tab]'); if (tab) activateDocumentTab(tab.dataset.documentTab); });
   document.querySelector('#new-document-tab').addEventListener('click', createNewDocumentTab);
+  document.querySelector('#status-artboard').addEventListener('change', (event) => { const d = store.doc.peek(), boards = d.artboards?.length ? d.artboards : [{ id: 'artboard-1', x: 0, y: 0, width: d.width, height: d.height }]; const board = boards.find((item) => item.id === event.target.value); if (board) store.zoomToBox(board); scheduleRender(); });
   document.querySelector('#presentation-exit').addEventListener('click', () => togglePresentationMode(false));
-  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && presentationMode) togglePresentationMode(false); });
+  addRenderListener(document, 'fullscreenchange', () => { if (!document.fullscreenElement && presentationMode) togglePresentationMode(false); });
   document.querySelector('#layer-search').addEventListener('input', applyLayerSearch);
   document.querySelector('#navigator-preview').addEventListener('click', (event) => {
     const svg = event.currentTarget.querySelector('svg'); if (!svg) return;
@@ -1637,6 +1638,8 @@ function updatePanels() {
   updateNavigatorAndInfo();
   document.querySelector('.document-name').firstChild.textContent = store.doc.peek().name || 'Untitled';
   document.querySelector('#artboard-size').textContent = `Artboard ${store.doc.peek().width} × ${store.doc.peek().height}`;
+  const artboardSelect = document.querySelector('#status-artboard');
+  if (artboardSelect) { const boards = store.doc.peek().artboards?.length ? store.doc.peek().artboards : [{ id: 'artboard-1', name: 'Artboard 1', x: 0, y: 0, width: store.doc.peek().width, height: store.doc.peek().height }]; const current = artboardSelect.value; artboardSelect.innerHTML = boards.map((board, index) => '<option value="' + escapeHtml(board.id) + '">' + escapeHtml(board.name || ('Artboard ' + (index + 1))) + '</option>').join(''); if (boards.some((board) => board.id === current)) artboardSelect.value = current; }
   const colourModeLabel = document.querySelector('#document-colour-mode');
   if (colourModeLabel) colourModeLabel.textContent = store.cmykSoftProof.peek() ? '(RGB document / CMYK proof approximation)' : '(RGB/Preview)';
   const layerList = document.querySelector('#layer-list');

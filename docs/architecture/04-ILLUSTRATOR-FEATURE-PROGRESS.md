@@ -1097,3 +1097,8 @@ These slices are committed to `feat/illustrator-parity`. Automated tests remain 
 ## Illustrator parity — Presentation Mode
 
 - [x] Chrome-free canvas presentation mode with optional fullscreen, Escape and on-canvas exit control.
+
+
+## Illustrator parity — artboard navigation
+
+- [x] Status-bar artboard selector with zoom-to-artboard navigation; single-artboard fallback for legacy documents.
