@@ -1,6 +1,7 @@
 import * as store from './store/editorStore.js';
 import { SvgRenderer } from './engine/renderer.js';
 import { Rulers } from './engine/rulers.js';
+import { mountLibraryPanels } from './ui/libraryPanels.js';
 import { InteractionController } from './engine/interactions.js';
 import { createRouter } from './app/router.js';
 import { createDocument, createRect, createEllipse, createLine, createPath, createCompound, findShape } from './core/document.js';
@@ -50,6 +51,7 @@ let resizeObserver;
 let renderQueued = false;
 
 let rulers = null;
+let libraryUi = null;
 
 function scheduleRender() {
   if (renderQueued) return;
@@ -552,6 +554,7 @@ function renderEditor() {
   renderer = new SvgRenderer({ svg, store });
   interactions = new InteractionController({ svg, renderer });
   rulers = new Rulers(svg.parentElement, store, () => scheduleRender());
+  libraryUi = mountLibraryPanels({ store, host: document.querySelector('#panel-assets'), onChange: () => scheduleRender() });
 
   // Integration hook for scripts, tests and automation (stable API):
   window.vectorizeEditor = { store, exportSvg, runCommand: (command) => runCommand(command) };

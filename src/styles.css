@@ -606,3 +606,9 @@ textarea.canvas-text-editor { resize: both; min-width: 14ch; }
 .ruler-h { left: 18px; top: 0; height: 18px; right: 0; cursor: row-resize; }
 .ruler-v { left: 0; top: 18px; width: 18px; bottom: 0; cursor: col-resize; }
 .ruler-corner { position: absolute; z-index: 6; left: 0; top: 0; width: 18px; height: 18px; background: #343434; border-right: 1px solid #1f1f1f; border-bottom: 1px solid #1f1f1f; }
+
+.library-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 6px; }
+.library-item { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.library-thumb { width: 28px; height: 28px; flex: 0 0 28px; border-radius: 3px; padding: 0; cursor: pointer; }
+.symbol-thumb { background: #3a3a3a; color: #9cc; border: 1px solid #555; }
+.library-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }

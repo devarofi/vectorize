@@ -2892,3 +2892,114 @@ export function guidesFromSelection() {
   showGuides.value = true;
   return true;
 }
+
+/* ------------------------------------------------------------------ */
+/* Graphic styles and symbols (document-independent libraries)          */
+/* ------------------------------------------------------------------ */
+
+const APPEARANCE_KEYS = ['fill', 'fillGradient', 'fillImage', 'stroke', 'strokeWidth', 'strokeLinecap', 'strokeLinejoin', 'strokeMiterLimit', 'strokeDasharray', 'strokeAlign', 'opacity', 'blendMode', 'blur', 'shadow'];
+
+/** Named appearances: `{ id, name, style }`. Persisted by the UI layer. */
+export const graphicStyles = snapshotState(/** @type {{id:string,name:string,style:object}[]} */ ([]));
+export function setGraphicStyles(list) { graphicStyles.value = Array.isArray(list) ? list.filter((item) => item && item.id && item.name && item.style) : []; }
+
+export function addGraphicStyleFromSelection(name = '') {
+  const [first] = getSelectedShapes();
+  if (!first) { statusText.value = 'Graphic style: select an object first'; return null; }
+  const style = {};
+  for (const key of APPEARANCE_KEYS) if (first.style?.[key] !== undefined) style[key] = structuredClone(first.style[key]);
+  const entry = { id: nextId('gstyle'), name: name.trim() || `Style ${graphicStyles.peek().length + 1}`, style };
+  graphicStyles.value = [...graphicStyles.peek(), entry];
+  statusText.value = `Saved graphic style "${entry.name}"`;
+  return entry.id;
+}
+
+export function applyGraphicStyle(id) {
+  const entry = graphicStyles.peek().find((item) => item.id === id);
+  if (!entry) return false;
+  if (!selection.peek().length) { setCurrentStyle(entry.style); statusText.value = `Current style: ${entry.name}`; return true; }
+  // Keys the style does not mention are reset, so applying a style replaces the appearance.
+  const patch = {};
+  for (const key of APPEARANCE_KEYS) patch[key] = entry.style[key] === undefined ? (key === 'opacity' ? 1 : key === 'blendMode' ? 'normal' : key === 'strokeWidth' ? 0 : key === 'blur' ? 0 : null) : structuredClone(entry.style[key]);
+  patchSelectedStyle(patch);
+  statusText.value = `Applied "${entry.name}"`;
+  return true;
+}
+
+export function removeGraphicStyle(id) { graphicStyles.value = graphicStyles.peek().filter((item) => item.id !== id); }
+export function renameGraphicStyle(id, name) { graphicStyles.value = graphicStyles.peek().map((item) => (item.id === id && name.trim() ? { ...item, name: name.trim() } : item)); }
+
+/** Reusable art: `{ id, name, node }` where node is a shape or group. */
+export const symbols = snapshotState(/** @type {{id:string,name:string,node:object}[]} */ ([]));
+export function setSymbols(list) { symbols.value = Array.isArray(list) ? list.filter((item) => item && item.id && item.name && item.node) : []; }
+
+const reId = (node) => {
+  node.id = nextId(node.kind);
+  if (node.children) node.children.forEach(reId);
+  return node;
+};
+const centerOf = (node) => { const b = shapeBounds(node); return { x: b.x + b.width / 2, y: b.y + b.height / 2, box: b }; };
+
+export function makeSymbol(name = '') {
+  const shapes = getSelectedShapes();
+  if (!shapes.length) { statusText.value = 'Symbol: select artwork first'; return null; }
+  const node = shapes.length === 1 ? structuredClone(shapes[0]) : { id: 'tmp', kind: 'group', name: 'Symbol', visible: true, locked: false, children: shapes.map((shape) => structuredClone(shape)) };
+  const entry = { id: nextId('symbol'), name: name.trim() || shapes[0].name || `Symbol ${symbols.peek().length + 1}`, node };
+  symbols.value = [...symbols.peek(), entry];
+  statusText.value = `Symbol "${entry.name}" defined`;
+  return entry.id;
+}
+
+/** Place an instance (a group tagged with its symbol) centred at `at` or the view centre. */
+export function placeSymbol(id, at = null) {
+  const entry = symbols.peek().find((item) => item.id === id);
+  if (!entry) return null;
+  const copy = reId(structuredClone(entry.node));
+  const group = copy.kind === 'group' ? copy : { id: nextId('group'), kind: 'group', name: entry.name, visible: true, locked: false, children: [copy] };
+  group.name = entry.name;
+  group.symbolId = id;
+  const board = doc.peek().artboards?.[0] || { x: 0, y: 0, width: doc.peek().width, height: doc.peek().height };
+  const c = centerOf(group);
+  const target = at || { x: board.x + board.width / 2, y: board.y + board.height / 2 };
+  const moved = translateShape(group, target.x - c.x, target.y - c.y);
+  addShape(moved);
+  return moved.id;
+}
+
+/** Replace the artwork of every instance with the current selection (Redefine Symbol). */
+export function redefineSymbol(id) {
+  const entry = symbols.peek().find((item) => item.id === id);
+  const shapes = getSelectedShapes();
+  if (!entry || !shapes.length) { statusText.value = 'Redefine: select the new artwork'; return false; }
+  const node = shapes.length === 1 ? structuredClone(shapes[0]) : { id: 'tmp', kind: 'group', name: 'Symbol', visible: true, locked: false, children: shapes.map((shape) => structuredClone(shape)) };
+  symbols.value = symbols.peek().map((item) => (item.id === id ? { ...item, node } : item));
+  let count = 0;
+  transact('Redefine symbol', (draft) => {
+    const visit = (nodes) => {
+      for (let i = 0; i < nodes.length; i += 1) {
+        const n = nodes[i];
+        if (n.symbolId === id) {
+          const old = centerOf(n);
+          const fresh = reId(structuredClone(node));
+          const group = fresh.kind === 'group' ? fresh : { id: nextId('group'), kind: 'group', name: entry.name, visible: true, locked: false, children: [fresh] };
+          group.name = n.name; group.symbolId = id;
+          const nc = centerOf(group);
+          nodes[i] = translateShape(group, old.x - nc.x, old.y - nc.y);
+          count += 1;
+        } else if (n.children) visit(n.children);
+      }
+    };
+    for (const layer of draft.layers) visit(layer.shapes);
+  });
+  statusText.value = `Redefined "${entry.name}" (${count} instances)`;
+  return count;
+}
+
+export function removeSymbol(id) { symbols.value = symbols.peek().filter((item) => item.id !== id); }
+/** Break the link of selected instances so they become ordinary groups. */
+export function breakSymbolLink() {
+  const ids = selection.peek().filter((id) => findShape(doc.peek(), id)?.shape.symbolId);
+  if (!ids.length) return false;
+  transact('Break symbol link', (draft) => { for (const id of ids) delete findShape(draft, id).shape.symbolId; });
+  return true;
+}
