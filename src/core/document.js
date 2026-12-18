@@ -34,7 +34,7 @@ export const DEFAULT_STYLE = Object.freeze({
  * @property {'miter'|'round'|'bevel'} [strokeLinejoin]
  * @property {string|null} [strokeDasharray]
  * @property {'normal'|'multiply'|'screen'|'overlay'|'darken'|'lighten'|'color-dodge'|'color-burn'|'difference'|'exclusion'} [blendMode]
- * @property {{type:'linear'|'radial',angle:number,stops:{offset:number,color:string,opacity:number}[]}|null} [fillGradient]
+ * @property {{type:'linear'|'radial'|'freeform',angle:number,stops:{offset:number,color:string,opacity:number}[],points?:{x:number,y:number,radius:number,color:string,opacity:number}[],background?:string}|null} [fillGradient]
  * @property {{href:string,width:number,height:number,fit?:'cover'|'contain'|'stretch'}|null} [fillImage] embedded raster fill (data URL)
  *
  * @typedef {Object} Shape

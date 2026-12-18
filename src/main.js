@@ -1503,7 +1503,7 @@ function renderEditor() {
       if (type === 'freeform') {
         const base = first?.style?.fill || '#4f8ef7';
         const light = '#ffffff', accent = '#f59e0b';
-        store.patchSelectedStyle({ fill: null, fillGradient: { type: 'freeform', angle: 0, background: base, stops: [{ offset: 0, color: base, opacity: 1 }, { offset: .5, color: light, opacity: 1 }, { offset: 1, color: accent, opacity: 1 }], points: [
+        store.patchSelectedStyle({ fill: null, fillPattern: null, fillImage: null, fillGradient: { type: 'freeform', angle: 0, background: base, stops: [{ offset: 0, color: base, opacity: 1 }, { offset: .5, color: light, opacity: 1 }, { offset: 1, color: accent, opacity: 1 }], points: [
           { x: .22, y: .28, radius: .68, color: base, opacity: 1 },
           { x: .78, y: .3, radius: .68, color: light, opacity: 1 },
           { x: .52, y: .78, radius: .68, color: accent, opacity: .9 },
