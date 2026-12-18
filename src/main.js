@@ -2439,19 +2439,60 @@ function switchPanel(name) {
 let documentTabs = [];
 let activeDocumentTabId = null;
 let documentTabSequence = 1;
-function captureActiveDocumentTab() { const tab = documentTabs.find((item) => item.id === activeDocumentTabId); if (tab) { tab.session = store.captureDocumentSession(); tab.lastDocument = store.doc.peek(); if (tab.savedSnapshot !== JSON.stringify(tab.session.document)) tab.dirty = true; } }
+let documentTabsPersistTimer = null;
+const DOCUMENT_TABS_STORAGE_KEY = 'vectorize.document-tabs.v1';
+function persistDocumentTabs() {
+  try {
+    const activeDoc = store.doc.peek(), activeSelection = store.selection.peek(), activeLayer = store.activeLayerId.peek();
+    const payload = { activeId: activeDocumentTabId, tabs: documentTabs.map((tab) => ({
+      id: tab.id, label: tab.label, dirty: !!tab.dirty,
+      document: tab.id === activeDocumentTabId ? activeDoc : tab.session.document,
+      selection: tab.id === activeDocumentTabId ? activeSelection : (tab.session.selection || []),
+      activeLayerId: tab.id === activeDocumentTabId ? activeLayer : tab.session.activeLayerId,
+    })) };
+    localStorage.setItem(DOCUMENT_TABS_STORAGE_KEY, JSON.stringify(payload));
+  } catch { /* Quota/privacy restrictions fall back to active-document autosave. */ }
+}
+function schedulePersistDocumentTabs() {
+  if (documentTabsPersistTimer) clearTimeout(documentTabsPersistTimer);
+  documentTabsPersistTimer = setTimeout(() => { documentTabsPersistTimer = null; persistDocumentTabs(); }, 250);
+}
+function restoreDocumentTabsFromStorage() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(DOCUMENT_TABS_STORAGE_KEY) || 'null');
+    if (!Array.isArray(saved?.tabs) || !saved.tabs.length) return false;
+    const valid = saved.tabs.filter((tab) => tab && typeof tab.id === 'string' && tab.document && Array.isArray(tab.document.layers) && Number.isFinite(tab.document.width) && Number.isFinite(tab.document.height)).slice(0, 12);
+    if (!valid.length) return false;
+    documentTabs = valid.map((tab) => ({
+      id: tab.id, label: String(tab.label || tab.document.name || 'Untitled'),
+      session: { document: tab.document, undoStack: [], redoStack: [], selection: Array.isArray(tab.selection) ? tab.selection : [], activeLayerId: tab.activeLayerId || null },
+      lastDocument: tab.document, savedSnapshot: tab.dirty ? null : JSON.stringify(tab.document), dirty: !!tab.dirty,
+    }));
+    documentTabSequence = Math.max(documentTabSequence, ...documentTabs.map((tab) => Number(tab.id.split('-').at(-1)) + 1 || 1));
+    activeDocumentTabId = documentTabs.some((tab) => tab.id === saved.activeId) ? saved.activeId : documentTabs[0].id;
+    const active = documentTabs.find((tab) => tab.id === activeDocumentTabId);
+    store.restoreDocumentSession(active.session);
+    active.session = store.captureDocumentSession();
+    active.lastDocument = store.doc.peek();
+    return true;
+  } catch {
+    documentTabs = []; activeDocumentTabId = null;
+    return false;
+  }
+}
+function captureActiveDocumentTab() { const tab = documentTabs.find((item) => item.id === activeDocumentTabId); if (tab) { tab.session = store.captureDocumentSession(); tab.lastDocument = store.doc.peek(); if (tab.savedSnapshot !== JSON.stringify(tab.session.document)) tab.dirty = true; schedulePersistDocumentTabs(); } }
 function renderDocumentTabs() {
   const host = document.querySelector('#document-tabs'); if (!host) return;
   const active = documentTabs.find((item) => item.id === activeDocumentTabId);
-  if (active && active.lastDocument !== store.doc.peek()) { active.session = store.captureDocumentSession(); active.lastDocument = store.doc.peek(); active.dirty = true; }
+  if (active && active.lastDocument !== store.doc.peek()) { active.session = store.captureDocumentSession(); active.lastDocument = store.doc.peek(); active.dirty = true; schedulePersistDocumentTabs(); }
   host.innerHTML = documentTabs.map((tab) => '<div class="doc-tab-item"><button type="button" class="doc-tab ' + (tab.id === activeDocumentTabId ? 'active' : '') + '" role="tab" aria-selected="' + (tab.id === activeDocumentTabId) + '" data-document-tab="' + tab.id + '"><span class="document-name">' + escapeHtml(tab.label) + (tab.dirty ? '<span class="unsaved-dot" title="Unsaved changes"></span>' : '') + '</span></button><button type="button" class="doc-tab-close" data-close-document-tab="' + tab.id + '" aria-label="Close ' + escapeHtml(tab.label) + '" title="Close tab">×</button></div>').join('');
 }
-function addDocumentTab(label, saved) { const id = 'document-tab-' + documentTabSequence++, snapshot = store.doc.peek(); documentTabs.push({ id, label: String(label || snapshot.name || 'Untitled'), session: store.captureDocumentSession(), lastDocument: snapshot, savedSnapshot: saved ? JSON.stringify(snapshot) : null, dirty: !saved }); activeDocumentTabId = id; renderDocumentTabs(); }
-function ensureInitialDocumentTab() { if (!documentTabs.length) { const d = store.doc.peek(); addDocumentTab(d.name || 'Untitled', false); } else renderDocumentTabs(); }
+function addDocumentTab(label, saved) { const id = 'document-tab-' + documentTabSequence++, snapshot = store.doc.peek(); documentTabs.push({ id, label: String(label || snapshot.name || 'Untitled'), session: store.captureDocumentSession(), lastDocument: snapshot, savedSnapshot: saved ? JSON.stringify(snapshot) : null, dirty: !saved }); activeDocumentTabId = id; renderDocumentTabs(); schedulePersistDocumentTabs(); }
+function ensureInitialDocumentTab() { if (!documentTabs.length && !restoreDocumentTabsFromStorage()) { const d = store.doc.peek(); addDocumentTab(d.name || 'Untitled', false); } else renderDocumentTabs(); }
 function createNewDocumentTab() { captureActiveDocumentTab(); store.newDocument(); addDocumentTab('Untitled ' + documentTabSequence, false); scheduleRender(); }
 function openDocumentInNewTab(documentModel, label, saved = true) { captureActiveDocumentTab(); store.replaceDocument(documentModel); addDocumentTab(label || store.doc.peek().name || 'Imported', saved); scheduleRender(); }
-function markActiveDocumentSaved() { const tab = documentTabs.find((item) => item.id === activeDocumentTabId); if (!tab) return; tab.savedSnapshot = JSON.stringify(store.doc.peek()); tab.session = store.captureDocumentSession(); tab.lastDocument = store.doc.peek(); tab.dirty = false; renderDocumentTabs(); }
-function activateDocumentTab(id) { if (id === activeDocumentTabId) return; captureActiveDocumentTab(); const tab = documentTabs.find((item) => item.id === id); if (!tab) return; activeDocumentTabId = id; store.restoreDocumentSession(tab.session); tab.lastDocument = store.doc.peek(); renderDocumentTabs(); scheduleRender(); }
+function markActiveDocumentSaved() { const tab = documentTabs.find((item) => item.id === activeDocumentTabId); if (!tab) return; tab.savedSnapshot = JSON.stringify(store.doc.peek()); tab.session = store.captureDocumentSession(); tab.lastDocument = store.doc.peek(); tab.dirty = false; renderDocumentTabs(); schedulePersistDocumentTabs(); }
+function activateDocumentTab(id) { if (id === activeDocumentTabId) return; captureActiveDocumentTab(); const tab = documentTabs.find((item) => item.id === id); if (!tab) return; activeDocumentTabId = id; store.restoreDocumentSession(tab.session); tab.lastDocument = store.doc.peek(); renderDocumentTabs(); schedulePersistDocumentTabs(); scheduleRender(); }
 function closeDocumentTab(id) {
   const index = documentTabs.findIndex((item) => item.id === id); if (index < 0) return; const tab = documentTabs[index];
   if (tab.id === activeDocumentTabId) captureActiveDocumentTab();
@@ -2459,7 +2500,7 @@ function closeDocumentTab(id) {
   documentTabs.splice(index, 1);
   if (!documentTabs.length) { createNewDocumentTab(); return; }
   if (tab.id === activeDocumentTabId) { const next = documentTabs[Math.max(0, index - 1)]; activeDocumentTabId = next.id; store.restoreDocumentSession(next.session); next.lastDocument = store.doc.peek(); }
-  renderDocumentTabs(); scheduleRender();
+  renderDocumentTabs(); schedulePersistDocumentTabs(); scheduleRender();
 }
 
 let presentationMode = false;
