@@ -165,3 +165,5 @@ Remaining P0 work: image placement/embed model, ruler and guide interaction, gri
 
 - Added a live Navigator thumbnail rendered from the current document SVG, with a viewport rectangle and click-to-centre navigation.
 - Added an Info readout for the current selection's aggregate X/Y/width/height bounds. These are read-only view panels; precise pointer-coordinate sampling and per-object colour/measurement readouts remain outstanding.
+
+- Navigator follow-up: the artwork thumbnail is regenerated only when the document snapshot changes; viewport movement updates only the viewport rectangle. Click coordinates are converted through the SVG screen matrix so letterboxed thumbnails centre accurately.

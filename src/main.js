@@ -49,6 +49,7 @@ const app = document.querySelector('#app');
 let renderer;
 let interactions;
 let autosaveRestoreChecked = false;
+let navigatorDocumentSnapshot = null;
 let resizeObserver;
 let renderQueued = false;
 
@@ -1121,9 +1122,9 @@ function renderEditor() {
   document.querySelector('#layer-search').addEventListener('input', applyLayerSearch);
   document.querySelector('#navigator-preview').addEventListener('click', (event) => {
     const svg = event.currentTarget.querySelector('svg'); if (!svg) return;
-    const rect = svg.getBoundingClientRect(), d = store.doc.peek(), vp = store.viewport.peek();
-    if (!rect.width || !rect.height) return;
-    const world = { x: (event.clientX - rect.left) / rect.width * d.width, y: (event.clientY - rect.top) / rect.height * d.height };
+    const vp = store.viewport.peek(), point = svg.createSVGPoint();
+    point.x = event.clientX; point.y = event.clientY;
+    const world = point.matrixTransform(svg.getScreenCTM().inverse());
     store.pan(vp.width / 2 - (vp.x + world.x * vp.scale), vp.height / 2 - (vp.y + world.y * vp.scale)); scheduleRender();
   });
   document.querySelector('#add-layer').addEventListener('click', () => {
@@ -2245,23 +2246,18 @@ function updateNavigatorAndInfo() {
   const host = document.querySelector('#navigator-preview');
   const doc = store.doc.peek(), vp = store.viewport.peek();
   if (host) {
-    host.innerHTML = exportSvg(doc);
+    if (navigatorDocumentSnapshot !== doc) { host.innerHTML = exportSvg(doc); navigatorDocumentSnapshot = doc; }
     const svg = host.querySelector('svg');
     if (svg) {
-      svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-      svg.style.width = '100%'; svg.style.height = '100%';
-      const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-      rect.setAttribute('class', 'navigator-viewport');
+      svg.setAttribute('preserveAspectRatio', 'xMidYMid meet'); svg.style.width = '100%'; svg.style.height = '100%';
+      let rect = svg.querySelector('.navigator-viewport');
+      if (!rect) { rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect'); rect.setAttribute('class', 'navigator-viewport'); svg.append(rect); }
       rect.setAttribute('x', String(-vp.x / vp.scale)); rect.setAttribute('y', String(-vp.y / vp.scale));
       rect.setAttribute('width', String(vp.width / vp.scale)); rect.setAttribute('height', String(vp.height / vp.scale));
-      svg.append(rect);
     }
   }
   const info = document.querySelector('#info-readout');
-  if (info) {
-    const bounds = store.selectionBounds();
-    info.textContent = bounds ? 'X ' + bounds.x.toFixed(1) + ' · Y ' + bounds.y.toFixed(1) + ' · W ' + bounds.width.toFixed(1) + ' · H ' + bounds.height.toFixed(1) : 'No selection';
-  }
+  if (info) { const bounds = store.selectionBounds(); info.textContent = bounds ? 'X ' + bounds.x.toFixed(1) + ' · Y ' + bounds.y.toFixed(1) + ' · W ' + bounds.width.toFixed(1) + ' · H ' + bounds.height.toFixed(1) : 'No selection'; }
 }
 
 function applyLayerSearch() {
