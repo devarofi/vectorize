@@ -1,6 +1,6 @@
 /** Group Selection, Path Eraser, Join and Convert Anchor Point. */
 
-import { findShape } from '../../core/document.js';
+import { createEllipse, createPath, createRect, findShape, shapeBounds } from '../../core/document.js';
 import { autoSmooth, distanceToTrail, flattenOutline, resample, simplifyPoints } from '../../core/freeform.js';
 import { toPathShape } from '../../core/shapeMap.js';
 import { anchorGuides, anchorsOf, distance, hitLeaf, leaves, nearestAnchor, nodeById, pathLike, workingSet } from './shared.js';
@@ -169,6 +169,32 @@ const convertAnchor = {
         if (next) ctx.store.applyNodes('Convert anchor', { replace: new Map([[id, next]]) });
       },
       cancel() { ctx.overlay([]); ctx.clearPreview(); },
+    };
+  },
+};
+
+const shaper = {
+  down(ctx, start) {
+    const trail = [start], tol = () => Math.max(2 / ctx.scale(), 1);
+    return {
+      move(point) { trail.push(point); ctx.overlay([{ type: 'poly', points: trail, cls: 'strong' }]); },
+      up() {
+        ctx.overlay([]); if (trail.length < 3) return;
+        const box = shapeBounds({ kind: 'path', geometry: { points: trail, closed: false } });
+        const diagonal = Math.hypot(box.width, box.height) || 1, first = trail[0], last = trail.at(-1);
+        const closed = Math.hypot(first.x-last.x, first.y-last.y) <= Math.max(10/ctx.scale(), diagonal*.08);
+        let points = simplifyPoints(trail, Math.max(tol(), diagonal*.025));
+        if (closed && points.length > 2 && Math.hypot(points[0].x-points.at(-1).x, points[0].y-points.at(-1).y) < tol()) points = points.slice(0,-1);
+        const style = ctx.store.newStyle({ open: !closed }); let made;
+        if (closed && box.width > tol() && box.height > tol()) {
+          const cx=box.x+box.width/2, cy=box.y+box.height/2, radii=trail.map(p=>Math.hypot(p.x-cx,p.y-cy));
+          const mean=radii.reduce((a,b)=>a+b,0)/radii.length, variance=radii.reduce((a,b)=>a+(b-mean)**2,0)/radii.length;
+          const circle=mean>0 && Math.sqrt(variance)/mean<.14 && Math.abs(box.width-box.height)/Math.max(box.width,box.height)<.18;
+          if(circle) made=createEllipse({x:box.x,y:box.y,width:box.width,height:box.height},style);
+          else { const rectangle=points.length===4 && points.every((p,i)=>{const a=points[(i+3)%4],b=points[(i+1)%4],u={x:a.x-p.x,y:a.y-p.y},v={x:b.x-p.x,y:b.y-p.y},d=Math.hypot(u.x,u.y)*Math.hypot(v.x,v.y)||1;return Math.abs((u.x*v.x+u.y*v.y)/d)<.2;}); made=rectangle?createRect(box.x,box.y,box.width,box.height,style):createPath(points,{closed:true},style); }
+        } else made=createPath(points,{closed},style);
+        made.name='Shaper'; ctx.store.addShape(made); ctx.status(made.kind==='ellipse'||made.kind==='rect'?'Shaper: recognized primitive':'Shaper: editable path created');
+      }, cancel() { ctx.overlay([]); },
     };
   },
 };

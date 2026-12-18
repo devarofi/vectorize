@@ -64,6 +64,7 @@ export const toolFamilies = [
       tool('rect', 'Rectangle Tool', '▭', 'M'),
       tool('roundRect', 'Rounded Rectangle Tool', '▢'),
       tool('ellipse', 'Ellipse Tool', '◯', 'L'),
+      tool('shaper', 'Shaper Tool', '✧', ''),
       tool('polygon', 'Polygon Tool', '⬡'),
       tool('star', 'Star Tool', '☆'),
       tool('line', 'Line Segment Tool', '／', '\\'),
