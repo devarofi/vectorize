@@ -939,3 +939,6 @@ The new commands are integrated into the Select and Object menus and route throu
 - [ ] Embedded/linked image objects and context actions.
 
 These slices are committed to `feat/illustrator-parity`. Automated tests remain deferred until the full feature scope is implemented, as requested.
+
+- [x] Custom named swatches: create, persist, apply to selected Fill/Stroke or current drawing style, delete.
+- [ ] Global swatches, swatch groups and swatch libraries.

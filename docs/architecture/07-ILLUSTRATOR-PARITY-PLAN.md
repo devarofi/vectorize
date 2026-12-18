@@ -33,7 +33,7 @@ All 70 entries in `toolCatalog.js` are `ready` (selection, path, type, shapes, p
 |---|---|---|---|
 | 1 | Place images (embed / link), image object, opacity, clip to shape | ❌ | The screenshot's context menu; needed for references and mockups |
 | 2 | Rulers, ruler origin, document guides, Snap to grid, Show grid | 🟡 | Grid visibility, configurable grid spacing and grid snapping commands implemented; rulers, ruler origin and drag-out guides remain missing |
-| 3 | Swatches panel (add, delete, global colour, groups, libraries) | 🟡 | only a colour row |
+| 3 | Swatches panel (add, delete, global colour, groups, libraries) | 🟡 | User-defined named swatches with persistent local palette, apply-to-selection/current-style and delete implemented; global swatches, groups and libraries remain missing |
 | 4 | Brushes panel (calligraphic, art, scatter, pattern, bristle) + Brush Libraries | ❌ | only width/taper options |
 | 5 | Symbols panel (create, place, instances, sprayer exists) | 🟡 | |
 | 6 | Graphic Styles panel + Appearance multi fill/stroke | 🟡 | |
@@ -91,3 +91,5 @@ Remaining P0 work: image placement/embed model, ruler and guide interaction, gri
 - Grid: added Show Grid, Set Grid Spacing, and Snap to Grid commands. Grid is rendered as a world-space SVG pattern clipped to the primary artboard; grid spacing is shared with the existing drawing snap engine. This does not yet provide ruler-origin control or drag-out guides.
 - Selection: added Next Object Above and Previous Object Below using the currently selectable document stacking order.
 - Tests remain intentionally deferred until feature implementation is complete; no test/build execution is claimed.
+
+- Swatches: added a persistent user palette in the Assets panel. Users can create named hex-colour swatches, apply them to the selected Fill/Stroke target or the current drawing style, and delete entries. Global colour propagation, swatch groups and external libraries remain outstanding.
