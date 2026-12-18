@@ -680,7 +680,7 @@ function renderEditor() {
     Select: [['Select all', 'select-all'], ['Deselect', 'deselect'], ['---1', '---'], ['Same Fill', 'select-same-fill'], ['Same Stroke', 'select-same-stroke'], ['Same Opacity', 'select-same-opacity'], ['Inverse', 'select-inverse']],
     Effect: [['Effects are not available for current geometry model', 'noop']],
     // A '---*' command paints a separator instead of an item.
-    View: [['Fit artboard', 'fit'], ['Zoom in', 'zoom-in'], ['Zoom out', 'zoom-out'], ['---1', '---'], ['Snap to objects', 'snap-objects'], ['High-contrast chrome', 'contrast-cycle'], ['Artboard background…', 'artboard-background']],
+    View: [['Fit artboard', 'fit'], ['Zoom in', 'zoom-in'], ['Zoom out', 'zoom-out'], ['---1', '---'], ['Show Grid', 'show-grid'], ['Set Grid Spacing…', 'grid-spacing'], ['Snap to Grid', 'snap-grid'], ['Snap to objects', 'snap-objects'], ['High-contrast chrome', 'contrast-cycle'], ['Artboard background…', 'artboard-background']],
     Window: [['Properties panel', 'panel-properties'], ['Layers panel', 'panel-layers'], ['Assets panel', 'panel-assets']],
     Help: [['Keyboard shortcuts', 'shortcuts'], ['Feature support', 'support']],
   };
@@ -769,6 +769,19 @@ function renderEditor() {
       case 'transform-again': store.transformAgain(); break;
       case 'transform-each': store.transformEach(); break;
       case 'fit': store.resetView(); break;
+      case 'show-grid':
+        store.showGrid.value = !store.showGrid.peek();
+        scheduleRender();
+        break;
+      case 'grid-spacing': {
+        const answer = window.prompt('Grid spacing in document units (0 disables snapping):', String(store.gridSize.peek() || 16));
+        if (answer !== null) { store.setGridSize(answer); scheduleRender(); }
+        break;
+      }
+      case 'snap-grid':
+        store.setGridSize(store.gridSize.peek() ? 0 : 16);
+        scheduleRender();
+        break;
       case 'zoom-in': store.zoom(1.25); break;
       case 'zoom-out': store.zoom(0.8); break;
       case 'snap-objects': store.snapToObjects.value = !store.snapToObjects.peek(); store.statusText.value = store.snapToObjects.peek() ? 'Snap to objects on (hold Ctrl/Cmd to bypass)' : 'Snap to objects off (hold Ctrl/Cmd to snap)'; break;

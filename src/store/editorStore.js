@@ -62,6 +62,17 @@ export const selection = snapshotState(/** @type {string[]} */ ([]));
 export const activeTool = stateOf('select'); // select | rect | ellipse | line | pen | shapeBuilder | ...
 export const viewport = snapshotState(createViewport());
 export const gridSize = stateOf(0); // 0 disables snapping
+/** Show the document grid; view-only state, not part of the artwork. */
+export const showGrid = stateOf(false);
+
+/** Configure grid spacing. Zero disables grid snapping and visual grid. */
+export function setGridSize(value) {
+  const next = Math.max(0, Math.min(1000, Math.round(Number(value) || 0)));
+  gridSize.value = next;
+  if (!next) showGrid.value = false;
+  statusText.value = next ? `Grid spacing: ${next} px` : 'Grid snapping disabled';
+  return next;
+}
 export const statusText = stateOf('Ready');
 export const activeLayerId = stateOf(null);
 

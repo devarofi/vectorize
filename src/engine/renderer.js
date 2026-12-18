@@ -56,6 +56,7 @@ export class SvgRenderer {
     // Static scaffolding.
     this.artboardRect = el('rect', { class: 'artboard', x: 0, y: 0 });
     this.gridPattern = null;
+    this.gridRect = el('rect', { class: 'document-grid', 'pointer-events': 'none', visibility: 'hidden' });
     this.sceneRoot = el('g', { class: 'scene' });      // pan/zoom applied here
     this.overlayRoot = el('g', { class: 'overlay' });  // screen-space chrome
     this.defs = el('defs');
@@ -145,6 +146,32 @@ export class SvgRenderer {
     this.#syncExtraArtboards(others, this.artboardRect.style.fill, vp);
     this.artboardRect.setAttribute('transform',
       `translate(${fmt(vp.x)},${fmt(vp.y)}) scale(${fmt(vp.scale, 6)})`);
+
+    // Document grid is a world-space overlay behind artwork, clipped to the
+    // primary artboard. Pattern spacing follows document units and therefore
+    // remains stable while zooming and panning.
+    const gridStep = Math.max(1, Number(this.store.gridSize?.peek?.() || 0));
+    const gridVisible = !!this.store.showGrid?.peek?.() && gridStep > 0;
+    if (gridVisible) {
+      if (!this.gridPattern) {
+        this.gridPattern = el('pattern', { id: 'vectorize-document-grid', patternUnits: 'userSpaceOnUse' });
+        this.gridPath = el('path', { fill: 'none', stroke: 'rgba(100,116,139,.32)', 'stroke-width': 0.7 });
+        this.gridPattern.append(this.gridPath);
+        this.defs.append(this.gridPattern);
+      }
+      this.gridPattern.setAttribute('width', String(gridStep));
+      this.gridPattern.setAttribute('height', String(gridStep));
+      this.gridPath.setAttribute('d', `M ${gridStep} 0 L 0 0 0 ${gridStep}`);
+      this.gridRect.setAttribute('x', String(primary.x));
+      this.gridRect.setAttribute('y', String(primary.y));
+      this.gridRect.setAttribute('width', String(primary.width));
+      this.gridRect.setAttribute('height', String(primary.height));
+      this.gridRect.setAttribute('fill', 'url(#vectorize-document-grid)');
+      this.gridRect.setAttribute('visibility', 'visible');
+      this.sceneRoot.insertBefore(this.gridRect, this.sceneRoot.firstChild);
+    } else {
+      this.gridRect.setAttribute('visibility', 'hidden');
+    }
 
     // Layers → groups (order matters for z).
     this.#syncLayers(doc);
