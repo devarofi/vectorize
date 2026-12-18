@@ -1128,3 +1128,8 @@ These slices are committed to `feat/illustrator-parity`. Automated tests remain 
 
 - [~] Deterministic vector scatter stamps along the Paintbrush path, with spacing/radius controls and editable grouped output.
 - [ ] Raster art, bristle and pattern-path brush libraries remain outstanding.
+
+
+## Illustrator parity — opacity mask editing
+
+- [~] Start/end opacity and angle are editable for selected linear/radial masks; intermediate stop editing and nested masks remain outstanding.

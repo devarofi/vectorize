@@ -37,7 +37,7 @@ All 70 entries in `toolCatalog.js` are `ready` (selection, path, type, shapes, p
 | 4 | Brushes panel (calligraphic, art, scatter, pattern, bristle) + Brush Libraries | 🟡 | Functional round/calligraphic/tapered/pressure and deterministic vector Scatter brush presets with a persistent local preset library; raster art, bristle and pattern-path brushes remain missing |
 | 5 | Symbols panel (create, place, instances, sprayer exists) | 🟡 | Persistent local definitions and independent editable instances; linked propagation and shared libraries remain missing |
 | 6 | Graphic Styles panel + Appearance multi fill/stroke | 🟡 | Persistent local appearance presets with apply-to-selection; multi-fill/multi-stroke stacks and shared libraries remain missing |
-| 7 | Opacity mask (gradient mask, "Make mask") | 🟡 | Editable linear/radial mask descriptors with preset application and clear; stop editing and nested masks remain missing |
+| 7 | Opacity mask (gradient mask, "Make mask") | 🟡 | Editable linear/radial mask descriptors with preset application, endpoint opacity and angle controls; intermediate stop editing and nested masks remain missing |
 | 8 | Envelope Distort (warp / mesh / top object) | 🟡 | Four-corner bilinear envelope, single-pin Puppet Warp-lite and Shaper gesture recognition (ellipse/rectangle/freeform path); editable multi-row mesh, multi-pin rigs, overlap splitting and top-object envelope remain outstanding |
 | 9 | Object ▸ Path: Average, Expand, Expand Appearance, Split into grid | 🟡 | Average anchors, rectangle/ellipse primitive expansion and rectangle Split into Grid implemented; Expand Appearance and complex-grid splitting remain missing |
 | 10 | Select ▸ Same fill/stroke/opacity, Inverse, Next object above/below | 🟡 | Select Same Fill/Stroke/Opacity, Inverse, Next Object Above and Previous Object Below implemented; advanced key-object/selection-similarity modes remain missing |
@@ -274,3 +274,9 @@ Remaining parity gaps include full Illustrator Expand Appearance semantics, per-
 
 - Added a deterministic vector Scatter Paintbrush preset with adjustable scatter radius and spacing. Each stroke generates a grouped set of editable vector marks in one undo step; settings are included in saved local brush presets.
 - Raster art brushes, bristle brushes and pattern-path brushes remain outstanding.
+
+
+### Opacity Mask controls (2026-12-18)
+
+- Added Start opacity, End opacity and Angle controls for the selected opacity mask. Changes update the endpoint stops while preserving any intermediate stop data; presets and Clear mask remain available.
+- Arbitrary stop insertion/removal and nested masks remain outstanding.

@@ -609,6 +609,11 @@ function renderEditor() {
               <div class="panel-section opacity-mask-panel">
                 <div class="section-heading"><h3>Opacity Mask</h3><span class="muted">Transparency</span></div>
                 <div class="pattern-presets"><button type="button" data-opacity-mask="left">Fade left</button><button type="button" data-opacity-mask="right">Fade right</button><button type="button" data-opacity-mask="radial">Radial</button><button type="button" data-opacity-mask="clear">Clear mask</button></div>
+                <div class="transform-grid opacity-mask-stops">
+                  <label class="property-field"><span>Start opacity</span><input id="mask-start-opacity" type="range" min="0" max="100" step="1" value="100" /></label>
+                  <label class="property-field"><span>End opacity</span><input id="mask-end-opacity" type="range" min="0" max="100" step="1" value="0" /></label>
+                  <label class="property-field"><span>Angle</span><input id="mask-angle" type="number" min="-360" max="360" step="1" value="0" /></label>
+                </div>
               </div>
               <div class="panel-section pattern-panel">
                 <div class="section-heading"><h3>Patterns</h3><span class="muted">Apply to Fill</span></div>
@@ -1263,6 +1268,16 @@ function renderEditor() {
     const opacityMask = choice === 'clear' ? null : choice === 'radial' ? { type: 'radial', angle: 0, stops: [{ offset: 0, opacity: 1 }, { offset: 1, opacity: 0 }] } : { type: 'linear', angle: choice === 'left' ? 0 : 180, stops: [{ offset: 0, opacity: 0 }, { offset: 1, opacity: 1 }] };
     store.patchSelectedStyle({ opacityMask }); scheduleRender();
   });
+  const updateOpacityMask = () => {
+    const first = firstLeaf(store.getSelectedShapes()[0]), current = first?.style?.opacityMask;
+    if (!current) return;
+    const start = Number(document.querySelector('#mask-start-opacity').value) / 100;
+    const end = Number(document.querySelector('#mask-end-opacity').value) / 100;
+    const angle = Math.max(-360, Math.min(360, Number(document.querySelector('#mask-angle').value) || 0));
+    const stops = current.stops.map((stop, index) => ({ ...stop, opacity: index === 0 ? start : index === current.stops.length - 1 ? end : stop.opacity }));
+    store.patchSelectedStyle({ opacityMask: { ...current, angle, stops } }); scheduleRender();
+  };
+  ['#mask-start-opacity', '#mask-end-opacity', '#mask-angle'].forEach((selector) => document.querySelector(selector).addEventListener('change', updateOpacityMask));
   document.querySelector('.pattern-presets').addEventListener('click', (event) => {
     const button = event.target.closest('[data-pattern]'); if (!button) return;
     if (!store.selection.peek().length) { alert('Select one or more closed objects before applying a pattern fill.'); return; }
