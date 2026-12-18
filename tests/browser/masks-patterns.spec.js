@@ -1,0 +1,25 @@
+import { test, expect } from '@playwright/test';
+import { add, open, editor } from './helpers.js';
+
+test('opacity mask: gradient mask fades artwork in canvas and export; invert and release work', async ({ page }) => {
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await open(page);
+  const art = await add(page, "model.createRect(100,100,300,200,{fill:'#d33',stroke:null,strokeWidth:0})");
+  const maskShape = await add(page, "model.createRect(100,100,300,200,{fill:'#fff',stroke:null,strokeWidth:0,fillGradient:{type:'linear',angle:0,stops:[{offset:0,color:'#ffffff',opacity:1},{offset:1,color:'#000000',opacity:1}]}})");
+  await editor(page, 'store.select([arg[0], arg[1]]); store.makeOpacityMask(); window.dispatchEvent(new Event("resize"));', [art, maskShape]);
+  await page.mouse.move(700, 500);
+  await page.waitForTimeout(300);
+  const g = await editor(page, 'return store.doc.peek().layers[0].shapes.find((s) => s.maskMode);');
+  expect(g).toMatchObject({ kind: 'group', clip: true, maskMode: 'luminance' });
+  await expect(page.locator('#editor-canvas mask')).toHaveCount(1);
+  await expect(page.locator('#editor-canvas g[mask]')).toHaveCount(1);
+  await expect(page.locator('#editor-canvas mask linearGradient, #editor-canvas defs linearGradient')).not.toHaveCount(0);
+  let svg = await editor(page, "const { exportSvg } = await import('/src/core/svgExport.js'); return exportSvg(store.doc.peek());");
+  expect(svg).toMatch(/<mask id="vectorize-clip-[^"]+"[^>]*mask-type:luminance/);
+  await editor(page, 'store.invertOpacityMask();');
+  svg = await editor(page, "const { exportSvg } = await import('/src/core/svgExport.js'); return exportSvg(store.doc.peek());");
+  expect(svg).toContain('fill="#000000"');
+  await editor(page, 'store.releaseClippingMask();');
+  expect(await editor(page, 'return store.doc.peek().layers[0].shapes.length;')).toBe(2);
+  expect(errors).toEqual([]);
+});

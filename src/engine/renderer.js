@@ -457,7 +457,7 @@ export class SvgRenderer {
       const groupOpacity = (Number.isFinite(groupStyle.opacity) ? groupStyle.opacity : 1) * (dimmed ? 0.25 : 1);
       const groupBlend = groupStyle.blendMode && groupStyle.blendMode !== 'normal' ? `mix-blend-mode:${groupStyle.blendMode};` : '';
       const groupCss = groupBlend + (groupStyle.isolateBlending ? 'isolation:isolate;' : '') + filterCss(groupStyle);
-      const signature = JSON.stringify([shape.visible, transform, isClip, dimmed, groupOpacity, groupCss]);
+      const signature = JSON.stringify([shape.visible, transform, isClip, shape.maskMode || '', dimmed, groupOpacity, groupCss]);
       if (signature !== entry.sig) {
         entry.sig = signature;
         if (transform) entry.node.setAttribute('transform', transform);
@@ -468,10 +468,12 @@ export class SvgRenderer {
         else entry.node.removeAttribute('opacity');
         if (groupCss) entry.node.setAttribute('style', groupCss);
         else entry.node.removeAttribute('style');
-        if (isClip) entry.node.setAttribute('clip-path', `url(#vectorize-clip-${String(shape.id).replace(/[^a-zA-Z0-9_-]/g, '_')})`);
-        else entry.node.removeAttribute('clip-path');
+        const safe = String(shape.id).replace(/[^a-zA-Z0-9_-]/g, '_');
+        if (isClip && shape.maskMode === 'luminance') { entry.node.setAttribute('mask', `url(#vectorize-clip-${safe})`); entry.node.removeAttribute('clip-path'); }
+        else if (isClip) { entry.node.setAttribute('clip-path', `url(#vectorize-clip-${safe})`); entry.node.removeAttribute('mask'); }
+        else { entry.node.removeAttribute('clip-path'); entry.node.removeAttribute('mask'); }
       }
-      if (isClip) this.#syncClipMask(shape);
+      if (isClip) { this.#syncClipMask(shape); const m = (shape.children || []).at(-1); if (m && shape.maskMode === 'luminance') liveIds.add(m.id); }
       else { this.clipNodes.get(shape.id)?.remove(); this.clipNodes.delete(shape.id); }
       const all = shape.children || [];
       const children = isClip ? all.slice(0, -1) : all; // the topmost child is the mask
@@ -698,15 +700,30 @@ export class SvgRenderer {
   /** Keep a clipPath in defs mirroring a clipping group's topmost (mask) child. */
   #syncClipMask(group) {
     const id = `vectorize-clip-${String(group.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+    const luminance = group.maskMode === 'luminance';
     let clip = this.clipNodes.get(group.id);
+    if (clip && clip.tagName !== (luminance ? 'mask' : 'clipPath')) { clip.remove(); this.clipNodes.delete(group.id); clip = null; }
     if (!clip) {
-      clip = el('clipPath', { id, clipPathUnits: 'userSpaceOnUse' });
+      clip = luminance ? el('mask', { id, maskUnits: 'userSpaceOnUse', x: -100000, y: -100000, width: 200000, height: 200000, style: 'mask-type:luminance' }) : el('clipPath', { id, clipPathUnits: 'userSpaceOnUse' });
       this.clipNodes.set(group.id, clip);
       this.defs.append(clip);
     }
     const mask = (group.children || []).at(-1);
     if (!mask || mask.kind === 'group') { clip.replaceChildren(); return; }
     const tag = mask.kind === 'path' || mask.kind === 'compound' ? 'path' : mask.kind;
+    if (luminance) {
+      this.#syncGradient(mask);
+      const ms = mask.style || {};
+      const gid = `vectorize-gradient-${String(mask.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+      const paint = el(tag, {
+        ...this.#geometryAttrs(mask),
+        fill: ms.fillGradient ? `url(#${gid})` : (ms.fill || '#ffffff'),
+        'fill-opacity': Number.isFinite(ms.opacity) ? ms.opacity : 1,
+        ...(mask.kind === 'compound' ? { 'fill-rule': 'evenodd' } : {}),
+      });
+      clip.replaceChildren(...(group.maskInvert ? [el('rect', { x: -100000, y: -100000, width: 200000, height: 200000, fill: '#ffffff' }), el(tag, { ...this.#geometryAttrs(mask), fill: '#000000', 'fill-rule': mask.kind === 'compound' ? 'evenodd' : 'nonzero' })] : [paint]));
+      return;
+    }
     clip.replaceChildren(el(tag, {
       ...this.#geometryAttrs(mask),
       ...(mask.kind === 'compound' ? { 'fill-rule': 'evenodd' } : {}),

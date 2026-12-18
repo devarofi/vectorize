@@ -2340,7 +2340,7 @@ export function releaseCompoundPath() {
 }
 
 /** Group the selection with the topmost object acting as its clipping mask. */
-export function makeClippingMask() {
+export function makeClippingMask({ luminance = false } = {}) {
   const ids = selection.peek();
   if (ids.length < 2) { statusText.value = 'Select two or more objects (the topmost becomes the mask)'; return false; }
   const located = ids.map((id) => findShape(doc.peek(), id));
@@ -2351,7 +2351,7 @@ export function makeClippingMask() {
     return false;
   }
   const groupId = nextId('group');
-  transact('Make clipping mask', (draft) => {
+  transact(luminance ? 'Make opacity mask' : 'Make clipping mask', (draft) => {
     const items = ids.map((id) => findShape(draft, id)).filter(Boolean);
     const list = items[0].siblings;
     const topIndex = Math.max(...items.map((item) => item.shapeIndex));
@@ -2362,11 +2362,11 @@ export function makeClippingMask() {
       if (at >= 0) list.splice(at, 1);
     }
     list.splice(Math.min(Math.max(0, topIndex - removedBelow), list.length), 0, {
-      id: groupId, kind: 'group', name: 'Clipping Mask', visible: true, locked: false, clip: true, children: chosen,
+      id: groupId, kind: 'group', name: luminance ? 'Opacity Mask' : 'Clipping Mask', visible: true, locked: false, clip: true, ...(luminance ? { maskMode: 'luminance' } : {}), children: chosen,
     });
   });
   selection.value = [groupId];
-  statusText.value = 'Clipping mask created';
+  statusText.value = luminance ? 'Opacity mask created' : 'Clipping mask created';
   return true;
 }
 
@@ -3034,3 +3034,14 @@ export function recolorArtwork({ map = {}, hue = 0, saturation = 0, lightness = 
 
 /** Colour-harmony swatches for the Color Guide. */
 export function colorGuide(base, rule = 'complementary') { return harmony(base, rule); }
+
+/** Opacity mask: the topmost object's luminance (and alpha) hides or reveals the rest. */
+export function makeOpacityMask() { return makeClippingMask({ luminance: true }); }
+
+/** Invert the luminance of an opacity mask group. */
+export function invertOpacityMask() {
+  const ids = selection.peek().filter((id) => findShape(doc.peek(), id)?.shape.maskMode === 'luminance');
+  if (!ids.length) { statusText.value = 'Select an opacity mask group'; return false; }
+  transact('Invert opacity mask', (draft) => { for (const id of ids) { const g = findShape(draft, id).shape; g.maskInvert = !g.maskInvert; } });
+  return true;
+}

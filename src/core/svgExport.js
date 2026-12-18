@@ -50,6 +50,12 @@ export function exportSvg(doc, frame = doc.artboards?.[0] || { x: 0, y: 0, width
       if (node.clip === true && children.length >= 2) {
         const clipId = `vectorize-clip-${String(node.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
         const mask = children[children.length - 1];
+        if (node.maskMode === 'luminance') {
+          const body = node.maskInvert
+            ? `<rect x="-100000" y="-100000" width="200000" height="200000" fill="#ffffff"/>${renderNode({ ...mask, visible: true, style: { ...mask.style, fill: '#000000', fillGradient: null, fillImage: null, stroke: null, strokeWidth: 0, opacity: 1 } })}`
+            : renderNode({ ...mask, visible: true });
+          return `<g id="${id}" aria-label="${label}" mask="url(#${clipId})"><mask id="${clipId}" maskUnits="userSpaceOnUse" x="-100000" y="-100000" width="200000" height="200000" style="mask-type:luminance">${body}</mask>${children.slice(0, -1).map(renderNode).join('')}</g>`;
+        }
         return `<g id="${id}" aria-label="${label}" clip-path="url(#${clipId})"><clipPath id="${clipId}">${renderNode({ ...mask, visible: true })}</clipPath>${children.slice(0, -1).map(renderNode).join('')}</g>`;
       }
       const gs = node.style || {};
