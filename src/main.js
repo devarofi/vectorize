@@ -2385,11 +2385,11 @@ function switchPanel(name) {
 let documentTabs = [];
 let activeDocumentTabId = null;
 let documentTabSequence = 1;
-function captureActiveDocumentTab() { const tab = documentTabs.find((item) => item.id === activeDocumentTabId); if (tab) { tab.session = store.captureDocumentSession(); tab.lastDocument = store.doc.peek(); tab.dirty = tab.savedSnapshot !== JSON.stringify(tab.session.document); } }
+function captureActiveDocumentTab() { const tab = documentTabs.find((item) => item.id === activeDocumentTabId); if (tab) { tab.session = store.captureDocumentSession(); tab.lastDocument = store.doc.peek(); if (tab.savedSnapshot !== JSON.stringify(tab.session.document)) tab.dirty = true; } }
 function renderDocumentTabs() {
   const host = document.querySelector('#document-tabs'); if (!host) return;
   const active = documentTabs.find((item) => item.id === activeDocumentTabId);
-  if (active && active.lastDocument !== store.doc.peek()) { active.session = store.captureDocumentSession(); active.lastDocument = store.doc.peek(); active.dirty = active.savedSnapshot !== JSON.stringify(active.session.document); }
+  if (active && active.lastDocument !== store.doc.peek()) { active.session = store.captureDocumentSession(); active.lastDocument = store.doc.peek(); active.dirty = true; }
   host.innerHTML = documentTabs.map((tab) => '<div class="doc-tab-item"><button type="button" class="doc-tab ' + (tab.id === activeDocumentTabId ? 'active' : '') + '" role="tab" aria-selected="' + (tab.id === activeDocumentTabId) + '" data-document-tab="' + tab.id + '"><span class="document-name">' + escapeHtml(tab.label) + (tab.dirty ? '<span class="unsaved-dot" title="Unsaved changes"></span>' : '') + '</span></button><button type="button" class="doc-tab-close" data-close-document-tab="' + tab.id + '" aria-label="Close ' + escapeHtml(tab.label) + '" title="Close tab">×</button></div>').join('');
 }
 function addDocumentTab(label, saved) { const id = 'document-tab-' + documentTabSequence++, snapshot = store.doc.peek(); documentTabs.push({ id, label: String(label || snapshot.name || 'Untitled'), session: store.captureDocumentSession(), lastDocument: snapshot, savedSnapshot: saved ? JSON.stringify(snapshot) : null, dirty: !saved }); activeDocumentTabId = id; renderDocumentTabs(); }

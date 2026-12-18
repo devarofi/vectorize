@@ -32,24 +32,24 @@ All 70 entries in `toolCatalog.js` are `ready` (selection, path, type, shapes, p
 | # | Capability | Status | Notes |
 |---|---|---|---|
 | 1 | Place images (embed / link), image object, opacity, clip to shape | ✅ | Embedded raster fills (File ▸ Place image…, drag-drop, Place into selection, Cover/Contain/Stretch). Any shape is the crop mask. Linking to external files is not applicable in a browser. |
-| 2 | Rulers, ruler origin, document guides, Snap to grid, Show grid | 🟡 | Rulers (Ctrl+R), drag-out guides, move/delete/lock/clear guides, Make Guides from selection, snapping of drawing and moves to guides, grid visibility and snapping implemented; movable ruler origin and per-artboard rulers remain missing |
+| 2 | Rulers, ruler origin, document guides, Snap to grid, Show grid | 🟡 | Rulers, configurable world-space ruler origin, drag-out/move/delete/lock/clear guides, Make Guides from selection, guide snapping, grid visibility and snapping; per-artboard ruler origins and richer smart guides remain missing |
 | 3 | Swatches panel (add, delete, global colour, groups, libraries) | 🟡 | User-defined named swatches with persistent local palette, apply-to-selection/current-style and delete implemented; global swatches, groups and libraries remain missing |
-| 4 | Brushes panel (calligraphic, art, scatter, pattern, bristle) + Brush Libraries | ❌ | only width/taper options |
-| 5 | Symbols panel (create, place, instances, sprayer exists) | 🟡 | |
-| 6 | Graphic Styles panel + Appearance multi fill/stroke | 🟡 | |
-| 7 | Opacity mask (gradient mask, "Make mask") | ❌ | |
+| 4 | Brushes panel (calligraphic, art, scatter, pattern, bristle) + Brush Libraries | 🟡 | Functional round/calligraphic/tapered/pressure Paintbrush presets and a persistent local preset library; raster art/scatter, bristle and pattern-path brushes remain missing |
+| 5 | Symbols panel (create, place, instances, sprayer exists) | 🟡 | Persistent local definitions and independent editable instances; linked propagation and shared libraries remain missing |
+| 6 | Graphic Styles panel + Appearance multi fill/stroke | 🟡 | Persistent local appearance presets with apply-to-selection; multi-fill/multi-stroke stacks and shared libraries remain missing |
+| 7 | Opacity mask (gradient mask, "Make mask") | 🟡 | Editable linear/radial mask descriptors with preset application and clear; stop editing and nested masks remain missing |
 | 8 | Envelope Distort (warp / mesh / top object) | 🟡 | Four-corner bilinear envelope and one-pin radial Puppet Warp approximation for selected paths/rectangles/ellipses; editable multi-row mesh and top-object envelope remain outstanding |
-| 9 | Object ▸ Path: Average, Expand, Expand Appearance, Split into grid | 🟡 | Average anchors and primitive Expand (rectangle/ellipse) implemented; Expand Appearance and Split into Grid remain missing |
-| 10 | Select ▸ Same fill/stroke/opacity, Inverse, Next object above/below | 🟡 | Magic Wand only |
-| 11 | Pattern: Make / edit pattern, pattern fills | ❌ | |
-| 12 | Recolor Artwork, Colour Guide, harmony rules | ❌ | |
-| 13 | CMYK colour mode, document colour mode, gamut warning | ❌ | RGB only |
-| 14 | Export: PDF, multi-artboard Export for Screens, Asset Export | 🟡 | SVG + PNG 1× only |
-| 15 | Multiple document tabs, autosave/recovery | ❌ | |
-| 16 | Outline / Preview / Pixel-preview view modes | ❌ | |
-| 17 | Navigator panel, Info panel, rotate-view, artboard navigator in status bar | ❌ | |
-| 18 | Preferences dialog + keyboard shortcut editor, Workspaces | ❌ | |
-| 19 | Layers panel search/filter, layer colours, template layers | 🟡 | |
+| 9 | Object ▸ Path: Average, Expand, Expand Appearance, Split into grid | 🟡 | Average anchors, rectangle/ellipse primitive expansion and rectangle Split into Grid implemented; Expand Appearance and complex-grid splitting remain missing |
+| 10 | Select ▸ Same fill/stroke/opacity, Inverse, Next object above/below | 🟡 | Select Same Fill/Stroke/Opacity, Inverse, Next Object Above and Previous Object Below implemented; advanced key-object/selection-similarity modes remain missing |
+| 11 | Pattern: Make / edit pattern, pattern fills | 🟡 | Dot, stripe, crosshatch and checker vector pattern fills; editable tile authoring and pattern libraries remain missing |
+| 12 | Recolor Artwork, Colour Guide, harmony rules | 🟡 | Selection-aware hue shift across solid fills, strokes, gradient stops, mesh vertices and pattern colours; per-colour mapping and harmony suggestions remain missing |
+| 13 | CMYK colour mode, document colour mode, gamut warning | 🟡 | View-only generic CMYK proof approximation; source/export remain RGB and ICC profiles/gamut warning are not implemented |
+| 14 | Export: PDF, multi-artboard Export for Screens, Asset Export | 🟡 | Browser print-to-PDF and multi-artboard SVG/PNG export; dedicated PDF controls, export profiles, ZIP packaging and Asset Export remain missing |
+| 15 | Multiple document tabs, autosave/recovery | 🟡 | In-memory tabs with isolated undo/redo, dirty indicators and close confirmation; active-document browser recovery exists, but tab sessions do not persist across reload |
+| 16 | Outline / Preview / Pixel-preview view modes | 🟡 | Preview, Outline and browser crisp-edge Pixel Preview modes; true raster pixel preview and presentation mode remain missing |
+| 17 | Navigator panel, Info panel, rotate-view, artboard navigator in status bar | 🟡 | Live Navigator thumbnail with click-to-centre and selection bounds Info readout; rotate-view and status-bar artboard navigator remain missing |
+| 18 | Preferences dialog + keyboard shortcut editor, Workspaces | 🟡 | Persistent Preferences and editable shortcuts for Save/Undo/Redo/Palette/Rulers/Guides; named workspaces and full command shortcut mapping remain missing |
+| 19 | Layers panel search/filter, layer colours, template layers | 🟡 | Live name/type/locked/visible filters; layer colours and template-layer semantics remain missing |
 | 20 | Effect menu: Stylize, Blur, Texture, SVG filters | 🟡 | blur and drop shadow only |
 | 21 | Type: Character/Paragraph styles, OpenType, text wrap, threaded text | 🟡 | |
 | 22 | Align to Key Object, Align to Artboard, distribute spacing | 🟡 | |
@@ -225,3 +225,9 @@ Remaining parity gaps include full Illustrator Expand Appearance semantics, per-
 
 - Make Blend accepts two closed endpoint shapes plus an optional third open path. The open path bends the interpolated intermediate shapes along its polyline while preserving endpoint appearances and grouping the result in one undoable operation.
 - Spine curvature currently follows anchor-to-anchor segments; tangent-aligned rotation, editable blend steps and live spine editing remain outstanding.
+
+
+### Blend along spine (2026-12-18)
+
+- Make Blend accepts two closed endpoint shapes plus an optional third open path. The spine bends intermediate shapes along its sampled polyline in one undoable operation.
+- Curved-spine flattening, tangent-aligned rotation and live/editable blend controls remain outstanding.

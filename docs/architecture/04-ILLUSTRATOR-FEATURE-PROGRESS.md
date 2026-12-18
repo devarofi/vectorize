@@ -1074,3 +1074,9 @@ These slices are committed to `feat/illustrator-parity`. Automated tests remain 
 
 - [~] Optional open-path spine offsets the intermediate blend shapes along a sampled polyline in one undo step.
 - [ ] Curved-spine flattening, tangent rotation and live/editable blend controls remain outstanding.
+
+
+## Illustrator parity — status reconciliation (2026-12-18)
+
+- Reconciled the top-level matrix with delivered behavior for brush presets, opacity masks, patterns, recolouring, PDF/export, view modes, tabs, Navigator/Info, keyboard shortcuts and layer search.
+- Document tabs retain independent undo/redo sessions in memory. Tab rendering now marks a document dirty on document-snapshot replacement without serializing the entire artwork on every panel refresh.
