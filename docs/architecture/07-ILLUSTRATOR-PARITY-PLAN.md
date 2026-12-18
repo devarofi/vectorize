@@ -38,7 +38,7 @@ All 70 entries in `toolCatalog.js` are `ready` (selection, path, type, shapes, p
 | 5 | Symbols panel (create, place, instances, sprayer exists) | 🟡 | Persistent local definitions and independent editable instances; linked propagation and shared libraries remain missing |
 | 6 | Graphic Styles panel + Appearance multi fill/stroke | 🟡 | Persistent local appearance presets with apply-to-selection; multi-fill/multi-stroke stacks and shared libraries remain missing |
 | 7 | Opacity mask (gradient mask, "Make mask") | 🟡 | Editable linear/radial mask descriptors with preset application and clear; stop editing and nested masks remain missing |
-| 8 | Envelope Distort (warp / mesh / top object) | 🟡 | Four-corner bilinear envelope and single-pin radial Puppet Warp-lite; Shaper-style freehand gesture recognition, editable multi-row mesh, multiple pin rigs and top-object envelope remain outstanding |
+| 8 | Envelope Distort (warp / mesh / top object) | 🟡 | Four-corner bilinear envelope, single-pin Puppet Warp-lite and Shaper gesture recognition (ellipse/rectangle/freeform path); editable multi-row mesh, multi-pin rigs, overlap splitting and top-object envelope remain outstanding |
 | 9 | Object ▸ Path: Average, Expand, Expand Appearance, Split into grid | 🟡 | Average anchors, rectangle/ellipse primitive expansion and rectangle Split into Grid implemented; Expand Appearance and complex-grid splitting remain missing |
 | 10 | Select ▸ Same fill/stroke/opacity, Inverse, Next object above/below | 🟡 | Select Same Fill/Stroke/Opacity, Inverse, Next Object Above and Previous Object Below implemented; advanced key-object/selection-similarity modes remain missing |
 | 11 | Pattern: Make / edit pattern, pattern fills | 🟡 | Dot, stripe, crosshatch and checker vector pattern fills; editable tile authoring and pattern libraries remain missing |
@@ -231,3 +231,9 @@ Remaining parity gaps include full Illustrator Expand Appearance semantics, per-
 
 - Make Blend accepts two closed endpoint shapes plus an optional third open path. The spine bends intermediate shapes along its sampled polyline in one undoable operation.
 - Curved-spine flattening, tangent-aligned rotation and live/editable blend controls remain outstanding.
+
+
+### Shaper Tool (2026-12-18)
+
+- Added a gesture-based Shaper Tool. Closed gestures are classified as ellipses or near-rectangular shapes when confidence thresholds are met; other closed gestures become editable closed paths and open gestures remain editable paths.
+- Recognition is a geometric heuristic, not full Illustrator Shaper intersection splitting or region merging.
