@@ -431,6 +431,7 @@ export class InteractionController {
       this.renderer.render();
       return;
     }
+    if (tool === 'shaper') { this.gesture = { mode: 'shaper', profile: this.activeProfile, points: [point] }; return; }
     if (tool === 'shapeBuilder') {
       const faces = store.shapeBuilderRegions();
       const face = faces.find((rings) => pointInRings(point, rings));
@@ -688,6 +689,12 @@ export class InteractionController {
         g.points.push(this.#world(e));
         this.feedback.showPath(g.points, this.#world(e), { preview: { realtime: true, anchors: false } });
         break;
+      case 'shaper': {
+        const p = this.#world(e), last = g.points[g.points.length - 1];
+        if (Math.hypot(p.x - last.x, p.y - last.y) >= 2 / store.viewport.peek().scale) g.points.push(p);
+        this.feedback.showPath(g.points, p, { preview: { realtime: true, anchors: false } });
+        break;
+      }
       case 'shape-builder': {
         if (!g.dragged && !this.#dragged(g, screen)) break;
         g.dragged = true;
@@ -989,6 +996,29 @@ export class InteractionController {
         store.smoothSelectedPaths(clicked ? {} : { trail: resample(g.points, 4 / scale), radius: 16 / scale });
         this.renderer.render();
         break;
+      }
+      case 'shaper': {
+        this.feedback.hidePath();
+        const scale = store.viewport.peek().scale, points = resample(g.points, 3 / scale);
+        if (points.length < 3) { store.statusText.value = 'Shaper: draw a larger gesture'; break; }
+        const box = { x: Math.min(...points.map(p => p.x)), y: Math.min(...points.map(p => p.y)), width: 0, height: 0 };
+        box.width = Math.max(...points.map(p => p.x)) - box.x; box.height = Math.max(...points.map(p => p.y)) - box.y;
+        const diagonal = Math.hypot(box.width, box.height);
+        const closed = diagonal > 1 && Math.hypot(points[0].x - points.at(-1).x, points[0].y - points.at(-1).y) <= Math.max(12 / scale, diagonal * 0.18);
+        const outline = simplifyPoints(points, Math.max(1.5 / scale, diagonal * 0.025));
+        let shape = null;
+        if (closed && box.width >= MIN_CREATE_SIZE && box.height >= MIN_CREATE_SIZE && outline.length >= 4 && outline.length <= 6) {
+          const corners = outline.every(p => (Math.abs(p.x - box.x) < box.width * .22 || Math.abs(p.x - box.x - box.width) < box.width * .22) && (Math.abs(p.y - box.y) < box.height * .22 || Math.abs(p.y - box.y - box.height) < box.height * .22));
+          if (corners) shape = createRect(box.x, box.y, box.width, box.height, store.currentStyle.peek());
+        }
+        if (closed && !shape && outline.length >= 7) {
+          let area = 0, perimeter = 0;
+          for (let i = 0; i < points.length; i++) { const a = points[i], b = points[(i + 1) % points.length]; area += a.x * b.y - b.x * a.y; perimeter += Math.hypot(b.x - a.x, b.y - a.y); }
+          if (perimeter > 0 && 4 * Math.PI * Math.abs(area / 2) / (perimeter * perimeter) >= .68) shape = createEllipse(box, store.currentStyle.peek());
+        }
+        if (!shape) { shape = createPath(autoSmooth(closed && outline.length >= 3 ? outline : points, closed), { closed }, store.currentStyle.peek()); shape.name = closed ? 'Shaper path' : 'Shaper stroke'; }
+        else shape.name = shape.kind === 'rect' ? 'Shaper rectangle' : 'Shaper ellipse';
+        store.addShape(shape); this.renderer.render(); break;
       }
       case 'shape-builder':
         if (g.dragged) {
