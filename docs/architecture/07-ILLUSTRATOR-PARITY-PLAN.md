@@ -41,7 +41,7 @@ All 70 entries in `toolCatalog.js` are `ready` (selection, path, type, shapes, p
 | 8 | Envelope Distort (warp / mesh / top object) | 🟡 | Four-corner bilinear envelope, single-pin Puppet Warp-lite and Shaper gesture recognition (ellipse/rectangle/freeform path); editable multi-row mesh, multi-pin rigs, overlap splitting and top-object envelope remain outstanding |
 | 9 | Object ▸ Path: Average, Expand, Expand Appearance, Split into grid | 🟡 | Average anchors, rectangle/ellipse primitive expansion and rectangle Split into Grid implemented; Expand Appearance and complex-grid splitting remain missing |
 | 10 | Select ▸ Same fill/stroke/opacity, Inverse, Next object above/below | 🟡 | Select Same Fill/Stroke/Opacity, Inverse, Next Object Above and Previous Object Below implemented; advanced key-object/selection-similarity modes remain missing |
-| 11 | Pattern: Make / edit pattern, pattern fills | 🟡 | Dot, stripe, crosshatch and checker vector pattern fills; editable tile authoring and pattern libraries remain missing |
+| 11 | Pattern: Make / edit pattern, pattern fills | 🟡 | Dot, stripe, crosshatch and checker vector pattern fills with editable colour, tile size and angle; editable tile geometry and pattern libraries remain missing |
 | 12 | Recolor Artwork, Colour Guide, harmony rules | 🟡 | Selection-aware hue shift across solid fills, strokes, gradient stops, mesh vertices and pattern colours; per-colour mapping and harmony suggestions remain missing |
 | 13 | CMYK colour mode, document colour mode, gamut warning | 🟡 | View-only generic CMYK proof approximation; source/export remain RGB and ICC profiles/gamut warning are not implemented |
 | 14 | Export: PDF, multi-artboard Export for Screens, Asset Export | 🟡 | Browser print-to-PDF and multi-artboard SVG/PNG export; dedicated PDF controls, export profiles, ZIP packaging and Asset Export remain missing |
@@ -286,3 +286,9 @@ Remaining parity gaps include full Illustrator Expand Appearance semantics, per-
 
 - Persist up to 12 open document snapshots, labels, active tab, selection, active layer and dirty flags in localStorage. The active tab is flushed on the browser's beforeunload event; the existing active-document autosave remains the crash-recovery fallback.
 - Undo/redo history is intentionally not serialized across reloads; each restored tab starts with a fresh history stack.
+
+
+### Pattern fill editing (2026-12-18)
+
+- Added per-selection pattern colour, tile size and angle controls for the existing dot/stripe/crosshatch/checker vector pattern fills. Values are document appearance data and export through SVG patterns.
+- Custom tile geometry, multi-object pattern authoring and pattern libraries remain outstanding.

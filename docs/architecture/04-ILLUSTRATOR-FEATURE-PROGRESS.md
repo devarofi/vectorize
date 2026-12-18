@@ -1138,3 +1138,9 @@ These slices are committed to `feat/illustrator-parity`. Automated tests remain 
 ## Illustrator parity — persistent document tabs
 
 - [~] Up to 12 tab document snapshots and active tab/selection/layer/dirty metadata persist across reloads; per-tab undo/redo history resets after reload.
+
+
+## Illustrator parity — pattern fill editing
+
+- [~] Pattern type, colour, tile size and angle are editable for selected artwork.
+- [ ] Custom tile geometry and pattern libraries remain outstanding.

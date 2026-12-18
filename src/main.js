@@ -623,6 +623,11 @@ function renderEditor() {
                   <button type="button" data-pattern="dots">Dots</button><button type="button" data-pattern="stripes">Stripes</button>
                   <button type="button" data-pattern="crosshatch">Crosshatch</button><button type="button" data-pattern="checker">Checker</button>
                 </div>
+                <div class="transform-grid pattern-edit-controls">
+                  <label class="property-field"><span>Pattern colour</span><input id="pattern-color" type="color" value="#1e3a8a" /></label>
+                  <label class="property-field"><span>Tile size</span><input id="pattern-size" type="number" min="4" max="256" step="1" value="16" /></label>
+                  <label class="property-field"><span>Angle</span><input id="pattern-angle" type="number" min="-360" max="360" step="1" value="45" /></label>
+                </div>
               </div>
               <div class="panel-section recolor-panel">
                 <div class="section-heading"><h3>Recolor Artwork</h3><span class="muted">Hue-preserving values</span></div>
@@ -1285,8 +1290,20 @@ function renderEditor() {
     if (!store.selection.peek().length) { alert('Select one or more closed objects before applying a pattern fill.'); return; }
     const color = store.currentStyle.peek().fill || '#1e3a8a';
     store.patchSelectedStyle({ fill: null, fillGradient: null, fillImage: null, fillPattern: { type: button.dataset.pattern, color, background: null, size: 16, angle: 45 } });
+    document.querySelector('#pattern-color').value = color;
+    document.querySelector('#pattern-size').value = '16';
+    document.querySelector('#pattern-angle').value = '45';
     scheduleRender();
   });
+  const updatePatternFill = () => {
+    const first = firstLeaf(store.getSelectedShapes()[0]), current = first?.style?.fillPattern;
+    if (!current) return;
+    const color = document.querySelector('#pattern-color').value;
+    const size = Math.max(4, Math.min(256, Number(document.querySelector('#pattern-size').value) || current.size || 16));
+    const angle = Math.max(-360, Math.min(360, Number(document.querySelector('#pattern-angle').value) || 0));
+    store.patchSelectedStyle({ fillPattern: { ...current, color, size, angle } }); scheduleRender();
+  };
+  ['#pattern-color', '#pattern-size', '#pattern-angle'].forEach((selector) => document.querySelector(selector).addEventListener('change', updatePatternFill));
   document.querySelector('#recolor-apply').addEventListener('click', () => {
     const input = document.querySelector('#recolor-hue');
     const amount = Number(input.value);
@@ -2062,6 +2079,12 @@ function updatePanels() {
     : gradientType === 'radial'
       ? `radial-gradient(circle, ${firstGradient?.stops?.map((stop) => stop.color).join(', ') || '#4f8ef7, #ffffff'})`
       : `linear-gradient(${firstGradient?.angle || 0}deg, ${firstGradient?.stops?.map((stop) => stop.color).join(', ') || '#4f8ef7, #ffffff'})`;
+  const pattern = firstLeaf(store.getSelectedShapes()[0])?.style?.fillPattern || null;
+  const patternColor = document.querySelector('#pattern-color'), patternSize = document.querySelector('#pattern-size'), patternAngle = document.querySelector('#pattern-angle');
+  [patternColor, patternSize, patternAngle].forEach((input) => { input.disabled = !hasSelection || !pattern; });
+  if (document.activeElement !== patternColor) patternColor.value = pattern?.color || '#1e3a8a';
+  if (document.activeElement !== patternSize) patternSize.value = String(pattern?.size || 16);
+  if (document.activeElement !== patternAngle) patternAngle.value = String(pattern?.angle || 0);
   const mask = firstLeaf(store.getSelectedShapes()[0])?.style?.opacityMask || null;
   const maskStart = document.querySelector('#mask-start-opacity'), maskEnd = document.querySelector('#mask-end-opacity'), maskAngle = document.querySelector('#mask-angle');
   [maskStart, maskEnd, maskAngle].forEach((input) => { input.disabled = !hasSelection || !mask; });
