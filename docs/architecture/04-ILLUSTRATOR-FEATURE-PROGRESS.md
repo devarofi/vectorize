@@ -1086,3 +1086,9 @@ These slices are committed to `feat/illustrator-parity`. Automated tests remain 
 
 - [~] Gesture recognition for ellipse, rectangle and freeform path output is implemented.
 - [ ] Full overlap splitting, region merging and multi-segment Shaper reconstruction remain outstanding.
+
+
+## Illustrator parity — layer metadata
+
+- [x] Per-layer colour metadata and a Template toggle; template content remains visible but is excluded from selection and SVG/PDF export.
+- [ ] Per-layer locking and print/export overrides remain outstanding.

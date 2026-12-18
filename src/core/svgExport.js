@@ -17,7 +17,7 @@ import { layoutText, needsLayout } from './textLayout.js';
 
 export function exportSvg(doc, frame = doc.artboards?.[0] || { x: 0, y: 0, width: doc.width, height: doc.height }) {
   const collect = (nodes) => nodes.flatMap((node) => node.kind === 'group' ? collect(node.children || []) : [node]);
-  const shapes = doc.layers.filter((layer) => layer.visible).flatMap((layer) => collect(layer.shapes).filter((shape) => shape.visible));
+  const shapes = doc.layers.filter((layer) => layer.visible && !layer.template).flatMap((layer) => collect(layer.shapes).filter((shape) => shape.visible));
   const gradientId = (shape) => `vectorize-gradient-${String(shape.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
   const defs = shapes.filter((shape) => shape.style?.fillGradient).map((shape) => {
     const gradient = shape.style.fillGradient;

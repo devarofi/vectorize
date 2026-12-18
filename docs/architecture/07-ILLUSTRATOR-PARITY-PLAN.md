@@ -49,7 +49,7 @@ All 70 entries in `toolCatalog.js` are `ready` (selection, path, type, shapes, p
 | 16 | Outline / Preview / Pixel-preview view modes | 🟡 | Preview, Outline and browser crisp-edge Pixel Preview modes; true raster pixel preview and presentation mode remain missing |
 | 17 | Navigator panel, Info panel, rotate-view, artboard navigator in status bar | 🟡 | Live Navigator thumbnail with click-to-centre and selection bounds Info readout; rotate-view and status-bar artboard navigator remain missing |
 | 18 | Preferences dialog + keyboard shortcut editor, Workspaces | 🟡 | Persistent Preferences and editable shortcuts for Save/Undo/Redo/Palette/Rulers/Guides; named workspaces and full command shortcut mapping remain missing |
-| 19 | Layers panel search/filter, layer colours, template layers | 🟡 | Live name/type/locked/visible filters; layer colours and template-layer semantics remain missing |
+| 19 | Layers panel search/filter, layer colours, template layers | 🟡 | Live name/type/locked/visible filters, layer colour chips and template layers (visible, non-selectable, excluded from SVG/PDF export); layer-level locking and richer filters remain outstanding |
 | 20 | Effect menu: Stylize, Blur, Texture, SVG filters | 🟡 | blur and drop shadow only |
 | 21 | Type: Character/Paragraph styles, OpenType, text wrap, threaded text | 🟡 | |
 | 22 | Align to Key Object, Align to Artboard, distribute spacing | 🟡 | |
@@ -237,3 +237,9 @@ Remaining parity gaps include full Illustrator Expand Appearance semantics, per-
 
 - Added a gesture-based Shaper Tool. Closed gestures are classified as ellipses or near-rectangular shapes when confidence thresholds are met; other closed gestures become editable closed paths and open gestures remain editable paths.
 - Recognition is a geometric heuristic, not full Illustrator Shaper intersection splitting or region merging.
+
+
+### Layer colours and template layers (2026-12-18)
+
+- Added a per-layer colour control and Template toggle. Template layers remain visible on canvas, are excluded from normal selection and SVG/PDF export, and cannot remain the active drawing layer. Both changes are document-history tracked.
+- Template-layer semantics currently apply at the layer level; per-layer locking and printing/export overrides remain outstanding.

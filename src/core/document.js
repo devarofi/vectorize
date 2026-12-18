@@ -213,7 +213,7 @@ export function createPath(points, opts = {}, style) {
 
 /** Create a layer container. */
 export function createLayer(name = 'Layer') {
-  return { id: nextId('layer'), name, visible: true, shapes: [] };
+  return { id: nextId('layer'), name, visible: true, locked: false, template: false, color: '#4f8ef7', shapes: [] };
 }
 
 /**

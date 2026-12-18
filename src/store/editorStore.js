@@ -905,13 +905,35 @@ export function toggleShapeVisible(shapeId) {
 export function addLayer(name) {
   const id = nextId('layer');
   transact('Add layer', (draft) => {
-    draft.layers.push({ id, name: name || `Layer ${draft.layers.length + 1}`, visible: true, shapes: [] });
+    draft.layers.push({ id, name: name || `Layer ${draft.layers.length + 1}`, visible: true, locked: false, template: false, color: '#4f8ef7', shapes: [] });
   });
   activeLayerId.value = id;
 }
 export function setActiveLayer(id) {
   if (doc.peek().layers.some((layer) => layer.id === id && layer.visible)) activeLayerId.value = id;
 }
+export function setLayerColor(id, color) {
+  const value = String(color || '').toLowerCase();
+  if (!/^#[0-9a-f]{6}$/.test(value) || !doc.peek().layers.some((layer) => layer.id === id)) return false;
+  transact('Set layer colour', (draft) => { const layer = draft.layers.find((item) => item.id === id); if (layer) layer.color = value; });
+  return true;
+}
+export function toggleLayerTemplate(id) {
+  const layer = doc.peek().layers.find((item) => item.id === id);
+  if (!layer) return false;
+  const template = !layer.template;
+  transact(template ? 'Make template layer' : 'Release template layer', (draft) => { const target = draft.layers.find((item) => item.id === id); if (target) target.template = template; });
+  if (template) {
+    const ids = new Set();
+    const collect = (nodes) => nodes.forEach((node) => { ids.add(node.id); if (node.kind === 'group') collect(node.children || []); });
+    collect(layer.shapes);
+    selection.value = selection.peek().filter((selectedId) => !ids.has(selectedId));
+    if (activeLayerId.peek() === id) activeLayerId.value = doc.peek().layers.find((item) => item.visible && !item.template)?.id || null;
+  }
+  statusText.value = template ? 'Layer set as template (visible, non-selectable and excluded from export)' : 'Template layer released';
+  return true;
+}
+
 export function renameLayer(id, name) {
   const value = String(name || '').trim();
   if (!value) return;
@@ -1899,7 +1921,7 @@ export function selectableShapes() {
       out.push(node);
     }
   };
-  for (const layer of doc.peek().layers) if (layer.visible) visit(layer.shapes);
+  for (const layer of doc.peek().layers) if (layer.visible && !layer.template) visit(layer.shapes);
   return out;
 }
 

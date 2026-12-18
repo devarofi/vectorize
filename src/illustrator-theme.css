@@ -400,3 +400,9 @@ kbd { border-color: var(--ui-line); border-radius: 2px; color: var(--ui-text-dim
 .doc-tab-close:hover { color:#fff; background:#8b3030; }
 .new-document-tab { width:28px; height:27px; flex:0 0 28px; border:0; color:var(--ui-text); background:transparent; }
 .new-document-tab:hover { background:var(--ui-bg-raised); }
+
+
+/* Layer colour and template-layer controls */
+.layer-color { width:16px; height:16px; flex:0 0 16px; padding:0; border:1px solid var(--ui-line); border-radius:2px; background:var(--ui-field); }
+.layer-template { width:20px; height:20px; flex:0 0 20px; border:1px solid var(--ui-line-soft); border-radius:2px; color:var(--ui-text-dim); background:transparent; font-size:10px; }
+.layer-template[aria-pressed="true"] { color:#fff; border-color:var(--ui-accent); background:var(--ui-accent); }
