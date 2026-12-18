@@ -618,3 +618,8 @@ textarea.canvas-text-editor { resize: both; min-width: 14ch; }
 .recolor-from { width: 22px; height: 18px; border: 1px solid #555; border-radius: 2px; display: inline-block; }
 .guide-swatches { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; }
 .guide-swatch { width: 28px; height: 28px; border: 1px solid #555; border-radius: 3px; cursor: pointer; padding: 0; }
+
+/* View modes */
+#editor-canvas.view-outline g.scene * { fill: none !important; stroke: #1d4ed8 !important; stroke-width: 1px !important; vector-effect: non-scaling-stroke; opacity: 1 !important; filter: none !important; mix-blend-mode: normal !important; }
+#editor-canvas.view-outline g.scene pattern, #editor-canvas.view-outline g.scene mask * { stroke: none !important; }
+#editor-canvas.view-proof g.scene { filter: url(#vectorize-cmyk-proof); }

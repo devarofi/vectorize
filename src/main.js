@@ -32,6 +32,7 @@ function firstLeaf(shape) {
   return shape;
 }
 import { exportSvg } from './core/svgExport.js';
+import { exportForScreens, exportPdf } from './ui/exporter.js';
 import {
   getChromeContrast,
   setChromeContrast,
@@ -286,6 +287,8 @@ const COMMAND_LIST = [
   ['save', 'Save Vectorize document'],
   ['svg', 'Export SVG'],
   ['png', 'Export PNG'],
+  ['export-pdf', 'Export PDF'],
+  ['export-screens', 'Export for Screens…'],
   ['panel-properties', 'Show Properties panel'],
   ['panel-layers', 'Show Layers panel'],
   ['panel-assets', 'Show Assets panel'],
@@ -557,6 +560,7 @@ function renderEditor() {
   renderer = new SvgRenderer({ svg, store });
   interactions = new InteractionController({ svg, renderer });
   rulers = new Rulers(svg.parentElement, store, () => scheduleRender());
+  ensureProofFilter(svg);
   libraryUi = mountLibraryPanels({ store, host: document.querySelector('#panel-assets'), onChange: () => scheduleRender() });
 
   // Integration hook for scripts, tests and automation (stable API):
@@ -714,14 +718,14 @@ function renderEditor() {
   }
 
   const menuItems = {
-    File: [['New', 'new'], ['Open JSON…', 'open'], ['Import SVG…', 'open-svg'], ['Place image…', 'place-image'], ['Place image into selection…', 'place-image-into'], ['Save JSON', 'save'], ['Export SVG', 'svg'], ['Export PNG (1×)', 'png']],
+    File: [['New', 'new'], ['Open JSON…', 'open'], ['Import SVG…', 'open-svg'], ['Place image…', 'place-image'], ['Place image into selection…', 'place-image-into'], ['Save JSON', 'save'], ['Export SVG', 'svg'], ['Export PNG (1×)', 'png'], ['Export PDF', 'export-pdf'], ['Export for Screens', 'export-screens']],
     Edit: [['Undo', 'undo'], ['Redo', 'redo'], ['Cut', 'cut'], ['Copy', 'copy'], ['Paste', 'paste'], ['Paste in front', 'paste-front'], ['Paste in back', 'paste-back'], ['Paste in place', 'paste-place'], ['Select all', 'select-all'], ['Deselect', 'deselect'], ['Duplicate', 'duplicate'], ['Delete', 'delete']],
     Object: [['Group', 'group'], ['Ungroup', 'ungroup'], ['Average Anchors', 'average-both'], ['Average Horizontally', 'average-horizontal'], ['Average Vertically', 'average-vertical'], ['Expand', 'expand'], ['Outline stroke', 'outline-stroke'], ['Add shading', 'shade'], ['Add soft shading', 'soft-shade'], ['Add gradient shade', 'gradient-shade'], ['Add highlight', 'highlight'], ['Add fur', 'add-fur'], ['Scatter along path', 'scatter-path'], ['Make opacity mask', 'make-opacity-mask'], ['Invert opacity mask', 'invert-opacity-mask'], ['Image fit: Cover', 'image-fit-cover'], ['Image fit: Contain', 'image-fit-contain'], ['Image fit: Stretch', 'image-fit-stretch'], ['Roughen', 'roughen'], ['Make blend', 'make-blend'], ['Draw inside', 'draw-inside'], ['Bring to front', 'front'], ['Bring forward', 'forward'], ['Send backward', 'backward'], ['Send to back', 'back'], ['Hide', 'hide'], ['Show all', 'show-all'], ['Rotate 90°', 'rotate-90'], ['Flip horizontal', 'flip-horizontal'], ['Flip vertical', 'flip-vertical'], ['Align left', 'align-left'], ['Center horizontally', 'align-center-x'], ['Align right', 'align-right'], ['Align top', 'align-top'], ['Center vertically', 'align-center-y'], ['Align bottom', 'align-bottom'], ['Distribute horizontally', 'distribute-x'], ['Distribute vertically', 'distribute-y']],
     Type: [['Create text', 'unsupported-type']],
     Select: [['Select all', 'select-all'], ['Deselect', 'deselect'], ['---1', '---'], ['Same Fill', 'select-same-fill'], ['Same Stroke', 'select-same-stroke'], ['Same Opacity', 'select-same-opacity'], ['Inverse', 'select-inverse'], ['---2', '---'], ['Next Object Above', 'select-next-object'], ['Previous Object Below', 'select-previous-object']],
     Effect: [['Effects are not available for current geometry model', 'noop']],
     // A '---*' command paints a separator instead of an item.
-    View: [['Fit artboard', 'fit'], ['Zoom in', 'zoom-in'], ['Zoom out', 'zoom-out'], ['---1', '---'], ['Show Rulers', 'toggle-rulers'], ['Show Guides', 'toggle-guides'], ['Lock Guides', 'lock-guides'], ['Make Guides from Selection', 'make-guides'], ['Clear Guides', 'clear-guides'], ['---g', '---'], ['Show Grid', 'show-grid'], ['Set Grid Spacing…', 'grid-spacing'], ['Snap to Grid', 'snap-grid'], ['Snap to objects', 'snap-objects'], ['High-contrast chrome', 'contrast-cycle'], ['Artboard background…', 'artboard-background']],
+    View: [['Fit artboard', 'fit'], ['Zoom in', 'zoom-in'], ['Zoom out', 'zoom-out'], ['---1', '---'], ['Show Rulers', 'toggle-rulers'], ['Show Guides', 'toggle-guides'], ['Lock Guides', 'lock-guides'], ['Make Guides from Selection', 'make-guides'], ['Clear Guides', 'clear-guides'], ['---g', '---'], ['Show Grid', 'show-grid'], ['Set Grid Spacing…', 'grid-spacing'], ['Snap to Grid', 'snap-grid'], ['Snap to objects', 'snap-objects'], ['---v', '---'], ['Outline view', 'view-outline'], ['CMYK soft proof', 'soft-proof'], ['High-contrast chrome', 'contrast-cycle'], ['Artboard background…', 'artboard-background']],
     Window: [['Properties panel', 'panel-properties'], ['Layers panel', 'panel-layers'], ['Assets panel', 'panel-assets']],
     Help: [['Keyboard shortcuts', 'shortcuts'], ['Feature support', 'support']],
   };
@@ -740,6 +744,8 @@ function renderEditor() {
       case 'save': downloadFile(`${doc.name || 'vectorize'}.vectorize.json`, JSON.stringify({ format: 'vectorize', version: 1, document: doc }, null, 2), 'application/json'); break;
       case 'svg': downloadFile(`${doc.name || 'vectorize'}.svg`, exportSvg(doc), 'image/svg+xml'); break;
       case 'png': exportPng(doc); break;
+      case 'export-pdf': exportPdf(doc).then((n) => { store.statusText.value = `PDF exported (${n} page${n === 1 ? '' : 's'})`; }).catch((e) => alert(e.message)); break;
+      case 'export-screens': exportForScreens(doc).then((names) => { store.statusText.value = `Exported ${names.length} files`; }).catch((e) => alert(e.message)); break;
       case 'undo': store.undo(); break;
       case 'redo': store.redo(); break;
       case 'select-all': store.selectAll(); break;
@@ -841,6 +847,8 @@ function renderEditor() {
       case 'lock-guides': store.toggleLockGuides(); break;
       case 'make-guides': store.guidesFromSelection(); break;
       case 'clear-guides': store.clearGuides(); break;
+      case 'view-outline': viewState.outline = !viewState.outline; applyViewState(); store.statusText.value = viewState.outline ? 'Outline view' : 'Preview view'; break;
+      case 'soft-proof': viewState.proof = !viewState.proof; applyViewState(); store.statusText.value = viewState.proof ? 'CMYK soft proof (display only)' : 'Soft proof off'; break;
       case 'contrast-cycle': applyChromeContrast(nextChromeContrast()); break;
       case 'contrast-auto': applyChromeContrast('auto'); break;
       case 'contrast-high': applyChromeContrast('high'); break;
@@ -2079,3 +2087,25 @@ window.addEventListener('beforeunload', () => {
   interactions?.dispose();
   resizeObserver?.disconnect();
 });
+
+/* View modes: Outline (wireframe) and CMYK soft proof (display transform only). */
+const viewState = { outline: false, proof: false };
+function applyViewState() {
+  const svg = document.querySelector('#editor-canvas');
+  if (!svg) return;
+  svg.classList.toggle('view-outline', viewState.outline);
+  svg.classList.toggle('view-proof', viewState.proof);
+}
+function ensureProofFilter(svg) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const filter = document.createElementNS(ns, 'filter');
+  filter.setAttribute('id', 'vectorize-cmyk-proof');
+  filter.setAttribute('color-interpolation-filters', 'sRGB');
+  const matrix = document.createElementNS(ns, 'feColorMatrix');
+  matrix.setAttribute('type', 'matrix');
+  // Pull saturated RGB toward the CMYK gamut: reduce saturation ~15% and darken slightly.
+  matrix.setAttribute('values', '0.88 0.09 0.03 0 -0.02  0.06 0.9 0.04 0 -0.02  0.05 0.08 0.87 0 -0.02  0 0 0 1 0');
+  filter.append(matrix);
+  const defs = svg.querySelector('defs');
+  (defs || svg).append(filter);
+}

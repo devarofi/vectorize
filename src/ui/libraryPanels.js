@@ -12,6 +12,9 @@ function save(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode: session only */ }
 }
 
+import { rgbToCmyk } from '../core/colorTools.js';
+const cmykText = (hex) => { const k = rgbToCmyk(hex); return k ? `C${k.c} M${k.m} Y${k.y} K${k.k}` : ''; };
+
 function section(host, id, title, hint, body) {
   const el = document.createElement('div');
   el.className = 'panel-section library-section';
@@ -80,7 +83,7 @@ export function mountLibraryPanels({ store, host, onChange }) {
     colors.forEach((c) => initial.set(c, c));
     rc.querySelector('#recolor-list').innerHTML = colors.map((c, i) => `<label class="recolor-row"><span class="recolor-from" style="background:${esc(c)}"></span>→<input type="color" data-from="${esc(c)}" value="${esc(c)}" aria-label="Replace ${esc(c)}" /></label>`).join('') || '<p class="muted">No colours found.</p>';
     const base = store.currentStyle.peek().fill || colors[0] || '#4f8ef7';
-    rc.querySelector('#guide-swatches').innerHTML = store.colorGuide(base, rc.querySelector('#guide-rule').value).map((c) => `<button type="button" class="guide-swatch" data-guide="${esc(c)}" style="background:${esc(c)}" title="${esc(c)}" aria-label="Use ${esc(c)}"></button>`).join('');
+    rc.querySelector('#guide-swatches').innerHTML = store.colorGuide(base, rc.querySelector('#guide-rule').value).map((c) => `<button type="button" class="guide-swatch" data-guide="${esc(c)}" style="background:${esc(c)}" title="${esc(c)} · ${cmykText(c)}" aria-label="Use ${esc(c)}"></button>`).join('');
   };
   rc.addEventListener('click', (event) => {
     if (event.target.id === 'recolor-refresh') renderRecolor();

@@ -74,3 +74,15 @@ export function mapColors(nodes, fn) {
   };
   visit(nodes);
 }
+
+/** Naive RGB -> CMYK percentages (display readout; the document stays RGB). */
+export function rgbToCmyk(hex) {
+  const m = HEX.exec(hex || '');
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const k = 1 - Math.max(r, g, b);
+  if (k >= 1) return { c: 0, m: 0, y: 0, k: 100 };
+  const f = (v) => Math.round(((1 - v - k) / (1 - k)) * 100);
+  return { c: f(r), m: f(g), y: f(b), k: Math.round(k * 100) };
+}

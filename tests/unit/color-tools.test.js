@@ -23,3 +23,11 @@ test('collect and map colours through groups and gradients', () => {
   assert.equal(nodes[0].style.fill, '#00ff00');
   assert.equal(nodes[1].children[0].style.fill, '#00ff00');
 });
+
+import { rgbToCmyk } from '../../src/core/colorTools.js';
+test('rgbToCmyk readout', () => {
+  assert.deepEqual(rgbToCmyk('#000000'), { c: 0, m: 0, y: 0, k: 100 });
+  assert.deepEqual(rgbToCmyk('#ffffff'), { c: 0, m: 0, y: 0, k: 0 });
+  assert.deepEqual(rgbToCmyk('#ff0000'), { c: 0, m: 100, y: 100, k: 0 });
+  assert.equal(rgbToCmyk('nope'), null);
+});
