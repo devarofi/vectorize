@@ -179,3 +179,9 @@ Remaining P0 work: image placement/embed model, ruler and guide interaction, gri
 
 - Added multi-artboard SVG and PNG export actions. Each artboard is exported using its own bounds and a filename suffix derived from its artboard name; PNG retains the existing megapixel/dimension guard.
 - Browser multiple-download permissions may be required for documents with several artboards. Export profiles, scale multipliers, formats beyond SVG/PNG and ZIP packaging remain outstanding.
+
+
+### Split into Grid (2026-12-18)
+
+- Added Object → Split into Grid for selected plain rectangles. Rows and columns are configurable (1–50 each, 400 cells maximum); the result is one editable group of independent rectangle cells and a single undo step.
+- Complex fills (gradient, image, pattern, opacity mask), non-rectangular geometry and per-cell gap/guide controls are intentionally rejected rather than silently changing appearance.

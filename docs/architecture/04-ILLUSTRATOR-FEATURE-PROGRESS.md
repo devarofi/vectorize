@@ -1024,3 +1024,9 @@ These slices are committed to `feat/illustrator-parity`. Automated tests remain 
 
 - [x] Export every artboard as a separately named SVG or PNG using its own bounds.
 - [~] Export scale sets, asset slices, format presets and ZIP packaging remain outstanding.
+
+
+## Illustrator parity — Split into Grid
+
+- [x] Split plain rectangle objects into configurable editable cell groups in one undoable transaction.
+- [~] Non-rectangular clipping, live-effect expansion, gap controls and advanced grid options remain outstanding.

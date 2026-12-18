@@ -984,6 +984,34 @@ export function recolorSelectedArtwork(degrees = 30) {
   return true;
 }
 
+/** Split selected plain rectangles into an editable rows × columns group. */
+export function splitSelectedIntoGrid(rows = 2, columns = 2) {
+  const r = Math.max(1, Math.min(50, Math.round(Number(rows) || 0)));
+  const c = Math.max(1, Math.min(50, Math.round(Number(columns) || 0)));
+  if (r * c > 400) { statusText.value = 'Split into Grid: maximum 400 cells'; return false; }
+  const targets = getSelectedShapes().filter((shape) => shape.kind === 'rect' && !shape.style?.fillGradient && !shape.style?.fillImage && !shape.style?.fillPattern && !shape.style?.opacityMask);
+  if (!targets.length) { statusText.value = 'Split into Grid: select a plain rectangle without a live fill effect'; return false; }
+  const groups = [];
+  transact('Split into Grid', (draft) => {
+    for (const target of targets) {
+      const found = findShape(draft, target.id); if (!found) continue;
+      const box = shapeBounds(found.shape), style = cloneDocument(found.shape.style || {});
+      const children = [];
+      for (let row = 0; row < r; row += 1) for (let col = 0; col < c; col += 1) {
+        const x1 = box.x + box.width * col / c, x2 = box.x + box.width * (col + 1) / c;
+        const y1 = box.y + box.height * row / r, y2 = box.y + box.height * (row + 1) / r;
+        const cell = createRect(x1, y1, x2 - x1, y2 - y1, cloneDocument(style));
+        cell.name = 'Cell ' + (row + 1) + '-' + (col + 1); children.push(cell);
+      }
+      const group = { id: nextId('group'), kind: 'group', name: (found.shape.name || 'Rectangle') + ' grid', visible: true, locked: false, children };
+      found.siblings.splice(found.shapeIndex, 1, group); groups.push(group.id);
+    }
+  });
+  selection.value = groups;
+  statusText.value = 'Split ' + targets.length + ' rectangle(s) into ' + r + ' × ' + c + ' cells';
+  return true;
+}
+
 /** Select every visible, unlocked object in the document. */
 export function selectAll() {
   selection.value = selectableShapes().map((shape) => shape.id);
