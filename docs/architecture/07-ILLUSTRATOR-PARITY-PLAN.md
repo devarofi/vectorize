@@ -26,7 +26,7 @@ Object ▸ Transform / Arrange / Group / Lock / Expand / Path (Join, Average, Ou
 Legend: ✅ done · 🟡 partial · ❌ missing
 
 ### Toolbar — 100 % of Illustrator's tool *families* are present
-All 70 entries in `toolCatalog.js` are `ready` (selection, path, type, shapes, paint, transform/distort, symbols & graphs, navigation). Remaining tool-level gaps: Gradient Mesh editing is basic 🟡, Blend tool with spine ❌, Free-form Gradient ❌, Shaper ❌, Puppet Warp ❌, Perspective Selection is basic 🟡.
+All 70 entries in `toolCatalog.js` are `ready` (selection, path, type, shapes, paint, transform/distort, symbols & graphs, navigation). Remaining tool-level gaps: Gradient Mesh editing is basic 🟡, Blend along spine is partial 🟡, Free-form Gradient ❌, Shaper gesture recognition is partial 🟡, Puppet Warp is single-pin only 🟡, Perspective Selection is basic 🟡.
 
 ### Commands and panels
 | # | Capability | Status | Notes |
@@ -50,9 +50,9 @@ All 70 entries in `toolCatalog.js` are `ready` (selection, path, type, shapes, p
 | 17 | Navigator panel, Info panel, rotate-view, artboard navigator in status bar | 🟡 | Live Navigator thumbnail with click-to-centre, selection bounds Info readout and status-bar artboard selector; rotate-view remains missing |
 | 18 | Preferences dialog + keyboard shortcut editor, Workspaces | 🟡 | Persistent Preferences and editable shortcuts for Save/Undo/Redo/Palette/Rulers/Guides; named workspaces and full command shortcut mapping remain missing |
 | 19 | Layers panel search/filter, layer colours, template layers | 🟡 | Live name/type/locked/visible filters, layer colour chips and template layers (visible, non-selectable, excluded from SVG/PDF export); layer-level locking and richer filters remain outstanding |
-| 20 | Effect menu: Stylize, Blur, Texture, SVG filters | 🟡 | blur and drop shadow only |
-| 21 | Type: Character/Paragraph styles, OpenType, text wrap, threaded text | 🟡 | |
-| 22 | Align to Key Object, Align to Artboard, distribute spacing | 🟡 | |
+| 20 | Effect menu: Stylize, Blur, Texture, SVG filters | 🟡 | Blur and drop shadow are available as appearance effects; additional stylize, texture and SVG filter effects remain missing |
+| 21 | Type: Character/Paragraph styles, OpenType, text wrap, threaded text | 🟡 | Basic editable text objects exist; character/paragraph styles, OpenType controls, text wrap and threaded text remain missing |
+| 22 | Align to Key Object, Align to Artboard, distribute spacing | 🟡 | Key-object alignment and basic distribute commands exist; align-to-artboard and distribute-spacing controls remain missing |
 | 23 | 3D & Materials, Image Trace, Generative features | ❌ | out of scope (3D) / by policy (Trace, generative) |
 
 ## 3. Phased plan

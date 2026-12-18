@@ -1108,3 +1108,8 @@ These slices are committed to `feat/illustrator-parity`. Automated tests remain 
 
 - [~] Freehand gestures create editable rectangles, ellipses, closed paths or open strokes using the current appearance.
 - [ ] Scribble deletion, overlap splitting and advanced gesture reconstruction remain outstanding.
+
+
+## Illustrator parity — matrix reconciliation
+
+- Reconciled toolbar and command matrix for Blend along spine, Shaper gesture recognition, Puppet Warp-lite, Presentation Mode, status-bar artboard navigation and layer metadata. The matrix remains intentionally partial where full Illustrator semantics are not implemented.
