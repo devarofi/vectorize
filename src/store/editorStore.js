@@ -250,7 +250,7 @@ export function restoreDocumentSession(session) {
     doc.setState(validateDocument(session.document));
     history.undoStack.splice(0, history.undoStack.length, ...(session.undoStack || []));
     history.redoStack.splice(0, history.redoStack.length, ...(session.redoStack || []));
-    activeLayerId.value = doc.peek().layers.some((layer) => layer.id === session.activeLayerId && layer.visible && !layer.template && !layer.locked) ? session.activeLayerId : doc.peek().layers.find((layer) => layer.visible && !layer.template)?.id || null;
+    activeLayerId.value = doc.peek().layers.some((layer) => layer.id === session.activeLayerId && layer.visible && !layer.template && !layer.locked) ? session.activeLayerId : doc.peek().layers.find((layer) => layer.visible && !layer.template && !layer.locked)?.id || null;
     selection.value = (session.selection || []).filter((id) => !!findShape(doc.peek(), id));
     historyRevision.value += 1; resetView(); saveAutosave(doc.peek()); statusText.value = 'Document tab activated';
   });
@@ -280,7 +280,7 @@ export function addShapes(shapes, layerId = null) {
   const requested = layerId || activeLayerId.peek();
   const ids = shapes.map((shape) => shape.id);
   transact(shapes.length > 1 ? `Add ${shapes.length} objects` : `Add ${shapes[0].name}`, (draft) => {
-    const layer = (requested && draft.layers.find((item) => item.id === requested && item.visible && !item.template && !item.locked && !item.locked)) ||
+    const layer = (requested && draft.layers.find((item) => item.id === requested && item.visible && !item.template && !item.locked)) ||
       [...draft.layers].reverse().find((item) => item.visible && !item.template && !item.locked);
     if (!layer) return;
     for (const shape of shapes) layer.shapes.push(cloneDocument(shape));
@@ -923,6 +923,7 @@ export function toggleLayerLock(id) {
     collect(layer.shapes);
     selection.value = selection.peek().filter((selectedId) => !ids.has(selectedId));
     if (activeLayerId.peek() === id) activeLayerId.value = doc.peek().layers.find((item) => item.visible && !item.template && !item.locked)?.id || null;
+    if (ids.has(drawInsideTarget.peek())) drawInsideTarget.value = null;
   }
   statusText.value = locked ? 'Layer locked' : 'Layer unlocked';
   return true;
@@ -944,7 +945,8 @@ export function toggleLayerTemplate(id) {
     const collect = (nodes) => nodes.forEach((node) => { ids.add(node.id); if (node.kind === 'group') collect(node.children || []); });
     collect(layer.shapes);
     selection.value = selection.peek().filter((selectedId) => !ids.has(selectedId));
-    if (activeLayerId.peek() === id) activeLayerId.value = doc.peek().layers.find((item) => item.visible && !item.template)?.id || null;
+    if (activeLayerId.peek() === id) activeLayerId.value = doc.peek().layers.find((item) => item.visible && !item.template && !item.locked)?.id || null;
+    if (ids.has(drawInsideTarget.peek())) drawInsideTarget.value = null;
   }
   statusText.value = template ? 'Layer set as template (visible, non-selectable and excluded from export)' : 'Template layer released';
   return true;
@@ -963,7 +965,7 @@ export function deleteEmptyLayer(id) {
   const layer = doc.peek().layers.find((item) => item.id === id);
   if (!layer || layer.shapes.length) return;
   transact('Delete layer', (draft) => { draft.layers = draft.layers.filter((item) => item.id !== id); });
-  if (activeLayerId.peek() === id) activeLayerId.value = doc.peek().layers.find((item) => item.visible && !item.template)?.id || null;
+  if (activeLayerId.peek() === id) activeLayerId.value = doc.peek().layers.find((item) => item.visible && !item.template && !item.locked)?.id || null;
 }
 export function setDocumentSize(width, height) {
   const w = Math.max(1, Math.min(100000, Number(width)));
@@ -2616,7 +2618,7 @@ export function applyNodes(label, { replace = new Map(), add = [], select: ids =
     }
     if (add.length) {
       const requested = activeLayerId.peek();
-      const layer = draft.layers.find((item) => item.id === requested && item.visible && !item.template) ||
+      const layer = draft.layers.find((item) => item.id === requested && item.visible && !item.template && !item.locked) ||
         [...draft.layers].reverse().find((item) => item.visible && !item.template && !item.locked);
       layer?.shapes.push(...add.map((node) => cloneDocument(node)));
     }
