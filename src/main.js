@@ -122,6 +122,26 @@ function saveToolMemory(memory) {
 
 const toolMemory = loadToolMemory();
 
+const CUSTOM_SWATCH_KEY = 'vectorize.custom-swatches';
+function loadCustomSwatches() {
+  try {
+    const value = JSON.parse(localStorage.getItem(CUSTOM_SWATCH_KEY) || '[]');
+    return Array.isArray(value) ? value.filter((item) => item && /^#[0-9a-f]{6}$/i.test(item.color) && typeof item.name === 'string').slice(0, 128) : [];
+  } catch { return []; }
+}
+let customSwatches = loadCustomSwatches();
+function saveCustomSwatches() {
+  try { localStorage.setItem(CUSTOM_SWATCH_KEY, JSON.stringify(customSwatches)); } catch { /* private mode: session-only swatches */ }
+}
+function renderCustomSwatches() {
+  const host = document.querySelector('#custom-swatch-list');
+  if (!host) return;
+  host.innerHTML = customSwatches.map((item, index) => `<div class="custom-swatch-row">
+    <button type="button" class="custom-swatch-use" data-custom-swatch-use="${index}" title="Apply ${escapeHtml(item.name)}" aria-label="Apply ${escapeHtml(item.name)}"><span style="background:${item.color}"></span><small>${escapeHtml(item.name)}</small></button>
+    <button type="button" class="custom-swatch-delete" data-custom-swatch-delete="${index}" title="Delete ${escapeHtml(item.name)}" aria-label="Delete ${escapeHtml(item.name)}">×</button>
+  </div>`).join('') || '<p class="muted">No custom swatches yet.</p>';
+}
+
 function currentToolButtonHtml(family, tool) {
   const planned = tool.status !== 'ready';
   const shortcut = tool.shortcut && !planned ? `<small>${escapeHtml(tool.shortcut)}</small>` : '';
@@ -493,6 +513,15 @@ function renderEditor() {
               </div>
             </section>
             <section class="inspector-page" id="panel-assets" hidden>
+              <div class="panel-section custom-swatches-panel">
+                <div class="section-heading"><h3>Swatches</h3><span class="muted">Document palette</span></div>
+                <div class="custom-swatch-create">
+                  <input id="custom-swatch-color" type="color" value="#4f8ef7" aria-label="New swatch colour" />
+                  <input id="custom-swatch-name" type="text" maxlength="32" placeholder="Swatch name" aria-label="Swatch name" />
+                  <button type="button" class="ui-button" id="add-custom-swatch">Add</button>
+                </div>
+                <div id="custom-swatch-list" class="custom-swatch-list"></div>
+              </div>
               <div class="panel-section">
                 <div class="section-heading"><h3>Quick Assets</h3><span class="muted">Click to add</span></div>
                 <div class="asset-grid">
@@ -933,6 +962,34 @@ function renderEditor() {
   document.querySelector('#add-layer').addEventListener('click', () => {
     store.addLayer();
     scheduleRender();
+  });
+
+  renderCustomSwatches();
+  document.querySelector('#add-custom-swatch').addEventListener('click', () => {
+    const color = document.querySelector('#custom-swatch-color').value.toLowerCase();
+    const nameInput = document.querySelector('#custom-swatch-name');
+    const name = nameInput.value.trim() || color.toUpperCase();
+    if (customSwatches.some((item) => item.color === color && item.name.toLowerCase() === name.toLowerCase())) return;
+    if (customSwatches.length >= 128) { alert('The custom palette can contain up to 128 swatches.'); return; }
+    customSwatches = [...customSwatches, { color, name }];
+    saveCustomSwatches();
+    renderCustomSwatches();
+    nameInput.value = '';
+  });
+  document.querySelector('#custom-swatch-list').addEventListener('click', (event) => {
+    const apply = event.target.closest('[data-custom-swatch-use]');
+    const remove = event.target.closest('[data-custom-swatch-delete]');
+    if (apply) {
+      const item = customSwatches[Number(apply.dataset.customSwatchUse)];
+      if (!item) return;
+      if (store.selection.peek().length) store.patchSelectedStyle(withVisibleStroke({ [colorTarget]: item.color }));
+      else store.setCurrentStyle({ [colorTarget]: item.color });
+      scheduleRender();
+    } else if (remove) {
+      customSwatches.splice(Number(remove.dataset.customSwatchDelete), 1);
+      saveCustomSwatches();
+      renderCustomSwatches();
+    }
   });
   document.querySelectorAll('[data-asset]').forEach((button) => button.addEventListener('click', () => {
     const currentDoc = store.doc.peek();
