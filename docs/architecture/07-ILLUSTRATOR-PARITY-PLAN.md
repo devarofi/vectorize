@@ -33,23 +33,23 @@ All 70 entries in `toolCatalog.js` are `ready` (selection, path, type, shapes, p
 |---|---|---|---|
 | 1 | Place images (embed / link), image object, opacity, clip to shape | ✅ | Embedded raster fills (File ▸ Place image…, drag-drop, Place into selection, Cover/Contain/Stretch). Any shape is the crop mask. Linking to external files is not applicable in a browser. |
 | 2 | Rulers, ruler origin, document guides, Snap to grid, Show grid | 🟡 | Rulers (Ctrl+R), drag-out guides, move/delete/lock/clear guides, Make Guides from selection, snapping of drawing and moves to guides, grid visibility and snapping implemented; movable ruler origin and per-artboard rulers remain missing |
-| 3 | Swatches panel (add, delete, global colour, groups, libraries) | 🟡 | User-defined named swatches with persistent local palette, apply-to-selection/current-style and delete implemented; global swatches, groups and libraries remain missing |
-| 4 | Brushes panel (calligraphic, art, scatter, pattern, bristle) + Brush Libraries | ❌ | only width/taper options |
-| 5 | Symbols panel (create, place, instances, sprayer exists) | 🟡 | |
-| 6 | Graphic Styles panel + Appearance multi fill/stroke | 🟡 | |
-| 7 | Opacity mask (gradient mask, "Make mask") | ❌ | |
-| 8 | Envelope Distort (warp / mesh / top object) | ❌ | warp tools exist as brushes only |
+| 3 | Swatches panel (add, delete, global colour, groups, libraries) | 🟡 | Named custom swatches done; global colours, groups and libraries still missing |
+| 4 | Brushes panel (calligraphic, art, scatter, pattern, bristle) + Brush Libraries | 🟡 | Brushes panel with 7 presets (width/taper/pressure/dash) + Scatter along path (dots or a stamp shape). Art and pattern brushes (shape bent along path) not built |
+| 5 | Symbols panel (create, place, instances, sprayer exists) | ✅ | Make/place instances, redefine updates all instances, break link; persisted in this browser |
+| 6 | Graphic Styles panel + Appearance multi fill/stroke | ✅ | Capture, apply (resets unspecified keys), rename, delete; persisted in this browser. Multi fill/stroke appearance not built |
+| 7 | Opacity mask (gradient mask, "Make mask") | ✅ | Make/Invert opacity mask: top object luminance (gradients included) masks the rest; canvas + SVG export |
+| 8 | Envelope Distort (warp / mesh / top object) | 🟡 | Destructive envelope presets (arc, arch, bulge, wave, flag, twist, squeeze) plus Shaper. Live editable envelopes, mesh/top-object envelopes and Puppet Warp not built |
 | 9 | Object ▸ Path: Average, Expand, Expand Appearance, Split into grid | 🟡 | Average anchors and primitive Expand (rectangle/ellipse) implemented; Expand Appearance and Split into Grid remain missing |
 | 10 | Select ▸ Same fill/stroke/opacity, Inverse, Next object above/below | 🟡 | Magic Wand only |
-| 11 | Pattern: Make / edit pattern, pattern fills | ❌ | |
-| 12 | Recolor Artwork, Colour Guide, harmony rules | ❌ | |
-| 13 | CMYK colour mode, document colour mode, gamut warning | ❌ | RGB only |
-| 14 | Export: PDF, multi-artboard Export for Screens, Asset Export | 🟡 | SVG + PNG 1× only |
-| 15 | Multiple document tabs, autosave/recovery | ❌ | |
-| 16 | Outline / Preview / Pixel-preview view modes | ❌ | |
-| 17 | Navigator panel, Info panel, rotate-view, artboard navigator in status bar | ❌ | |
-| 18 | Preferences dialog + keyboard shortcut editor, Workspaces | ❌ | |
-| 19 | Layers panel search/filter, layer colours, template layers | 🟡 | |
+| 11 | Pattern: Make / edit pattern, pattern fills | 🟡 | Procedural pattern fills (dots, stripes, grid, checker, crosshatch) with size/angle/weight/colours. Custom artwork-based patterns not built |
+| 12 | Recolor Artwork, Colour Guide, harmony rules | ✅ | Recolor Artwork (map, hue/sat/light) with Color Guide harmony rules and CMYK readout in swatch tooltips |
+| 13 | CMYK colour mode, document colour mode, gamut warning | 🟡 | CMYK soft-proof view (display transform) and CMYK readout; the document stays RGB and there is no gamut warning |
+| 14 | Export: PDF, multi-artboard Export for Screens, Asset Export | ✅ | Export PDF (raster pages, one per artboard), Export for Screens (every artboard as SVG and PNG at 1×/2×/3×). Vector PDF not built |
+| 15 | Multiple document tabs, autosave/recovery | 🟡 | Document tabs (swap documents; per-tab undo history is not kept) and autosave to this browser with Restore |
+| 16 | Outline / Preview / Pixel-preview view modes | 🟡 | Outline and Preview modes; no pixel preview or overprint preview |
+| 17 | Navigator panel, Info panel, rotate-view, artboard navigator in status bar | 🟡 | Info panel (cursor X/Y, selection W/H) and Navigator with click-to-centre. Rotate view and artboard navigator not built |
+| 18 | Preferences dialog + keyboard shortcut editor, Workspaces | 🟡 | Preferences panel (autosave). Keyboard shortcut editor and workspaces not built |
+| 19 | Layers panel search/filter, layer colours, template layers | 🟡 | Search objects by name or kind in the Layers panel; layer colours and template layers not built |
 | 20 | Effect menu: Stylize, Blur, Texture, SVG filters | 🟡 | blur and drop shadow only |
 | 21 | Type: Character/Paragraph styles, OpenType, text wrap, threaded text | 🟡 | |
 | 22 | Align to Key Object, Align to Artboard, distribute spacing | 🟡 | |

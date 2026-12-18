@@ -1,6 +1,7 @@
 import * as store from './store/editorStore.js';
 import { SvgRenderer } from './engine/renderer.js';
 import { Rulers } from './engine/rulers.js';
+import { mountWorkspace } from './ui/workspace.js';
 import { mountLibraryPanels } from './ui/libraryPanels.js';
 import { InteractionController } from './engine/interactions.js';
 import { createRouter } from './app/router.js';
@@ -54,6 +55,7 @@ let renderQueued = false;
 let rulers = null;
 let libraryUi = null;
 
+let workspace = null;
 function scheduleRender() {
   if (renderQueued) return;
   renderQueued = true;
@@ -287,6 +289,7 @@ const COMMAND_LIST = [
   ['save', 'Save Vectorize document'],
   ['svg', 'Export SVG'],
   ['png', 'Export PNG'],
+  ['restore-autosave', 'Restore autosave'],
   ['export-pdf', 'Export PDF'],
   ['export-screens', 'Export for Screens…'],
   ['panel-properties', 'Show Properties panel'],
@@ -356,6 +359,7 @@ function renderEditor() {
           <div class="canvas-meta doc-tabs" role="tablist" aria-label="Open documents">
             <div class="doc-tab active" role="tab" aria-selected="true"><span class="document-name">Untitled <span class="unsaved-dot" title="Unsaved changes"></span></span><span class="doc-tab-mode">@ <span id="zoom-label">100%</span> (RGB/Preview)</span></div>
           </div>
+          <div id="open-docs" class="open-docs"></div>
           <div class="canvas-wrap"><svg id="editor-canvas" role="img" aria-label="Vector artwork canvas"></svg></div>
           <footer class="statusbar"><span class="status-artboard" id="artboard-size">Artboard 1280 × 800</span><span id="status-text">Ready</span><span id="object-count">0 objects</span></footer>
         </section>
@@ -522,6 +526,7 @@ function renderEditor() {
             <section class="inspector-page" id="panel-layers" hidden>
               <div class="panel-section">
                 <div class="section-heading"><h3>Layers</h3><button type="button" class="mini-icon-button" id="add-layer" title="Add layer">＋</button></div>
+                <input type="search" id="layer-search" class="layer-search" placeholder="Search objects…" aria-label="Search objects" />
                 <div id="layer-list" class="layer-list"></div>
               </div>
             </section>
@@ -562,6 +567,7 @@ function renderEditor() {
   rulers = new Rulers(svg.parentElement, store, () => scheduleRender());
   ensureProofFilter(svg);
   libraryUi = mountLibraryPanels({ store, host: document.querySelector('#panel-assets'), onChange: () => scheduleRender() });
+  workspace = mountWorkspace({ store, svg, section: libraryUi.section, tabsHost: document.querySelector('#open-docs'), onChange: () => scheduleRender() });
 
   // Integration hook for scripts, tests and automation (stable API):
   window.vectorizeEditor = { store, exportSvg, runCommand: (command) => runCommand(command) };
@@ -718,7 +724,7 @@ function renderEditor() {
   }
 
   const menuItems = {
-    File: [['New', 'new'], ['Open JSON…', 'open'], ['Import SVG…', 'open-svg'], ['Place image…', 'place-image'], ['Place image into selection…', 'place-image-into'], ['Save JSON', 'save'], ['Export SVG', 'svg'], ['Export PNG (1×)', 'png'], ['Export PDF', 'export-pdf'], ['Export for Screens', 'export-screens']],
+    File: [['New', 'new'], ['Open JSON…', 'open'], ['Import SVG…', 'open-svg'], ['Place image…', 'place-image'], ['Place image into selection…', 'place-image-into'], ['Save JSON', 'save'], ['Export SVG', 'svg'], ['Export PNG (1×)', 'png'], ['Restore autosave', 'restore-autosave'], ['Export PDF', 'export-pdf'], ['Export for Screens', 'export-screens']],
     Edit: [['Undo', 'undo'], ['Redo', 'redo'], ['Cut', 'cut'], ['Copy', 'copy'], ['Paste', 'paste'], ['Paste in front', 'paste-front'], ['Paste in back', 'paste-back'], ['Paste in place', 'paste-place'], ['Select all', 'select-all'], ['Deselect', 'deselect'], ['Duplicate', 'duplicate'], ['Delete', 'delete']],
     Object: [['Group', 'group'], ['Ungroup', 'ungroup'], ['Average Anchors', 'average-both'], ['Average Horizontally', 'average-horizontal'], ['Average Vertically', 'average-vertical'], ['Expand', 'expand'], ['Outline stroke', 'outline-stroke'], ['Add shading', 'shade'], ['Add soft shading', 'soft-shade'], ['Add gradient shade', 'gradient-shade'], ['Add highlight', 'highlight'], ['Add fur', 'add-fur'], ['Scatter along path', 'scatter-path'], ['Make opacity mask', 'make-opacity-mask'], ['Invert opacity mask', 'invert-opacity-mask'], ['Image fit: Cover', 'image-fit-cover'], ['Image fit: Contain', 'image-fit-contain'], ['Image fit: Stretch', 'image-fit-stretch'], ['Roughen', 'roughen'], ['Make blend', 'make-blend'], ['Draw inside', 'draw-inside'], ['Bring to front', 'front'], ['Bring forward', 'forward'], ['Send backward', 'backward'], ['Send to back', 'back'], ['Hide', 'hide'], ['Show all', 'show-all'], ['Rotate 90°', 'rotate-90'], ['Flip horizontal', 'flip-horizontal'], ['Flip vertical', 'flip-vertical'], ['Align left', 'align-left'], ['Center horizontally', 'align-center-x'], ['Align right', 'align-right'], ['Align top', 'align-top'], ['Center vertically', 'align-center-y'], ['Align bottom', 'align-bottom'], ['Distribute horizontally', 'distribute-x'], ['Distribute vertically', 'distribute-y']],
     Type: [['Create text', 'unsupported-type']],
@@ -744,6 +750,7 @@ function renderEditor() {
       case 'save': downloadFile(`${doc.name || 'vectorize'}.vectorize.json`, JSON.stringify({ format: 'vectorize', version: 1, document: doc }, null, 2), 'application/json'); break;
       case 'svg': downloadFile(`${doc.name || 'vectorize'}.svg`, exportSvg(doc), 'image/svg+xml'); break;
       case 'png': exportPng(doc); break;
+      case 'restore-autosave': workspace?.restore(); break;
       case 'export-pdf': exportPdf(doc).then((n) => { store.statusText.value = `PDF exported (${n} page${n === 1 ? '' : 's'})`; }).catch((e) => alert(e.message)); break;
       case 'export-screens': exportForScreens(doc).then((names) => { store.statusText.value = `Exported ${names.length} files`; }).catch((e) => alert(e.message)); break;
       case 'undo': store.undo(); break;
@@ -1031,6 +1038,7 @@ function renderEditor() {
     event.target.value = '';
     scheduleRender();
   });
+  document.querySelector('#layer-search')?.addEventListener('input', () => scheduleRender());
   document.querySelector('#add-layer').addEventListener('click', () => {
     store.addLayer();
     scheduleRender();
@@ -1381,6 +1389,7 @@ function renderEditor() {
 
 function updatePanels() {
   if (!document.querySelector('.app-shell')) return;
+  workspace?.tick();
   const selected = store.selection.peek();
   const shapes = store.getSelectedShapes();
   const count = store.objectCount.value;
@@ -1391,7 +1400,10 @@ function updatePanels() {
   if (layerList) {
     const documentLayers = store.doc.peek().layers;
     const visibleLayerCount = documentLayers.filter((layer) => layer.visible).length;
+    const layerQuery = (document.querySelector('#layer-search')?.value || '').trim().toLowerCase();
+    const nodeMatches = (node) => !layerQuery || String(node.name || '').toLowerCase().includes(layerQuery) || String(node.kind).includes(layerQuery) || (node.kind === 'group' && (node.children || []).some(nodeMatches));
     const renderObjectNode = (node, depth = 0) => {
+      if (!nodeMatches(node)) return '';
       const isGroup = node.kind === 'group';
       const children = isGroup ? (node.children || []).slice().reverse().map((child) => renderObjectNode(child, depth + 1)).join('') : '';
       return `<div class="layer-object-row ${node.locked ? 'locked' : ''}" style="--tree-depth:${depth}" data-object-id="${escapeHtml(node.id)}" draggable="${node.locked ? 'false' : 'true'}">
