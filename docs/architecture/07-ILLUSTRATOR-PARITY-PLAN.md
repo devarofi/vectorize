@@ -159,3 +159,9 @@ Remaining P0 work: image placement/embed model, ruler and guide interaction, gri
 
 - Added functional Paintbrush presets (Round, Calligraphic, Tapered, Pressure) backed by the existing width-profile/taper/pressure engine, plus editable width/taper/smoothing/pressure settings.
 - Users can save, apply and delete up to 64 browser-local brush presets. This library configures vector stroke behaviour; raster art/scatter brushes, bristle simulation, brush artwork libraries and pattern-brush path tiling remain outstanding.
+
+
+### Navigator and Info panels (2026-12-18)
+
+- Added a live Navigator thumbnail rendered from the current document SVG, with a viewport rectangle and click-to-centre navigation.
+- Added an Info readout for the current selection's aggregate X/Y/width/height bounds. These are read-only view panels; precise pointer-coordinate sampling and per-object colour/measurement readouts remain outstanding.

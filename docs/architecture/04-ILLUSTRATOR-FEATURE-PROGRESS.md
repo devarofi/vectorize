@@ -1005,3 +1005,10 @@ These slices are committed to `feat/illustrator-parity`. Automated tests remain 
 - [x] Functional round, calligraphic, tapered and pressure-aware vector brush presets.
 - [x] Brush width, taper, smoothing and pressure controls; local save/apply/delete brush presets.
 - [~] Art, scatter, pattern and bristle brush engines and bundled brush libraries remain outstanding.
+
+
+## Illustrator parity — Navigator and Info (2026-12-18)
+
+- [x] Live SVG Navigator with viewport indicator and click-to-centre pan.
+- [x] Selection aggregate bounds readout in Info panel.
+- [~] Detailed pointer sampling, colour values and full artboard navigation remain outstanding.

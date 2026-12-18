@@ -580,6 +580,14 @@ function renderEditor() {
                 </div>
                 <div id="custom-swatch-list" class="custom-swatch-list"></div>
               </div>
+              <div class="panel-section navigator-panel">
+                <div class="section-heading"><h3>Navigator</h3><span class="muted">Click to centre</span></div>
+                <div id="navigator-preview" class="navigator-preview" aria-label="Document navigator"></div>
+              </div>
+              <div class="panel-section info-panel">
+                <div class="section-heading"><h3>Info</h3><span class="muted">Selection bounds</span></div>
+                <div id="info-readout" class="info-readout">No selection</div>
+              </div>
               <div class="panel-section brush-library-panel">
                 <div class="section-heading"><h3>Brushes</h3><span class="muted">Paintbrush presets</span></div>
                 <div class="brush-presets"><button type="button" data-brush-preset="round">Round</button><button type="button" data-brush-preset="calligraphic">Calligraphic</button><button type="button" data-brush-preset="tapered">Tapered</button><button type="button" data-brush-preset="pressure">Pressure</button></div>
@@ -1111,6 +1119,13 @@ function renderEditor() {
     scheduleRender();
   });
   document.querySelector('#layer-search').addEventListener('input', applyLayerSearch);
+  document.querySelector('#navigator-preview').addEventListener('click', (event) => {
+    const svg = event.currentTarget.querySelector('svg'); if (!svg) return;
+    const rect = svg.getBoundingClientRect(), d = store.doc.peek(), vp = store.viewport.peek();
+    if (!rect.width || !rect.height) return;
+    const world = { x: (event.clientX - rect.left) / rect.width * d.width, y: (event.clientY - rect.top) / rect.height * d.height };
+    store.pan(vp.width / 2 - (vp.x + world.x * vp.scale), vp.height / 2 - (vp.y + world.y * vp.scale)); scheduleRender();
+  });
   document.querySelector('#add-layer').addEventListener('click', () => {
     store.addLayer();
     scheduleRender();
@@ -1551,6 +1566,7 @@ function updatePanels() {
   const shapes = store.getSelectedShapes();
   const count = store.objectCount.value;
   document.querySelector('#object-count').textContent = `${count} ${count === 1 ? 'object' : 'objects'}`;
+  updateNavigatorAndInfo();
   document.querySelector('.document-name').firstChild.textContent = store.doc.peek().name || 'Untitled';
   document.querySelector('#artboard-size').textContent = `Artboard ${store.doc.peek().width} × ${store.doc.peek().height}`;
   const layerList = document.querySelector('#layer-list');
@@ -2223,6 +2239,29 @@ function roughSettings() {
     spacing: Number(document.querySelector('#rough-spacing').value) || 8,
     smooth: document.querySelector('#rough-smooth').checked,
   };
+}
+
+function updateNavigatorAndInfo() {
+  const host = document.querySelector('#navigator-preview');
+  const doc = store.doc.peek(), vp = store.viewport.peek();
+  if (host) {
+    host.innerHTML = exportSvg(doc);
+    const svg = host.querySelector('svg');
+    if (svg) {
+      svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+      svg.style.width = '100%'; svg.style.height = '100%';
+      const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      rect.setAttribute('class', 'navigator-viewport');
+      rect.setAttribute('x', String(-vp.x / vp.scale)); rect.setAttribute('y', String(-vp.y / vp.scale));
+      rect.setAttribute('width', String(vp.width / vp.scale)); rect.setAttribute('height', String(vp.height / vp.scale));
+      svg.append(rect);
+    }
+  }
+  const info = document.querySelector('#info-readout');
+  if (info) {
+    const bounds = store.selectionBounds();
+    info.textContent = bounds ? 'X ' + bounds.x.toFixed(1) + ' · Y ' + bounds.y.toFixed(1) + ' · W ' + bounds.width.toFixed(1) + ' · H ' + bounds.height.toFixed(1) : 'No selection';
+  }
 }
 
 function applyLayerSearch() {
