@@ -985,3 +985,10 @@ These slices are committed to `feat/illustrator-parity`. Automated tests remain 
 
 - [x] Linear/radial opacity masks with validated stop opacity, SVG rendering/export, apply presets and clear action.
 - [~] Interactive stop editor, mask thumbnail workflow and nested mask stacks remain outstanding.
+
+
+## Illustrator parity — autosave and recovery (2026-12-18)
+
+- [x] Browser-local autosave snapshot on document commits, import/replacement and new-document creation.
+- [x] First-load recovery prompt and explicit discard command; bounded to 4 MB serialized data.
+- [ ] Multi-document tabs, named recovery history, autosave interval controls and cloud recovery remain outstanding.

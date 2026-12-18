@@ -10,6 +10,7 @@ import { anchorMode } from './core/pathEditing.js';
 import { toolFamilies, findTool, currentToolOfFamily, toolFamilyOf } from './engine/toolCatalog.js';
 import { buildContextualActions, selectionDescriptor } from './engine/contextualActions.js';
 import { escapeHtml } from './utils/html.js';
+import { loadAutosave, clearAutosave } from './core/autosave.js';
 import { createSymbolDefinition, instantiateSymbol, validateSymbolLibrary } from './core/symbols.js';
 
 /** The first drawable object inside a selection item (groups are looked into). */
@@ -47,6 +48,7 @@ import './illustrator-theme.css';
 const app = document.querySelector('#app');
 let renderer;
 let interactions;
+let autosaveRestoreChecked = false;
 let resizeObserver;
 let renderQueued = false;
 
@@ -318,6 +320,14 @@ const COMMAND_LIST = [
 ];
 
 function renderEditor() {
+  if (!autosaveRestoreChecked) {
+    autosaveRestoreChecked = true;
+    const recovery = loadAutosave();
+    if (recovery && confirm('A recovery snapshot from ' + new Date(recovery.savedAt).toLocaleString() + ' is available. Restore it?')) {
+      try { store.replaceDocument(recovery.document); store.statusText.value = 'Recovered autosaved document'; }
+      catch { clearAutosave(); alert('The recovery snapshot was invalid and has been discarded.'); }
+    }
+  }
   interactions?.dispose();
   resizeObserver?.disconnect();
   removeRenderListeners();
@@ -765,7 +775,7 @@ function renderEditor() {
   }
 
   const menuItems = {
-    File: [['New', 'new'], ['Open JSON…', 'open'], ['Import SVG…', 'open-svg'], ['Place image…', 'place-image'], ['Place image into selection…', 'place-image-into'], ['Save JSON', 'save'], ['Export SVG', 'svg'], ['Export PNG (1×)', 'png']],
+    File: [['New', 'new'], ['Open JSON…', 'open'], ['Import SVG…', 'open-svg'], ['Place image…', 'place-image'], ['Place image into selection…', 'place-image-into'], ['Save JSON', 'save'], ['Discard recovery snapshot', 'clear-recovery'], ['Export SVG', 'svg'], ['Export PNG (1×)', 'png']],
     Edit: [['Undo', 'undo'], ['Redo', 'redo'], ['Cut', 'cut'], ['Copy', 'copy'], ['Paste', 'paste'], ['Paste in front', 'paste-front'], ['Paste in back', 'paste-back'], ['Paste in place', 'paste-place'], ['Select all', 'select-all'], ['Deselect', 'deselect'], ['Duplicate', 'duplicate'], ['Delete', 'delete']],
     Object: [['Group', 'group'], ['Ungroup', 'ungroup'], ['Average Anchors', 'average-both'], ['Average Horizontally', 'average-horizontal'], ['Average Vertically', 'average-vertical'], ['Expand', 'expand'], ['Outline stroke', 'outline-stroke'], ['Add shading', 'shade'], ['Add soft shading', 'soft-shade'], ['Add gradient shade', 'gradient-shade'], ['Add highlight', 'highlight'], ['Add fur', 'add-fur'], ['Image fit: Cover', 'image-fit-cover'], ['Image fit: Contain', 'image-fit-contain'], ['Image fit: Stretch', 'image-fit-stretch'], ['Roughen', 'roughen'], ['Make blend', 'make-blend'], ['Draw inside', 'draw-inside'], ['Bring to front', 'front'], ['Bring forward', 'forward'], ['Send backward', 'backward'], ['Send to back', 'back'], ['Hide', 'hide'], ['Show all', 'show-all'], ['Rotate 90°', 'rotate-90'], ['Flip horizontal', 'flip-horizontal'], ['Flip vertical', 'flip-vertical'], ['Align left', 'align-left'], ['Center horizontally', 'align-center-x'], ['Align right', 'align-right'], ['Align top', 'align-top'], ['Center vertically', 'align-center-y'], ['Align bottom', 'align-bottom'], ['Distribute horizontally', 'distribute-x'], ['Distribute vertically', 'distribute-y']],
     Type: [['Create text', 'unsupported-type']],
@@ -781,6 +791,7 @@ function renderEditor() {
     const doc = store.doc.peek();
     switch (command) {
       case 'new': if (confirm('Create a new document? Unsaved changes will be lost.')) store.newDocument(); break;
+      case 'clear-recovery': if (confirm('Discard the saved recovery snapshot?')) { clearAutosave(); store.statusText.value = 'Recovery snapshot discarded'; } break;
       case 'open': document.querySelector('#open-document-input').click(); break;
       case 'open-svg': document.querySelector('#open-svg-input').click(); break;
       case 'place-image': placeMode = 'new'; document.querySelector('#place-image-input').click(); break;

@@ -42,6 +42,7 @@ import { generateHairs, toneColor } from '../core/fur.js';
 import { roughenPoints } from '../core/roughen.js';
 import { blendOutlines, lerpHex } from '../core/blend.js';
 import { recolorNode } from '../core/color.js';
+import { saveAutosave } from '../core/autosave.js';
 
 /* ------------------------------------------------------------------ */
 /* Reactive states                                                     */
@@ -217,7 +218,9 @@ export const canRedo = computed(() => historyRevision.value >= 0 && history.canR
 
 /** Install a new document snapshot and bump the reactive state. */
 function commitDoc(next) {
-  doc.setState(cloneDocument(next));
+  const snapshot = cloneDocument(next);
+  doc.setState(snapshot);
+  saveAutosave(snapshot);
 }
 
 /**
@@ -1547,6 +1550,7 @@ export function replaceDocument(nextDocument) {
   }
   batch(() => {
     doc.setState(validateDocument(nextDocument));
+    saveAutosave(doc.peek());
     activeLayerId.value = doc.peek().layers.find((layer) => layer.visible)?.id || null;
     selection.value = [];
     rotationPreview.value = null;
@@ -1676,6 +1680,7 @@ export function redo() {
 export function newDocument() {
   batch(() => {
     doc.value = createDocument({ name: 'Untitled' });
+    saveAutosave(doc.peek());
     activeLayerId.value = doc.peek().layers[0]?.id || null;
     selection.value = [];
     rotationPreview.value = null;

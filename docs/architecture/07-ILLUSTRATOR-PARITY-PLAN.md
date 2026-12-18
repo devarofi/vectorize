@@ -140,3 +140,10 @@ Remaining P0 work: image placement/embed model, ruler and guide interaction, gri
 - Added editable linear and radial opacity-mask descriptors with 2–16 opacity stops, validated in the document model and rendered/exported as SVG masks.
 - Assets panel presets create left/right linear fades or a radial fade, and Clear Mask removes the mask. Applying a mask to the current selection is one undoable appearance update.
 - Mask stop editing, clipping-mask interaction, opacity-mask thumbnail controls and nested multi-mask stacks remain outstanding.
+
+
+### Autosave and recovery (2026-12-18)
+
+- Added a browser-local recovery snapshot written from the central document commit path, including undo/redo commits, document replacement and new-document creation.
+- On first editor load, a valid snapshot prompts the user to restore. File → Discard recovery snapshot removes it explicitly.
+- Snapshots are capped at 4 MB serialized size; oversized documents keep the previous valid recovery point rather than overwriting it. This is a single-document recovery mechanism, not multi-document tabs or cloud sync.
