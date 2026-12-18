@@ -1036,3 +1036,9 @@ These slices are committed to `feat/illustrator-parity`. Automated tests remain 
 
 - [x] Persistent preferences for rulers, guides, grid spacing/visibility, object snapping, default brush width and chrome contrast.
 - [ ] Editable keyboard shortcut map and named workspace presets remain outstanding.
+
+
+## Illustrator parity — keyboard shortcuts
+
+- [x] Preferences can edit and persist Save, Undo, Redo, Command Palette, Rulers and Guides shortcuts.
+- [~] Tool hotkeys, shortcut conflict detection, reset-to-default UI and platform-aware modifier labels remain outstanding.

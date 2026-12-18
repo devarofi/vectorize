@@ -648,6 +648,12 @@ function renderEditor() {
           <section class="preferences-dialog" role="dialog" aria-modal="true" aria-labelledby="preferences-title">
             <header><h2 id="preferences-title">Preferences</h2><button type="button" id="preferences-close" aria-label="Close preferences">×</button></header>
             <div class="preferences-grid">
+              <label><span>Save document</span><input id="pref-shortcut-save" type="text" maxlength="24" /></label>
+              <label><span>Undo</span><input id="pref-shortcut-undo" type="text" maxlength="24" /></label>
+              <label><span>Redo</span><input id="pref-shortcut-redo" type="text" maxlength="24" /></label>
+              <label><span>Command palette</span><input id="pref-shortcut-palette" type="text" maxlength="24" /></label>
+              <label><span>Toggle rulers</span><input id="pref-shortcut-rulers" type="text" maxlength="24" /></label>
+              <label><span>Toggle guides</span><input id="pref-shortcut-guides" type="text" maxlength="24" /></label>
               <label><span>Grid spacing</span><input id="pref-grid-spacing" type="number" min="0" max="1000" step="1" /></label>
               <label><span>Default brush width</span><input id="pref-brush-width" type="number" min="1" max="100" step="0.5" /></label>
               <label class="pref-check"><input id="pref-show-rulers" type="checkbox" /><span>Show rulers</span></label>
@@ -1018,24 +1024,22 @@ function renderEditor() {
   // while the palette is open and the input keeps typing normally.
   addRenderListener(document, 'keydown', (event) => {
     const paletteOpen = !palette.hidden;
-    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && ['r', ';'].includes(event.key.toLowerCase()) && !/input|textarea|select/i.test(event.target?.tagName || '')) {
-      event.preventDefault();
-      if (event.key === ';') store.toggleGuides(); else store.toggleRulers();
-      scheduleRender();
-      return;
-    }
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      if (paletteOpen) {
-        closePalette();
-      } else {
-        palette.hidden = false;
-        paletteInput.value = '';
-        paletteIndex = 0;
-        renderPaletteList();
-        paletteInput.focus();
-      }
+    const editing = /input|textarea|select/i.test(event.target?.tagName || '');
+    const shortcuts = loadPreferences().shortcuts || {};
+    const matches = (spec) => {
+      const parts = String(spec || '').split('+').map((part) => part.trim().toLowerCase()).filter(Boolean);
+      const key = parts.at(-1) || '';
+      const wantsCtrl = parts.includes('ctrl') || parts.includes('cmd');
+      return !editing && (event.ctrlKey || event.metaKey) === wantsCtrl && event.shiftKey === parts.includes('shift') && event.altKey === parts.includes('alt') && event.key.toLowerCase() === key;
+    };
+    if (!paletteOpen && matches(shortcuts.save || 'Ctrl+S')) { event.preventDefault(); runCommand('save'); return; }
+    if (!paletteOpen && matches(shortcuts.undo || 'Ctrl+Z')) { event.preventDefault(); runCommand('undo'); return; }
+    if (!paletteOpen && matches(shortcuts.redo || 'Ctrl+Y')) { event.preventDefault(); runCommand('redo'); return; }
+    if (!paletteOpen && matches(shortcuts.rulers || 'Ctrl+R')) { event.preventDefault(); runCommand('toggle-rulers'); return; }
+    if (!paletteOpen && matches(shortcuts.guides || 'Ctrl+;')) { event.preventDefault(); runCommand('toggle-guides'); return; }
+    if (!editing && matches(shortcuts.palette || 'Ctrl+K')) {
+      event.preventDefault(); event.stopImmediatePropagation();
+      if (paletteOpen) closePalette(); else { palette.hidden = false; paletteInput.value = ''; paletteIndex = 0; renderPaletteList(); paletteInput.focus(); }
       return;
     }
     if (!paletteOpen) return;
@@ -1152,7 +1156,7 @@ function renderEditor() {
   document.querySelector('#preferences-cancel').addEventListener('click', closePreferences);
   document.querySelector('#preferences-dialog').addEventListener('click', (event) => { if (event.target.id === 'preferences-dialog') closePreferences(); });
   document.querySelector('#preferences-save').addEventListener('click', () => {
-    const prefs = { gridSpacing: Math.max(0, Math.min(1000, Number(document.querySelector('#pref-grid-spacing').value) || 0)), brushWidth: Math.max(1, Math.min(100, Number(document.querySelector('#pref-brush-width').value) || 5)), showRulers: document.querySelector('#pref-show-rulers').checked, showGuides: document.querySelector('#pref-show-guides').checked, showGrid: document.querySelector('#pref-show-grid').checked, snapObjects: document.querySelector('#pref-snap-objects').checked, chromeContrast: document.querySelector('#pref-contrast').value };
+    const prefs = { gridSpacing: Math.max(0, Math.min(1000, Number(document.querySelector('#pref-grid-spacing').value) || 0)), brushWidth: Math.max(1, Math.min(100, Number(document.querySelector('#pref-brush-width').value) || 5)), showRulers: document.querySelector('#pref-show-rulers').checked, showGuides: document.querySelector('#pref-show-guides').checked, showGrid: document.querySelector('#pref-show-grid').checked, snapObjects: document.querySelector('#pref-snap-objects').checked, chromeContrast: document.querySelector('#pref-contrast').value, shortcuts: { save: document.querySelector('#pref-shortcut-save').value.trim() || 'Ctrl+S', undo: document.querySelector('#pref-shortcut-undo').value.trim() || 'Ctrl+Z', redo: document.querySelector('#pref-shortcut-redo').value.trim() || 'Ctrl+Y', palette: document.querySelector('#pref-shortcut-palette').value.trim() || 'Ctrl+K', rulers: document.querySelector('#pref-shortcut-rulers').value.trim() || 'Ctrl+R', guides: document.querySelector('#pref-shortcut-guides').value.trim() || 'Ctrl+;' } };
     try { localStorage.setItem(PREFERENCES_KEY, JSON.stringify(prefs)); } catch { alert('Preferences could not be saved in this browser.'); }
     store.setGridSize(prefs.gridSpacing); store.showGrid.value = prefs.showGrid && prefs.gridSpacing > 0; store.showRulers.value = prefs.showRulers; store.showGuides.value = prefs.showGuides; store.snapToObjects.value = prefs.snapObjects; store.setDrawingOptions({ width: prefs.brushWidth }); applyChromeContrast(prefs.chromeContrast);
     closePreferences(); scheduleRender();
@@ -2321,11 +2325,11 @@ function applyLayerSearch() {
 }
 const PREFERENCES_KEY = 'vectorize.preferences.v1';
 function loadPreferences() {
-  const defaults = { gridSpacing: 16, brushWidth: 5, showRulers: false, showGuides: true, showGrid: false, snapObjects: false, chromeContrast: 'auto' };
+  const defaults = { gridSpacing: 16, brushWidth: 5, showRulers: false, showGuides: true, showGrid: false, snapObjects: false, chromeContrast: 'auto', shortcuts: { save: 'Ctrl+S', undo: 'Ctrl+Z', redo: 'Ctrl+Y', palette: 'Ctrl+K', rulers: 'Ctrl+R', guides: 'Ctrl+;' } };
   try { const saved = JSON.parse(localStorage.getItem(PREFERENCES_KEY) || '{}'); return { ...defaults, ...saved }; } catch { return defaults; }
 }
 function applySavedPreferences() {
-  const p = loadPreferences(); store.setGridSize(p.gridSpacing); store.showGrid.value = !!p.showGrid; store.showRulers.value = !!p.showRulers; store.showGuides.value = !!p.showGuides; store.snapToObjects.value = !!p.snapObjects; store.setDrawingOptions({ width: Math.max(1, Math.min(100, Number(p.brushWidth) || 5)) }); applyChromeContrast(['auto','normal','high'].includes(p.chromeContrast) ? p.chromeContrast : 'auto');
+  const p = loadPreferences(); store.setGridSize(p.gridSpacing); store.showGrid.value = !!p.showGrid && Number(p.gridSpacing) > 0; store.showRulers.value = !!p.showRulers; store.showGuides.value = !!p.showGuides; store.snapToObjects.value = !!p.snapObjects; store.setDrawingOptions({ width: Math.max(1, Math.min(100, Number(p.brushWidth) || 5)) }); applyChromeContrast(['auto','normal','high'].includes(p.chromeContrast) ? p.chromeContrast : 'auto');
 }
 function openPreferences() {
   const p = loadPreferences();
@@ -2336,6 +2340,13 @@ function openPreferences() {
   document.querySelector('#pref-show-grid').checked = store.showGrid.peek();
   document.querySelector('#pref-snap-objects').checked = store.snapToObjects.peek();
   document.querySelector('#pref-contrast').value = getChromeContrast();
+  const shortcuts = p.shortcuts || {};
+  document.querySelector('#pref-shortcut-save').value = shortcuts.save || 'Ctrl+S';
+  document.querySelector('#pref-shortcut-undo').value = shortcuts.undo || 'Ctrl+Z';
+  document.querySelector('#pref-shortcut-redo').value = shortcuts.redo || 'Ctrl+Y';
+  document.querySelector('#pref-shortcut-palette').value = shortcuts.palette || 'Ctrl+K';
+  document.querySelector('#pref-shortcut-rulers').value = shortcuts.rulers || 'Ctrl+R';
+  document.querySelector('#pref-shortcut-guides').value = shortcuts.guides || 'Ctrl+;';
   document.querySelector('#preferences-dialog').hidden = false;
 }
 function closePreferences() { document.querySelector('#preferences-dialog').hidden = true; }

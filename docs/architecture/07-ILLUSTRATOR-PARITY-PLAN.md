@@ -194,3 +194,9 @@ Remaining P0 work: image placement/embed model, ruler and guide interaction, gri
 
 - Added a Preferences dialog for grid spacing/visibility, ruler and guide visibility, object snapping, default brush width and chrome contrast. Settings persist in browser-local storage and are restored when the editor opens.
 - The keyboard shortcut editor and named workspace presets are still outstanding; shortcuts remain the existing documented defaults.
+
+
+### Keyboard shortcut editor (2026-12-18)
+
+- Extended Preferences with editable application shortcuts for Save, Undo, Redo, Command Palette, Toggle Rulers and Toggle Guides. Shortcut strings accept modifier combinations such as `Ctrl+Shift+K`; settings persist locally.
+- Toolbar tool hotkeys remain fixed to their documented tool definitions and are not yet editable from Preferences. Conflict detection and platform-specific Cmd/Control display are also outstanding.

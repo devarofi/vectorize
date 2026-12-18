@@ -386,3 +386,5 @@ kbd { border-color: var(--ui-line); border-radius: 2px; color: var(--ui-text-dim
 .preferences-grid .pref-check { display:flex; align-items:center; gap:8px; color:var(--ui-text); font-size:11px; }
 .preferences-dialog footer { justify-content:flex-end; padding-top:10px; border-top:1px solid var(--ui-line); }
 @media(max-width:480px){.preferences-grid{grid-template-columns:1fr;}}
+
+.preferences-grid input[type=text] { min-width:0; height:27px; padding:0 6px; border:1px solid var(--ui-line); border-radius:2px; color:var(--ui-text); background:var(--ui-field); font:11px ui-monospace,monospace; }
