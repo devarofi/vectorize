@@ -950,6 +950,43 @@ export function selectAll() {
   selection.value = selectableShapes().map((shape) => shape.id);
 }
 
+/**
+ * Select every currently selectable object whose requested appearance
+ * attribute matches the first selected object. Gradient fills compare by
+ * their complete descriptor, not merely by the fallback solid colour.
+ */
+export function selectSameAppearance(attribute = 'fill') {
+  if (!['fill', 'stroke', 'opacity'].includes(attribute)) {
+    throw new TypeError(`Unsupported Select Same attribute: ${attribute}`);
+  }
+  const selected = getSelectedShapes();
+  if (!selected.length) {
+    statusText.value = 'Select Same: select an object first';
+    return false;
+  }
+  const read = (shape) => {
+    if (attribute === 'fill' && shape.style?.fillGradient) {
+      return JSON.stringify({ fill: shape.style.fill ?? null, gradient: shape.style.fillGradient });
+    }
+    const value = shape.style?.[attribute];
+    return JSON.stringify(value === undefined ? null : value);
+  };
+  const target = read(selected[0]);
+  const matches = selectableShapes().filter((shape) => read(shape) === target).map((shape) => shape.id);
+  selection.value = matches;
+  statusText.value = `Select Same: ${matches.length} objects with matching ${attribute}`;
+  return true;
+}
+
+/** Select all selectable objects that are not in the current selection. */
+export function selectInverse() {
+  const current = new Set(selection.peek());
+  const inverse = selectableShapes().filter((shape) => !current.has(shape.id)).map((shape) => shape.id);
+  selection.value = inverse;
+  statusText.value = `Select Inverse: ${inverse.length} objects selected`;
+  return true;
+}
+
 /** Group selected objects into one nested node (cross-parent safe). */
 export function groupSelected(name = 'Group') {
   const ids = selection.peek();
