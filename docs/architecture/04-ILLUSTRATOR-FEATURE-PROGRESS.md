@@ -1133,3 +1133,8 @@ These slices are committed to `feat/illustrator-parity`. Automated tests remain 
 ## Illustrator parity — opacity mask editing
 
 - [~] Start/end opacity and angle are editable for selected linear/radial masks; intermediate stop editing and nested masks remain outstanding.
+
+
+## Illustrator parity — persistent document tabs
+
+- [~] Up to 12 tab document snapshots and active tab/selection/layer/dirty metadata persist across reloads; per-tab undo/redo history resets after reload.

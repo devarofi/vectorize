@@ -2440,6 +2440,7 @@ let documentTabs = [];
 let activeDocumentTabId = null;
 let documentTabSequence = 1;
 let documentTabsPersistTimer = null;
+let documentTabsUnloadBound = false;
 const DOCUMENT_TABS_STORAGE_KEY = 'vectorize.document-tabs.v1';
 function persistDocumentTabs() {
   try {
@@ -2488,7 +2489,7 @@ function renderDocumentTabs() {
   host.innerHTML = documentTabs.map((tab) => '<div class="doc-tab-item"><button type="button" class="doc-tab ' + (tab.id === activeDocumentTabId ? 'active' : '') + '" role="tab" aria-selected="' + (tab.id === activeDocumentTabId) + '" data-document-tab="' + tab.id + '"><span class="document-name">' + escapeHtml(tab.label) + (tab.dirty ? '<span class="unsaved-dot" title="Unsaved changes"></span>' : '') + '</span></button><button type="button" class="doc-tab-close" data-close-document-tab="' + tab.id + '" aria-label="Close ' + escapeHtml(tab.label) + '" title="Close tab">×</button></div>').join('');
 }
 function addDocumentTab(label, saved) { const id = 'document-tab-' + documentTabSequence++, snapshot = store.doc.peek(); documentTabs.push({ id, label: String(label || snapshot.name || 'Untitled'), session: store.captureDocumentSession(), lastDocument: snapshot, savedSnapshot: saved ? JSON.stringify(snapshot) : null, dirty: !saved }); activeDocumentTabId = id; renderDocumentTabs(); schedulePersistDocumentTabs(); }
-function ensureInitialDocumentTab() { if (!documentTabs.length && !restoreDocumentTabsFromStorage()) { const d = store.doc.peek(); addDocumentTab(d.name || 'Untitled', false); } else renderDocumentTabs(); }
+function ensureInitialDocumentTab() { if (!documentTabs.length && !restoreDocumentTabsFromStorage()) { const d = store.doc.peek(); addDocumentTab(d.name || 'Untitled', false); } else renderDocumentTabs(); if (!documentTabsUnloadBound) { window.addEventListener('beforeunload', persistDocumentTabs); documentTabsUnloadBound = true; } }
 function createNewDocumentTab() { captureActiveDocumentTab(); store.newDocument(); addDocumentTab('Untitled ' + documentTabSequence, false); scheduleRender(); }
 function openDocumentInNewTab(documentModel, label, saved = true) { captureActiveDocumentTab(); store.replaceDocument(documentModel); addDocumentTab(label || store.doc.peek().name || 'Imported', saved); scheduleRender(); }
 function markActiveDocumentSaved() { const tab = documentTabs.find((item) => item.id === activeDocumentTabId); if (!tab) return; tab.savedSnapshot = JSON.stringify(store.doc.peek()); tab.session = store.captureDocumentSession(); tab.lastDocument = store.doc.peek(); tab.dirty = false; renderDocumentTabs(); schedulePersistDocumentTabs(); }

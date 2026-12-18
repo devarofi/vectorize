@@ -45,7 +45,7 @@ All 70 entries in `toolCatalog.js` are `ready` (selection, path, type, shapes, p
 | 12 | Recolor Artwork, Colour Guide, harmony rules | 🟡 | Selection-aware hue shift across solid fills, strokes, gradient stops, mesh vertices and pattern colours; per-colour mapping and harmony suggestions remain missing |
 | 13 | CMYK colour mode, document colour mode, gamut warning | 🟡 | View-only generic CMYK proof approximation; source/export remain RGB and ICC profiles/gamut warning are not implemented |
 | 14 | Export: PDF, multi-artboard Export for Screens, Asset Export | 🟡 | Browser print-to-PDF and multi-artboard SVG/PNG export; dedicated PDF controls, export profiles, ZIP packaging and Asset Export remain missing |
-| 15 | Multiple document tabs, autosave/recovery | 🟡 | In-memory tabs with isolated undo/redo, dirty indicators and close confirmation; active-document browser recovery exists, but tab sessions do not persist across reload |
+| 15 | Multiple document tabs, autosave/recovery | 🟡 | Tab document snapshots, active tab and dirty state persist in localStorage; tab undo/redo stacks reset on reload, while active-document recovery remains separately capped at 4 MB |
 | 16 | Outline / Preview / Pixel-preview view modes | 🟡 | Preview, Outline, browser crisp-edge Pixel Preview and chrome-free Presentation Mode; true raster pixel preview remains missing |
 | 17 | Navigator panel, Info panel, rotate-view, artboard navigator in status bar | 🟡 | Live Navigator thumbnail with click-to-centre, selection bounds Info readout and status-bar artboard selector; rotate-view remains missing |
 | 18 | Preferences dialog + keyboard shortcut editor, Workspaces | 🟡 | Persistent Preferences and editable shortcuts for Save/Undo/Redo/Palette/Rulers/Guides; named workspaces and full command shortcut mapping remain missing |
@@ -280,3 +280,9 @@ Remaining parity gaps include full Illustrator Expand Appearance semantics, per-
 
 - Added Start opacity, End opacity and Angle controls for the selected opacity mask. Changes update the endpoint stops while preserving any intermediate stop data; presets and Clear mask remain available.
 - Arbitrary stop insertion/removal and nested masks remain outstanding.
+
+
+### Persistent document tabs (2026-12-18)
+
+- Persist up to 12 open document snapshots, labels, active tab, selection, active layer and dirty flags in localStorage. The active tab is flushed on the browser's beforeunload event; the existing active-document autosave remains the crash-recovery fallback.
+- Undo/redo history is intentionally not serialized across reloads; each restored tab starts with a fresh history stack.
