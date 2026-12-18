@@ -388,3 +388,15 @@ kbd { border-color: var(--ui-line); border-radius: 2px; color: var(--ui-text-dim
 @media(max-width:480px){.preferences-grid{grid-template-columns:1fr;}}
 
 .preferences-grid input[type=text] { min-width:0; height:27px; padding:0 6px; border:1px solid var(--ui-line); border-radius:2px; color:var(--ui-text); background:var(--ui-field); font:11px ui-monospace,monospace; }
+
+
+/* Multi-document tab strip */
+.canvas-meta.doc-tabs { display:flex; min-width:0; align-items:flex-end; }
+#document-tabs { display:flex; flex:1; min-width:0; align-items:flex-end; overflow-x:auto; scrollbar-width:thin; }
+.doc-tab-item { display:flex; flex:0 0 auto; align-items:center; height:28px; border-right:1px solid var(--ui-line); }
+.doc-tab-item .doc-tab { height:27px; border:0; padding:0 8px 0 12px; }
+.doc-tab-item .doc-tab.active { height:28px; }
+.doc-tab-close { width:22px; height:24px; border:0; color:var(--ui-text-dim); background:transparent; }
+.doc-tab-close:hover { color:#fff; background:#8b3030; }
+.new-document-tab { width:28px; height:27px; flex:0 0 28px; border:0; color:var(--ui-text); background:transparent; }
+.new-document-tab:hover { background:var(--ui-bg-raised); }

@@ -207,3 +207,9 @@ Remaining parity gaps include full Illustrator Expand Appearance semantics, per-
 
 - Added Object → Envelope Distort with a four-corner bilinear deformation shared across the selected artwork bounds. It preserves editable path anchors, Bézier handles, object IDs and appearance, and commits as one undo step.
 - This is the initial 2×2 envelope implementation; editable intermediate mesh nodes, warp presets and top-object envelopes remain outstanding. Tests are deferred as requested.
+
+
+### Multiple document tabs (2026-12-18)
+
+- Added in-memory document tabs with independent document snapshots and undo/redo stacks. New, Open JSON and Import SVG create tabs; tab switching restores each document's selection, active layer and undo/redo history; close prompts when the tab is dirty.
+- Save JSON marks the active tab clean. Tab sessions are memory-only and do not survive a page reload; the active document still uses the separate local autosave recovery snapshot.

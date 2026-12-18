@@ -240,6 +240,22 @@ export function transact(label, mutate) {
   return command;
 }
 
+/** Capture document and history state for an in-memory document tab. */
+export function captureDocumentSession() {
+  return { document: cloneDocument(doc.peek()), undoStack: history.undoStack.slice(), redoStack: history.redoStack.slice(), selection: selection.peek().slice(), activeLayerId: activeLayerId.peek() };
+}
+export function restoreDocumentSession(session) {
+  if (!session?.document) throw new TypeError('Invalid document session');
+  batch(() => {
+    doc.setState(validateDocument(session.document));
+    history.undoStack.splice(0, history.undoStack.length, ...(session.undoStack || []));
+    history.redoStack.splice(0, history.redoStack.length, ...(session.redoStack || []));
+    activeLayerId.value = doc.peek().layers.some((layer) => layer.id === session.activeLayerId && layer.visible) ? session.activeLayerId : doc.peek().layers.find((layer) => layer.visible)?.id || null;
+    selection.value = (session.selection || []).filter((id) => !!findShape(doc.peek(), id));
+    historyRevision.value += 1; resetView(); saveAutosave(doc.peek()); statusText.value = 'Document tab activated';
+  });
+}
+
 /** Add a shape to a layer (default: top-most visible layer). */
 export function addShape(shape, layerId = null) {
   if (drawInsideTarget.peek() && addShapeInside(shape)) return;

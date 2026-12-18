@@ -1055,3 +1055,10 @@ These slices are committed to `feat/illustrator-parity`. Automated tests remain 
 
 - [~] Four-corner bilinear envelope distortion for selected paths, rectangles and ellipses; Bézier handles are transformed with anchors and the operation is one undo step.
 - [ ] Intermediate mesh-node editing, warp presets and top-object envelopes remain outstanding.
+
+
+## Illustrator parity — multiple document tabs
+
+- [x] Open/New/Import creates tabs; switch restores document, selection, active layer and per-tab undo/redo history.
+- [x] Dirty indicator and close confirmation; Save JSON marks the active tab clean.
+- [~] Tab sessions are memory-only; restore-all-tabs after reload, drag reorder and tab context menu remain outstanding.

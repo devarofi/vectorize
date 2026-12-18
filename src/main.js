@@ -399,9 +399,7 @@ function renderEditor() {
         <input id="open-svg-input" type="file" accept=".svg,image/svg+xml" hidden />
         <input id="place-image-input" type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/avif" hidden />
         <section class="canvas-area" aria-label="Drawing canvas">
-          <div class="canvas-meta doc-tabs" role="tablist" aria-label="Open documents">
-            <div class="doc-tab active" role="tab" aria-selected="true"><span class="document-name">Untitled <span class="unsaved-dot" title="Unsaved changes"></span></span><span class="doc-tab-mode">@ <span id="zoom-label">100%</span> <span id="document-colour-mode">(RGB/Preview)</span></span></div>
-          </div>
+          <div class="canvas-meta doc-tabs" aria-label="Open documents"><div id="document-tabs" role="tablist" aria-label="Document tabs"></div><button type="button" id="new-document-tab" class="new-document-tab" title="New document tab" aria-label="New document tab">＋</button><span class="doc-tab-mode">@ <span id="zoom-label">100%</span> <span id="document-colour-mode">(RGB/Preview)</span></span></div>
           <div class="canvas-wrap"><svg id="editor-canvas" role="img" aria-label="Vector artwork canvas"></svg></div>
           <footer class="statusbar"><span class="status-artboard" id="artboard-size">Artboard 1280 × 800</span><span id="status-text">Ready</span><span id="object-count">0 objects</span></footer>
         </section>
@@ -674,6 +672,7 @@ function renderEditor() {
       </main>
     </div>`;
 
+  ensureInitialDocumentTab();
   const svg = document.querySelector('#editor-canvas');
   renderer = new SvgRenderer({ svg, store });
   interactions = new InteractionController({ svg, renderer });
@@ -849,7 +848,7 @@ function renderEditor() {
   const runCommand = (command) => {
     const doc = store.doc.peek();
     switch (command) {
-      case 'new': if (confirm('Create a new document? Unsaved changes will be lost.')) store.newDocument(); break;
+      case 'new': createNewDocumentTab(); break;
       case 'clear-recovery': if (confirm('Discard the saved recovery snapshot?')) { clearAutosave(); store.statusText.value = 'Recovery snapshot discarded'; } break;
       case 'open': document.querySelector('#open-document-input').click(); break;
       case 'open-svg': document.querySelector('#open-svg-input').click(); break;
@@ -858,7 +857,7 @@ function renderEditor() {
       case 'image-fit-cover': store.setImageFit('cover'); break;
       case 'image-fit-contain': store.setImageFit('contain'); break;
       case 'image-fit-stretch': store.setImageFit('stretch'); break;
-      case 'save': downloadFile(`${doc.name || 'vectorize'}.vectorize.json`, JSON.stringify({ format: 'vectorize', version: 1, document: doc }, null, 2), 'application/json'); break;
+      case 'save': downloadFile(`${doc.name || 'vectorize'}.vectorize.json`, JSON.stringify({ format: 'vectorize', version: 1, document: doc }, null, 2), 'application/json'); markActiveDocumentSaved(); break;
       case 'svg': downloadFile(`${doc.name || 'vectorize'}.svg`, exportSvg(doc), 'image/svg+xml'); break;
       case 'png': exportPng(doc); break;
       case 'print-pdf': printDocumentPdf(doc); break;
@@ -1111,7 +1110,7 @@ function renderEditor() {
       if (parsed.format && (parsed.format !== 'vectorize' || parsed.version !== 1)) {
         throw new Error('Unsupported Vectorize document version');
       }
-      store.replaceDocument(parsed.document || parsed);
+      openDocumentInNewTab(parsed.document || parsed, file.name.replace(/\.(?:vectorize\.)?json$/i, ''), true);
     } catch (error) {
       alert(`Could not open document: ${error.message}`);
     }
@@ -1156,7 +1155,7 @@ function renderEditor() {
     if (!file) return;
     try {
       const imported = importSvgDocument(await file.text(), file.name);
-      store.replaceDocument(imported.document);
+      openDocumentInNewTab(imported.document, file.name.replace(/\.svg$/i, ''), true);
       if (imported.skipped) alert(`Imported ${imported.imported} SVG objects; skipped ${imported.skipped} unsupported or unsafe elements.`);
     } catch (error) {
       alert(`Could not import SVG: ${error.message}`);
@@ -1173,6 +1172,8 @@ function renderEditor() {
     store.setGridSize(prefs.gridSpacing); store.showGrid.value = prefs.showGrid && prefs.gridSpacing > 0; store.showRulers.value = prefs.showRulers; store.showGuides.value = prefs.showGuides; store.snapToObjects.value = prefs.snapObjects; store.setDrawingOptions({ width: prefs.brushWidth }); applyChromeContrast(prefs.chromeContrast);
     closePreferences(); scheduleRender();
   });
+  document.querySelector('#document-tabs').addEventListener('click', (event) => { const close = event.target.closest('[data-close-document-tab]'); if (close) { closeDocumentTab(close.dataset.closeDocumentTab); return; } const tab = event.target.closest('[data-document-tab]'); if (tab) activateDocumentTab(tab.dataset.documentTab); });
+  document.querySelector('#new-document-tab').addEventListener('click', createNewDocumentTab);
   document.querySelector('#layer-search').addEventListener('input', applyLayerSearch);
   document.querySelector('#navigator-preview').addEventListener('click', (event) => {
     const svg = event.currentTarget.querySelector('svg'); if (!svg) return;
@@ -1623,6 +1624,7 @@ function updatePanels() {
   const shapes = store.getSelectedShapes();
   const count = store.objectCount.value;
   document.querySelector('#object-count').textContent = `${count} ${count === 1 ? 'object' : 'objects'}`;
+  renderDocumentTabs();
   updateNavigatorAndInfo();
   document.querySelector('.document-name').firstChild.textContent = store.doc.peek().name || 'Untitled';
   document.querySelector('#artboard-size').textContent = `Artboard ${store.doc.peek().width} × ${store.doc.peek().height}`;
@@ -2373,6 +2375,32 @@ function switchPanel(name) {
     panel.hidden = name === 'properties' ? panel.id === 'panel-layers' || panel.id === 'panel-assets' : panel.id !== `panel-${name}`;
   });
   if (name === 'assets') updateNavigatorAndInfo();
+}
+
+let documentTabs = [];
+let activeDocumentTabId = null;
+let documentTabSequence = 1;
+function captureActiveDocumentTab() { const tab = documentTabs.find((item) => item.id === activeDocumentTabId); if (tab) { tab.session = store.captureDocumentSession(); tab.lastDocument = store.doc.peek(); tab.dirty = tab.savedSnapshot !== JSON.stringify(tab.session.document); } }
+function renderDocumentTabs() {
+  const host = document.querySelector('#document-tabs'); if (!host) return;
+  const active = documentTabs.find((item) => item.id === activeDocumentTabId);
+  if (active && active.lastDocument !== store.doc.peek()) { active.session = store.captureDocumentSession(); active.lastDocument = store.doc.peek(); active.dirty = active.savedSnapshot !== JSON.stringify(active.session.document); }
+  host.innerHTML = documentTabs.map((tab) => '<div class="doc-tab-item"><button type="button" class="doc-tab ' + (tab.id === activeDocumentTabId ? 'active' : '') + '" role="tab" aria-selected="' + (tab.id === activeDocumentTabId) + '" data-document-tab="' + tab.id + '"><span class="document-name">' + escapeHtml(tab.label) + (tab.dirty ? '<span class="unsaved-dot" title="Unsaved changes"></span>' : '') + '</span></button><button type="button" class="doc-tab-close" data-close-document-tab="' + tab.id + '" aria-label="Close ' + escapeHtml(tab.label) + '" title="Close tab">×</button></div>').join('');
+}
+function addDocumentTab(label, saved) { const id = 'document-tab-' + documentTabSequence++, snapshot = store.doc.peek(); documentTabs.push({ id, label: String(label || snapshot.name || 'Untitled'), session: store.captureDocumentSession(), lastDocument: snapshot, savedSnapshot: saved ? JSON.stringify(snapshot) : null, dirty: !saved }); activeDocumentTabId = id; renderDocumentTabs(); }
+function ensureInitialDocumentTab() { if (!documentTabs.length) { const d = store.doc.peek(); addDocumentTab(d.name || 'Untitled', false); } else renderDocumentTabs(); }
+function createNewDocumentTab() { captureActiveDocumentTab(); store.newDocument(); addDocumentTab('Untitled ' + documentTabSequence, false); scheduleRender(); }
+function openDocumentInNewTab(documentModel, label, saved = true) { captureActiveDocumentTab(); store.replaceDocument(documentModel); addDocumentTab(label || store.doc.peek().name || 'Imported', saved); scheduleRender(); }
+function markActiveDocumentSaved() { const tab = documentTabs.find((item) => item.id === activeDocumentTabId); if (!tab) return; tab.savedSnapshot = JSON.stringify(store.doc.peek()); tab.session = store.captureDocumentSession(); tab.lastDocument = store.doc.peek(); tab.dirty = false; renderDocumentTabs(); }
+function activateDocumentTab(id) { if (id === activeDocumentTabId) return; captureActiveDocumentTab(); const tab = documentTabs.find((item) => item.id === id); if (!tab) return; activeDocumentTabId = id; store.restoreDocumentSession(tab.session); tab.lastDocument = store.doc.peek(); renderDocumentTabs(); scheduleRender(); }
+function closeDocumentTab(id) {
+  const index = documentTabs.findIndex((item) => item.id === id); if (index < 0) return; const tab = documentTabs[index];
+  if (tab.id === activeDocumentTabId) captureActiveDocumentTab();
+  if (tab.dirty && !confirm('Close ' + tab.label + ' without saving?')) return;
+  documentTabs.splice(index, 1);
+  if (!documentTabs.length) { createNewDocumentTab(); return; }
+  if (tab.id === activeDocumentTabId) { const next = documentTabs[Math.max(0, index - 1)]; activeDocumentTabId = next.id; store.restoreDocumentSession(next.session); next.lastDocument = store.doc.peek(); }
+  renderDocumentTabs(); scheduleRender();
 }
 
 function renderNotFound() {
