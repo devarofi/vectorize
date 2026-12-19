@@ -13,7 +13,7 @@
  *  - Derived values use computed(); list rendering uses listOf()+loop().
  */
 
-import { envelopeDistort, recognizeShape } from '../core/distort.js';
+import { envelopeDistort, meshWarpPoint, recognizeShape } from '../core/distort.js';
 import { loadToolKeys, saveToolKeys } from '../core/shortcuts.js';
 import { brushById } from '../core/brushes.js';
 import { flattenSpine, sampleBySpacing, sampleSpine, mapAnchorPoints, makeSpineLookup, bendOutline, polylineLength } from '../core/spine.js';
@@ -2619,31 +2619,66 @@ const pointsKey = (points) => JSON.stringify(points.map((p) => [Math.round(p.x *
  * just work) while `shape.envelope` keeps the undistorted source, so type/amount can be changed again or released.
  * If the geometry was edited or moved after warping, the current geometry becomes the new source.
  */
-export function envelopeDistortSelected(type = 'arc', amount = 0.5) {
+/**
+ * Build the envelope result for the current selection without committing it.
+ * spec: {type, amount} for presets or {type:'mesh', rows, cols, offsets}. Returns {nodes, box, sources} or null.
+ */
+export function buildEnvelopeNodes(spec) {
   const targets = getSelectedShapes().filter((shape) => ['path', 'rect', 'ellipse'].includes(shape.kind) && shapeToPath(shape));
-  if (!targets.length) { statusText.value = 'Envelope distort: select paths or shapes'; return false; }
+  if (!targets.length) return null;
   const sources = targets.map((shape) => {
     const outline = shapeToPath(shape);
     const live = shape.kind === 'path' && shape.envelope && shape.envelope.appliedKey === pointsKey(outline.points);
     return live ? { points: shape.envelope.source.points, closed: shape.envelope.source.closed } : { points: outline.points, closed: outline.closed };
   });
-  const box = boundsOf(sources.map((src, i) => ({ ...targets[i], kind: 'path', geometry: { points: src.points, closed: src.closed } })));
-  transact('Envelope distort', (draft) => {
-    targets.forEach((target, i) => {
-      const found = findShape(draft, target.id);
-      if (!found) return;
-      const src = sources[i];
-      const warped = envelopeDistort(src.points, src.closed, type, Number(amount) || 0, box);
-      if (warped.length < 2) return;
-      const next = createPath(warped, { closed: src.closed }, { ...found.shape.style });
-      next.id = found.shape.id; next.name = found.shape.name;
-      next.envelope = { type, amount: Number(amount) || 0, source: { points: src.points.map((p) => ({ ...p })), closed: src.closed }, appliedKey: pointsKey(next.geometry.points) };
-      found.siblings[found.shapeIndex] = next;
-    });
+  const box = spec.box || boundsOf(sources.map((src, i) => ({ ...targets[i], kind: 'path', geometry: { points: src.points, closed: src.closed } })));
+  const mesh = spec.type === 'mesh';
+  const warp = mesh ? (p) => meshWarpPoint(p, box, spec.rows, spec.cols, spec.offsets) : null;
+  const nodes = [];
+  targets.forEach((target, i) => {
+    const src = sources[i];
+    const warped = envelopeDistort(src.points, src.closed, spec.type, Number(spec.amount) || 0, box, { warp });
+    if (warped.length < 2) return;
+    const next = createPath(warped, { closed: src.closed }, { ...target.style });
+    next.id = target.id; next.name = target.name;
+    next.envelope = {
+      type: spec.type, amount: Number(spec.amount) || 0, source: { points: src.points.map((p) => ({ ...p })), closed: src.closed }, appliedKey: pointsKey(next.geometry.points),
+      ...(mesh ? { mesh: { rows: spec.rows, cols: spec.cols, offsets: spec.offsets.map((o) => ({ ...o })), box } } : {}),
+    };
+    nodes.push(next);
   });
-  statusText.value = `Envelope distort: ${type}`;
+  return { nodes, box, targets };
+}
+
+function commitEnvelope(spec, label) {
+  const built = buildEnvelopeNodes(spec);
+  if (!built || !built.nodes.length) { statusText.value = 'Envelope distort: select paths or shapes'; return false; }
+  transact(label, (draft) => {
+    for (const node of built.nodes) { const found = findShape(draft, node.id); if (found) found.siblings[found.shapeIndex] = node; }
+  });
   return true;
 }
+
+export function envelopeDistortSelected(type = 'arc', amount = 0.5) {
+  const ok = commitEnvelope({ type, amount }, 'Envelope distort');
+  if (ok) statusText.value = `Envelope distort: ${type}`;
+  return ok;
+}
+
+/** Mesh envelope: a rows x cols grid of control points whose offsets bend the artwork. */
+export function envelopeMeshSelected(rows, cols, offsets, box = null) {
+  const r = Math.max(1, Math.min(8, Math.round(rows))), c = Math.max(1, Math.min(8, Math.round(cols)));
+  const clean = offsets.slice(0, (r + 1) * (c + 1)).map((o) => ({ dx: Number(o.dx) || 0, dy: Number(o.dy) || 0 }));
+  while (clean.length < (r + 1) * (c + 1)) clean.push({ dx: 0, dy: 0 });
+  const ok = commitEnvelope({ type: 'mesh', rows: r, cols: c, offsets: clean, ...(box ? { box } : {}) }, 'Envelope mesh');
+  if (ok) statusText.value = 'Envelope mesh applied';
+  return ok;
+}
+
+let meshCells = 3;
+/** Grid size (cells per side) used by the Envelope Mesh tool for new envelopes. */
+export const getMeshGrid = () => meshCells;
+export function setMeshGrid(n) { meshCells = Math.max(1, Math.min(8, Math.round(Number(n)) || 3)); }
 
 /** Restore the undistorted geometry of live-envelope shapes. */
 export function releaseEnvelopeSelected() {

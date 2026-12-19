@@ -89,6 +89,7 @@ export const TOOL_PROFILES = Object.freeze({
   bloat: active('deform', 'drag', { kind: 'deform', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
   scallop: active('deform', 'drag', { kind: 'deform', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
   crystallize: active('deform', 'drag', { kind: 'deform', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
+  envelopeMesh: active('deform', 'click-drag', { kind: 'deform', realtime: true, handles: 'anchors' }, { commit: 'pointerup' }),
   puppet: active('deform', 'click-drag', { kind: 'deform', realtime: true, handles: 'anchors' }, { commit: 'pointerup' }),
   wrinkle: active('deform', 'drag', { kind: 'deform', realtime: true, brushCursor: true }, { commit: 'pointerup' }),
 

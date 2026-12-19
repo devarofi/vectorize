@@ -55,3 +55,17 @@ test('puppetDisplace follows the pulled pin and keeps far corners', () => {
   assert.ok(Math.abs(corner.x) < 2 && Math.abs(corner.y) < 2);
   assert.deepEqual(puppetDisplace({ x: 5, y: 5 }, [], box), { x: 5, y: 5 });
 });
+
+import { meshWarpPoint, emptyMesh, meshGrid } from '../../src/core/distort.js';
+test('mesh warp: zero offsets are identity, an offset pulls nearby points', () => {
+  const box = { x: 0, y: 0, width: 100, height: 100 };
+  const flat = emptyMesh(2, 2);
+  assert.deepEqual(meshWarpPoint({ x: 33, y: 71 }, box, 2, 2, flat), { x: 33, y: 71 });
+  const moved = emptyMesh(2, 2);
+  moved[4] = { dx: 20, dy: -10 }; // centre control point
+  const centre = meshWarpPoint({ x: 50, y: 50 }, box, 2, 2, moved);
+  assert.deepEqual(centre, { x: 70, y: 40 });
+  const corner = meshWarpPoint({ x: 0, y: 0 }, box, 2, 2, moved);
+  assert.deepEqual(corner, { x: 0, y: 0 });
+  assert.equal(meshGrid(box, 2, 2).length, 9);
+});

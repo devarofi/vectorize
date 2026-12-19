@@ -110,6 +110,7 @@ export const toolFamilies = [
       tool('crystallize', 'Crystallize Tool', '✣', ''),
       tool('wrinkle', 'Wrinkle Tool', '≋', ''),
       tool('puppet', 'Puppet Warp Tool', '⚲', ''),
+      tool('envelopeMesh', 'Envelope Mesh Tool', '▦', ''),
     ],
   },
   {

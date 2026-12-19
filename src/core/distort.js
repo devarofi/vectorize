@@ -24,7 +24,7 @@ export function warpPoint(p, box, type, amount = 0.5) {
 }
 
 /** Flatten a path densely and warp every vertex (result is a polyline). */
-export function envelopeDistort(points, closed, type, amount, box, { steps = 24, minSegment = 6 } = {}) {
+export function envelopeDistort(points, closed, type, amount, box, { steps = 24, minSegment = 6, warp = null } = {}) {
   const flat = flattenPathPoints(points, { closed, steps });
   const dense = [];
   const pts = closed && flat.length > 1 && Math.hypot(flat[0].x - flat.at(-1).x, flat[0].y - flat.at(-1).y) < 1e-6 ? flat.slice(0, -1) : flat;
@@ -36,7 +36,7 @@ export function envelopeDistort(points, closed, type, amount, box, { steps = 24,
     for (let k = 0; k < n; k += 1) dense.push({ x: a.x + (b.x - a.x) * k / n, y: a.y + (b.y - a.y) * k / n });
   }
   if (!closed) dense.push(pts.at(-1));
-  return dense.map((p) => warpPoint(p, box, type, amount));
+  return dense.map((p) => (warp ? warp(p) : warpPoint(p, box, type, amount)));
 }
 
 /* ---------------- Shaper ---------------- */
@@ -115,4 +115,29 @@ export function puppetDisplace(p, pins, box, anchorWeight = 0.2) {
   const corners = [[box.x, box.y], [box.x + box.width, box.y], [box.x, box.y + box.height], [box.x + box.width, box.y + box.height]];
   for (const [x, y] of corners) add({ x, y }, 0, 0, anchorWeight);
   return ws ? { x: p.x + wx / ws, y: p.y + wy / ws } : { x: p.x, y: p.y };
+}
+
+/* ---------------- Mesh envelope ---------------- */
+const smooth = (t) => t * t * (3 - 2 * t);
+
+/** Zero offsets for a grid of rows x cols cells ((rows+1)*(cols+1) control points, row-major). */
+export const emptyMesh = (rows, cols) => Array.from({ length: (rows + 1) * (cols + 1) }, () => ({ dx: 0, dy: 0 }));
+
+/** Control point positions (undisplaced) for the mesh grid. */
+export function meshGrid(box, rows, cols) {
+  const out = [];
+  for (let r = 0; r <= rows; r += 1) for (let c = 0; c <= cols; c += 1) out.push({ x: box.x + (box.width * c) / cols, y: box.y + (box.height * r) / rows });
+  return out;
+}
+
+/** Warp by bilinear interpolation (smoothstep-eased) of control point offsets. */
+export function meshWarpPoint(p, box, rows, cols, offsets) {
+  const u = box.width ? Math.min(1, Math.max(0, (p.x - box.x) / box.width)) * cols : 0;
+  const v = box.height ? Math.min(1, Math.max(0, (p.y - box.y) / box.height)) * rows : 0;
+  const c0 = Math.min(cols - 1, Math.floor(u)), r0 = Math.min(rows - 1, Math.floor(v));
+  const fu = smooth(u - c0), fv = smooth(v - r0);
+  const at = (r, c) => offsets[r * (cols + 1) + c] || { dx: 0, dy: 0 };
+  const a = at(r0, c0), b = at(r0, c0 + 1), c = at(r0 + 1, c0), d = at(r0 + 1, c0 + 1);
+  const mix = (k) => (a[k] * (1 - fu) + b[k] * fu) * (1 - fv) + (c[k] * (1 - fu) + d[k] * fu) * fv;
+  return { x: p.x + mix('dx'), y: p.y + mix('dy') };
 }
