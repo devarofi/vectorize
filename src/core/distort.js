@@ -99,3 +99,20 @@ export function recognizeShape(stroke) {
   if (poly.length >= 3 && poly.length <= 8) return { kind: 'polygon', points: poly };
   return null;
 }
+
+/**
+ * Puppet-warp displacement: inverse-distance weighting over pins (each with its own displacement),
+ * plus weak zero-displacement anchors at the artwork box corners so the rest of the artwork stays put.
+ */
+export function puppetDisplace(p, pins, box, anchorWeight = 0.2) {
+  let wx = 0, wy = 0, ws = 0;
+  const add = (at, dx, dy, strength) => {
+    const d2 = (p.x - at.x) ** 2 + (p.y - at.y) ** 2;
+    const w = strength / (d2 + 1);
+    wx += w * dx; wy += w * dy; ws += w;
+  };
+  for (const pin of pins) add(pin.at, pin.dx, pin.dy, 1);
+  const corners = [[box.x, box.y], [box.x + box.width, box.y], [box.x, box.y + box.height], [box.x + box.width, box.y + box.height]];
+  for (const [x, y] of corners) add({ x, y }, 0, 0, anchorWeight);
+  return ws ? { x: p.x + wx / ws, y: p.y + wy / ws } : { x: p.x, y: p.y };
+}

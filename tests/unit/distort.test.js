@@ -44,3 +44,14 @@ test('bendOutline wraps artwork along a spine', () => {
   const end = out.reduce((m, p) => (p.y > m.y ? p : m));
   assert.ok(end.y > 90); // reached the bent leg
 });
+
+import { puppetDisplace } from '../../src/core/distort.js';
+test('puppetDisplace follows the pulled pin and keeps far corners', () => {
+  const box = { x: 0, y: 0, width: 100, height: 100 };
+  const pins = [{ at: { x: 50, y: 50 }, dx: 20, dy: 0 }];
+  const near = puppetDisplace({ x: 52, y: 50 }, pins, box);
+  assert.ok(near.x > 60);
+  const corner = puppetDisplace({ x: 0, y: 0 }, pins, box);
+  assert.ok(Math.abs(corner.x) < 2 && Math.abs(corner.y) < 2);
+  assert.deepEqual(puppetDisplace({ x: 5, y: 5 }, [], box), { x: 5, y: 5 });
+});

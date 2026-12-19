@@ -109,6 +109,7 @@ export const toolFamilies = [
       tool('scallop', 'Scallop Tool', '✺', ''),
       tool('crystallize', 'Crystallize Tool', '✣', ''),
       tool('wrinkle', 'Wrinkle Tool', '≋', ''),
+      tool('puppet', 'Puppet Warp Tool', '⚲', ''),
     ],
   },
   {
