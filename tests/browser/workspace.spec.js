@@ -39,3 +39,27 @@ test('autosave writes the document and Restore brings it back', async ({ page })
   await page.evaluate(() => window.vectorizeEditor.runCommand('restore-autosave'));
   expect(await editor(page, 'return model.allShapes(store.doc.peek()).length;')).toBe(1);
 });
+
+test('custom shortcut editor assigns, triggers, rejects reserved keys and persists', async ({ page }) => {
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await open(page);
+  await page.evaluate(() => window.vectorizeEditor.runCommand('panel-assets'));
+  await page.locator('#shortcut-command').selectOption('view-outline');
+  await page.locator('#shortcut-record').click();
+  await page.keyboard.press('Alt+Shift+O');
+  await expect(page.locator('#shortcut-combo')).toHaveText('Alt+Shift+O');
+  await page.locator('#shortcut-add').click();
+  await expect(page.locator('#shortcut-list kbd')).toHaveText('Alt+Shift+O');
+  await page.mouse.move(700, 500);
+  await page.keyboard.press('Alt+Shift+O');
+  await expect(page.locator('#editor-canvas')).toHaveClass(/view-outline/);
+  expect(await page.evaluate(() => localStorage.getItem('vectorize.shortcuts'))).toContain('Alt+Shift+O');
+
+  await page.locator('#shortcut-record').click();
+  await page.keyboard.press('Control+Z');
+  await page.locator('#shortcut-add').click();
+  await expect(page.locator('#shortcut-error')).toContainText('reserved');
+  await page.locator('[data-shortcut-remove]').click();
+  await expect(page.locator('#shortcut-list kbd')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

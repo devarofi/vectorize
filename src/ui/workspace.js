@@ -4,6 +4,7 @@
  */
 import { exportSvg } from '../core/svgExport.js';
 import { screenToWorld, worldToScreen } from '../core/viewport.js';
+import { bindShortcut, comboFromEvent, loadShortcuts, saveShortcuts } from '../core/shortcuts.js';
 
 const PREF_KEY = 'vectorize.prefs';
 const SAVE_KEY = 'vectorize.autosave';
@@ -14,7 +15,7 @@ export function loadPrefs() {
 }
 function savePrefs(p) { try { localStorage.setItem(PREF_KEY, JSON.stringify(p)); } catch { /* ignore */ } }
 
-export function mountWorkspace({ store, svg, section, tabsHost, onChange }) {
+export function mountWorkspace({ store, svg, section, tabsHost, onChange, commands = [], shortcuts = null }) {
   const prefs = loadPrefs();
   const fmt = (n) => (Math.round(n * 100) / 100).toString();
 
@@ -67,7 +68,49 @@ export function mountWorkspace({ store, svg, section, tabsHost, onChange }) {
   const prefsPanel = section('preferences-panel', 'Preferences', 'Saved in this browser',
     `<label class="property-row"><input type="checkbox" id="pref-autosave" ${prefs.autosave ? 'checked' : ''}/> <span>Autosave to this browser</span></label>
      <div class="property-row"><button type="button" class="ui-button" id="pref-restore">Restore autosave</button><span class="muted" id="pref-saved"></span></div>
-     <p class="muted">Keyboard shortcuts are fixed; a shortcut editor is not available yet.</p>`);
+     <h4 class="swatch-group-title">Custom shortcuts</h4>
+     <div class="property-row"><select id="shortcut-command" class="compact-select" aria-label="Command">${commands.map(([id, label]) => `<option value="${esc(id)}">${esc(label)}</option>`).join('')}</select></div>
+     <div class="property-row"><button type="button" class="ui-button" id="shortcut-record">Press keys…</button><span id="shortcut-combo" class="muted"></span><button type="button" class="ui-button" id="shortcut-add">Assign</button></div>
+     <p class="muted" id="shortcut-error" role="status"></p>
+     <div id="shortcut-list"></div>
+     <p class="muted">Built-in tool and editing shortcuts stay fixed; custom ones add to or override command shortcuts.</p>`);
+  if (shortcuts) {
+    const labelOf = (id) => commands.find(([c]) => c === id)?.[1] || id;
+    const list = prefsPanel.querySelector('#shortcut-list');
+    const renderShortcuts = () => {
+      const map = shortcuts.get();
+      list.innerHTML = Object.entries(map).map(([combo, id]) => `<div class="custom-swatch-row"><kbd>${esc(combo)}</kbd><span class="shortcut-label">${esc(labelOf(id))}</span><button type="button" class="custom-swatch-delete" data-shortcut-remove="${esc(combo)}" aria-label="Remove ${esc(combo)}">×</button></div>`).join('') || '<p class="muted">No custom shortcuts.</p>';
+    };
+    let recording = false, pending = null;
+    const recordBtn = prefsPanel.querySelector('#shortcut-record');
+    recordBtn.addEventListener('click', () => { recording = true; pending = null; recordBtn.textContent = 'Listening…'; prefsPanel.querySelector('#shortcut-combo').textContent = ''; });
+    document.addEventListener('keydown', (event) => {
+      if (!recording) return;
+      const combo = comboFromEvent(event);
+      if (!combo) return;
+      event.preventDefault(); event.stopImmediatePropagation();
+      recording = false; pending = combo;
+      recordBtn.textContent = 'Press keys…';
+      prefsPanel.querySelector('#shortcut-combo').textContent = combo;
+    }, { capture: true });
+    prefsPanel.querySelector('#shortcut-add').addEventListener('click', () => {
+      const err = prefsPanel.querySelector('#shortcut-error');
+      try {
+        const id = prefsPanel.querySelector('#shortcut-command').value;
+        const current = shortcuts.get();
+        const next = bindShortcut(Object.fromEntries(Object.entries(current).filter(([, c]) => c !== id)), pending, id);
+        shortcuts.set(next); err.textContent = ''; pending = null; prefsPanel.querySelector('#shortcut-combo').textContent = '';
+        renderShortcuts();
+      } catch (error) { err.textContent = error.message; }
+    });
+    list.addEventListener('click', (event) => {
+      const remove = event.target.closest('[data-shortcut-remove]');
+      if (!remove) return;
+      const next = { ...shortcuts.get() }; delete next[remove.dataset.shortcutRemove];
+      shortcuts.set(next); renderShortcuts();
+    });
+    renderShortcuts();
+  }
   const describeSave = () => {
     const s = readSave();
     prefsPanel.querySelector('#pref-saved').textContent = s ? new Date(s.savedAt).toLocaleTimeString() : 'none';

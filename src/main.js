@@ -3,6 +3,7 @@ import { SvgRenderer } from './engine/renderer.js';
 import { Rulers } from './engine/rulers.js';
 import { LIBRARIES, normalizeSwatch, normalizeSwatches, libraryToSwatches, serializeLibrary, parseLibrary, groupSwatches } from './core/swatches.js';
 import { screenToWorld } from './core/viewport.js';
+import { comboFromEvent, loadShortcuts, saveShortcuts } from './core/shortcuts.js';
 import { mountWorkspace } from './ui/workspace.js';
 import { mountLibraryPanels } from './ui/libraryPanels.js';
 import { InteractionController } from './engine/interactions.js';
@@ -58,6 +59,7 @@ let rulers = null;
 let libraryUi = null;
 
 let workspace = null;
+let customShortcuts = loadShortcuts();
 function scheduleRender() {
   if (renderQueued) return;
   renderQueued = true;
@@ -300,6 +302,8 @@ const COMMAND_LIST = [
   ['svg', 'Export SVG'],
   ['png', 'Export PNG'],
   ['restore-autosave', 'Restore autosave'],
+  ['view-outline', 'Toggle Outline view'],
+  ['soft-proof', 'Toggle CMYK soft proof'],
   ['export-pdf', 'Export PDF'],
   ['export-screens', 'Export for Screens…'],
   ['panel-properties', 'Show Properties panel'],
@@ -590,7 +594,8 @@ function renderEditor() {
   rulers = new Rulers(svg.parentElement, store, () => scheduleRender());
   ensureProofFilter(svg);
   libraryUi = mountLibraryPanels({ store, host: document.querySelector('#panel-assets'), onChange: () => scheduleRender() });
-  workspace = mountWorkspace({ store, svg, section: libraryUi.section, tabsHost: document.querySelector('#open-docs'), onChange: () => scheduleRender() });
+  workspace = mountWorkspace({ store, svg, section: libraryUi.section, tabsHost: document.querySelector('#open-docs'), onChange: () => scheduleRender(),
+    commands: COMMAND_LIST, shortcuts: { get: () => customShortcuts, set: (next) => { customShortcuts = next; saveShortcuts(next); } } });
 
   // Integration hook for scripts, tests and automation (stable API):
   window.vectorizeEditor = { store, exportSvg, runCommand: (command) => runCommand(command) };
@@ -938,6 +943,10 @@ function renderEditor() {
   // while the palette is open and the input keeps typing normally.
   addRenderListener(document, 'keydown', (event) => {
     const paletteOpen = !palette.hidden;
+    if (!paletteOpen && !/input|textarea|select/i.test(event.target?.tagName || '') && !event.isComposing) {
+      const command = customShortcuts[comboFromEvent(event) || ''];
+      if (command) { event.preventDefault(); event.stopImmediatePropagation(); runCommand(command); scheduleRender(); return; }
+    }
     if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && ['r', ';'].includes(event.key.toLowerCase()) && !/input|textarea|select/i.test(event.target?.tagName || '')) {
       event.preventDefault();
       if (event.key === ';') store.toggleGuides(); else store.toggleRulers();
