@@ -43,18 +43,51 @@ export function fitViewport(viewport, worldRect, padding = 48) {
   };
 }
 
+const centre = (viewport) => ({ x: (viewport.width || 0) / 2, y: (viewport.height || 0) / 2 });
+function rotateAbout(viewport, p, sign = 1) {
+  const c = centre(viewport), a = (sign * viewport.rotation * Math.PI) / 180, cos = Math.cos(a), sin = Math.sin(a);
+  const dx = p.x - c.x, dy = p.y - c.y;
+  return { x: c.x + dx * cos - dy * sin, y: c.y + dx * sin + dy * cos };
+}
+const unrotate = (viewport, p) => rotateAbout(viewport, p, -1);
+
+/** SVG transform for the scene group (rotation is about the viewport centre). */
+export function viewTransform(viewport) {
+  const base = `translate(${Math.round(viewport.x * 1000) / 1000},${Math.round(viewport.y * 1000) / 1000}) scale(${Math.round(viewport.scale * 1e6) / 1e6})`;
+  if (!viewport.rotation) return base;
+  const c = centre(viewport);
+  return `rotate(${Math.round(viewport.rotation * 1000) / 1000} ${c.x} ${c.y}) ${base}`;
+}
+
+/** Rotate the view by `degrees` (absolute when `absolute`), keeping the view centre fixed. Returns a new viewport. */
+export function rotateView(viewport, degrees, { absolute = false } = {}) {
+  const c = centre(viewport);
+  const centreWorld = screenToWorld(viewport, c);
+  let next = ((absolute ? degrees : (viewport.rotation || 0) + degrees) % 360 + 360) % 360;
+  if (next > 180) next -= 360;
+  const rotated = { ...viewport, rotation: Math.abs(next) < 1e-9 ? 0 : next };
+  const q = rotated.rotation ? unrotate(rotated, c) : c;
+  return { ...rotated, x: q.x - centreWorld.x * rotated.scale, y: q.y - centreWorld.y * rotated.scale };
+}
+
 /** Convert a screen point ({x,y} CSS px) to world coordinates. */
 export function screenToWorld(viewport, p) {
+  if (viewport.rotation) { const q = unrotate(viewport, p); return { x: (q.x - viewport.x) / viewport.scale, y: (q.y - viewport.y) / viewport.scale }; }
   return { x: (p.x - viewport.x) / viewport.scale, y: (p.y - viewport.y) / viewport.scale };
 }
 
 /** Convert a world point to screen coordinates. */
 export function worldToScreen(viewport, p) {
+  if (viewport.rotation) return rotateAbout(viewport, { x: p.x * viewport.scale + viewport.x, y: p.y * viewport.scale + viewport.y });
   return { x: p.x * viewport.scale + viewport.x, y: p.y * viewport.scale + viewport.y };
 }
 
 /** Pan the viewport by a screen-space delta. Returns a new viewport. */
 export function panBy(viewport, dx, dy) {
+  if (viewport.rotation) {
+    const a = (-viewport.rotation * Math.PI) / 180, c = Math.cos(a), si = Math.sin(a);
+    return { ...viewport, x: viewport.x + dx * c - dy * si, y: viewport.y + dx * si + dy * c };
+  }
   return { ...viewport, x: viewport.x + dx, y: viewport.y + dy };
 }
 
@@ -68,6 +101,11 @@ export function panBy(viewport, dx, dy) {
  */
 export function zoomAt(viewport, anchor, factor) {
   const nextScale = clamp(viewport.scale * factor, MIN_ZOOM, MAX_ZOOM);
+  if (viewport.rotation) {
+    const world = screenToWorld(viewport, anchor);
+    const q = unrotate(viewport, anchor);
+    return { ...viewport, scale: nextScale, x: q.x - world.x * nextScale, y: q.y - world.y * nextScale };
+  }
   const k = nextScale / viewport.scale;
   return {
     ...viewport,

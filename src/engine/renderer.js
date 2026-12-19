@@ -11,6 +11,7 @@
  *    the full geometry sync happens once when the gesture commits.
  */
 
+import { viewTransform } from '../core/viewport.js';
 import { patternAttrs, patternInner } from '../core/patterns.js';
 import { artboardsOf, findShape, shapeBounds } from '../core/document.js';
 import { renderableShape, shapeToPath } from '../core/freeform.js';
@@ -136,7 +137,7 @@ export class SvgRenderer {
     // Viewport transform: single group update, never re-renders children.
     this.sceneRoot.setAttribute(
       'transform',
-      `translate(${fmt(vp.x)},${fmt(vp.y)}) scale(${fmt(vp.scale, 6)})`
+      viewTransform(vp)
     );
     this.svg.setAttribute('viewBox', `0 0 ${vp.width} ${vp.height}`);
 
@@ -149,7 +150,7 @@ export class SvgRenderer {
     }
     this.#syncExtraArtboards(others, this.artboardRect.style.fill, vp);
     this.artboardRect.setAttribute('transform',
-      `translate(${fmt(vp.x)},${fmt(vp.y)}) scale(${fmt(vp.scale, 6)})`);
+      viewTransform(vp));
 
     // Document grid is a world-space overlay behind artwork, clipped to the
     // primary artboard. Pattern spacing follows document units and therefore
@@ -229,7 +230,7 @@ export class SvgRenderer {
       this.extraArtboards = el('g', { class: 'extra-artboards' });
       this.svg.insertBefore(this.extraArtboards, this.sceneRoot);
     }
-    this.extraArtboards.setAttribute('transform', `translate(${fmt(vp.x)},${fmt(vp.y)}) scale(${fmt(vp.scale, 6)})`);
+    this.extraArtboards.setAttribute('transform', viewTransform(vp));
     this.extraArtboards.replaceChildren(...frames.map((frame) => {
       const rect = el('rect', { class: 'artboard', x: frame.x, y: frame.y, width: frame.width, height: frame.height });
       rect.style.fill = fill;
@@ -279,15 +280,15 @@ export class SvgRenderer {
     const preview = this.store.guidePreview?.peek?.() ?? null;
     const guides = (doc.guides ?? []).filter((g) => !(preview && preview.id === g.id));
     const all = preview ? [...guides, { id: preview.id ?? '__new', axis: preview.axis, position: preview.position }] : guides;
-    const key = visible ? JSON.stringify([all, vp.x, vp.y, vp.scale, vp.width, vp.height]) : '';
+    const key = visible ? JSON.stringify([all, vp.x, vp.y, vp.scale, vp.width, vp.height, vp.rotation || 0]) : '';
     if (key === this._guideKey) return;
     this._guideKey = key;
     if (!visible) { this.guideRoot.replaceChildren(); return; }
-    const width = Math.max(vp.width || 0, 4000), height = Math.max(vp.height || 0, 4000);
+    const reach = 1e6;
+    this.guideRoot.setAttribute('transform', viewTransform(vp));
     this.guideRoot.replaceChildren(...all.map((g) => {
-      const screen = g.axis === 'x' ? vp.x + g.position * vp.scale : vp.y + g.position * vp.scale;
-      const d = g.axis === 'x' ? `M ${fmt(screen)} 0 V ${height}` : `M 0 ${fmt(screen)} H ${width}`;
-      return el('path', { class: 'ruler-guide', d });
+      const d = g.axis === 'x' ? `M ${fmt(g.position)} ${-reach} V ${reach}` : `M ${-reach} ${fmt(g.position)} H ${reach}`;
+      return el('path', { class: 'ruler-guide', d, 'vector-effect': 'non-scaling-stroke' });
     }));
   }
 

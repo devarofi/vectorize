@@ -2,6 +2,7 @@ import * as store from './store/editorStore.js';
 import { SvgRenderer } from './engine/renderer.js';
 import { Rulers } from './engine/rulers.js';
 import { LIBRARIES, normalizeSwatch, normalizeSwatches, libraryToSwatches, serializeLibrary, parseLibrary, groupSwatches } from './core/swatches.js';
+import { screenToWorld } from './core/viewport.js';
 import { mountWorkspace } from './ui/workspace.js';
 import { mountLibraryPanels } from './ui/libraryPanels.js';
 import { InteractionController } from './engine/interactions.js';
@@ -266,6 +267,9 @@ const COMMAND_LIST = [
   ['scatter-path', 'Scatter along path'],
   ['release-envelope', 'Release envelope'],
   ['expand-envelope', 'Expand envelope'],
+  ['rotate-view-cw', 'Rotate view 15° clockwise'],
+  ['rotate-view-ccw', 'Rotate view 15° counter-clockwise'],
+  ['rotate-view-reset', 'Reset view rotation'],
   ['art-brush', 'Art brush along path'],
   ['pattern-brush', 'Pattern brush along path'],
   ['make-opacity-mask', 'Make opacity mask'],
@@ -750,7 +754,7 @@ function renderEditor() {
     Select: [['Select all', 'select-all'], ['Deselect', 'deselect'], ['---1', '---'], ['Same Fill', 'select-same-fill'], ['Same Stroke', 'select-same-stroke'], ['Same Opacity', 'select-same-opacity'], ['Inverse', 'select-inverse'], ['---2', '---'], ['Next Object Above', 'select-next-object'], ['Previous Object Below', 'select-previous-object']],
     Effect: [['Effects are not available for current geometry model', 'noop']],
     // A '---*' command paints a separator instead of an item.
-    View: [['Fit artboard', 'fit'], ['Zoom in', 'zoom-in'], ['Zoom out', 'zoom-out'], ['---1', '---'], ['Show Rulers', 'toggle-rulers'], ['Show Guides', 'toggle-guides'], ['Lock Guides', 'lock-guides'], ['Make Guides from Selection', 'make-guides'], ['Clear Guides', 'clear-guides'], ['---g', '---'], ['Show Grid', 'show-grid'], ['Set Grid Spacing…', 'grid-spacing'], ['Snap to Grid', 'snap-grid'], ['Snap to objects', 'snap-objects'], ['---v', '---'], ['Outline view', 'view-outline'], ['CMYK soft proof', 'soft-proof'], ['High-contrast chrome', 'contrast-cycle'], ['Artboard background…', 'artboard-background']],
+    View: [['Fit artboard', 'fit'], ['Zoom in', 'zoom-in'], ['Zoom out', 'zoom-out'], ['---1', '---'], ['Show Rulers', 'toggle-rulers'], ['Show Guides', 'toggle-guides'], ['Lock Guides', 'lock-guides'], ['Make Guides from Selection', 'make-guides'], ['Clear Guides', 'clear-guides'], ['---g', '---'], ['Show Grid', 'show-grid'], ['Set Grid Spacing…', 'grid-spacing'], ['Snap to Grid', 'snap-grid'], ['Snap to objects', 'snap-objects'], ['---v', '---'], ['Rotate view clockwise', 'rotate-view-cw'], ['Rotate view counter-clockwise', 'rotate-view-ccw'], ['Reset view rotation', 'rotate-view-reset'], ['Outline view', 'view-outline'], ['CMYK soft proof', 'soft-proof'], ['High-contrast chrome', 'contrast-cycle'], ['Artboard background…', 'artboard-background']],
     Window: [['Properties panel', 'panel-properties'], ['Layers panel', 'panel-layers'], ['Assets panel', 'panel-assets']],
     Help: [['Keyboard shortcuts', 'shortcuts'], ['Feature support', 'support']],
   };
@@ -796,6 +800,9 @@ function renderEditor() {
       case 'shade': store.shadeSelected(); break;
       case 'release-envelope': store.releaseEnvelopeSelected(); break;
       case 'expand-envelope': store.expandEnvelopeSelected(); break;
+      case 'rotate-view-cw': store.rotateViewBy(15); break;
+      case 'rotate-view-ccw': store.rotateViewBy(-15); break;
+      case 'rotate-view-reset': store.rotateViewBy(0, { absolute: true }); break;
       case 'art-brush': store.brushAlongPath({ mode: 'stretch' }); break;
       case 'pattern-brush': store.brushAlongPath({ mode: 'tile' }); break;
       case 'scatter-path': store.scatterAlongPath(); break;
@@ -1046,7 +1053,7 @@ function renderEditor() {
     event.preventDefault();
     const vp = store.viewport.peek();
     const rect = canvasHost.getBoundingClientRect();
-    await placeFile(file, 'new', { x: (event.clientX - rect.left - vp.x) / vp.scale, y: (event.clientY - rect.top - vp.y) / vp.scale });
+    await placeFile(file, 'new', screenToWorld(vp, { x: event.clientX - rect.left, y: event.clientY - rect.top }));
   });
   document.querySelector('#open-svg-input').addEventListener('change', async (event) => {
     const file = event.target.files?.[0];
@@ -1547,7 +1554,7 @@ function updatePanels() {
     }
   }
     document.querySelector('#status-text').textContent = store.statusText.peek();
-  document.querySelector('#zoom-label').textContent = `${Math.round(store.viewport.peek().scale * 100)}%`;
+  { const v = store.viewport.peek(); document.querySelector('#zoom-label').textContent = `${Math.round(v.scale * 100)}%${v.rotation ? ` ∠${Math.round(v.rotation)}°` : ''}`; }
   document.querySelector('#undo').disabled = !store.canUndo.value;
   document.querySelector('#redo').disabled = !store.canRedo.value;
   document.querySelector('#selection-hint').textContent = selected.length

@@ -1,3 +1,4 @@
+import { screenToWorld } from '../core/viewport.js';
 import { rulerStep } from '../core/guides.js';
 
 const THICKNESS = 18;
@@ -28,7 +29,8 @@ export class Rulers {
     const rect = this.host.getBoundingClientRect();
     const position = (e) => {
       const vp = this.store.viewport.peek();
-      return axis === 'x' ? (e.clientX - rect.left - vp.x) / vp.scale : (e.clientY - rect.top - vp.y) / vp.scale;
+      const w = screenToWorld(vp, { x: e.clientX - rect.left, y: e.clientY - rect.top });
+      return axis === 'x' ? w.x : w.y;
     };
     const move = (e) => { this.store.guidePreview.value = { id: null, axis, position: position(e) }; this.onChange(); };
     const up = (e) => {
@@ -46,7 +48,7 @@ export class Rulers {
   }
 
   draw() {
-    const on = this.store.showRulers.peek();
+    const on = this.store.showRulers.peek() && !this.store.viewport.peek().rotation;
     for (const node of [this.h, this.v, this.corner]) node.hidden = !on;
     if (!on) return;
     const vp = this.store.viewport.peek();

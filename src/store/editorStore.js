@@ -35,7 +35,7 @@ import {
 } from '../core/document.js';
 import { HistoryManager, produceCommand } from '../core/history.js';
 import { IDENTITY, multiply } from '../core/shapeMap.js';
-import { createViewport, fitViewport, panBy, zoomAt } from '../core/viewport.js';
+import { createViewport, fitViewport, panBy, rotateView, zoomAt } from '../core/viewport.js';
 import { nextId } from '../core/id.js';
 import { setAnchorMode, anchorMode, normalizePathPoints, moveAnchor, moveAnchorHandle, insertAnchor, removeAnchor, filletAnchor } from '../core/pathEditing.js';
 import { joinPaths, offsetRing, strokeOutline, flattenPathPoints } from '../core/pathCommands.js';
@@ -1549,6 +1549,11 @@ export function replaceDocument(nextDocument) {
 
 export function pan(dx, dy) {
   viewport.value = panBy(viewport.peek(), dx, dy);
+}
+
+export function rotateViewBy(degrees, { absolute = false } = {}) {
+  viewport.value = rotateView(viewport.peek(), degrees, { absolute });
+  statusText.value = viewport.peek().rotation ? `View rotated ${Math.round(viewport.peek().rotation)}°` : 'View rotation reset';
 }
 
 export function zoom(factor, anchorScreen) {
