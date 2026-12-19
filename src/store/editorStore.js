@@ -2585,24 +2585,59 @@ export function freeformGradientSelected(points, { radius = 0.75 } = {}) {
   return true;
 }
 
-/** Envelope Distort (destructive): warp selected shapes inside their common bounds. */
+const pointsKey = (points) => JSON.stringify(points.map((p) => [Math.round(p.x * 100), Math.round(p.y * 100)]));
+
+/**
+ * Envelope Distort (live): the warped result lives in the shape's geometry (so bounds, hit-testing and export
+ * just work) while `shape.envelope` keeps the undistorted source, so type/amount can be changed again or released.
+ * If the geometry was edited or moved after warping, the current geometry becomes the new source.
+ */
 export function envelopeDistortSelected(type = 'arc', amount = 0.5) {
   const targets = getSelectedShapes().filter((shape) => ['path', 'rect', 'ellipse'].includes(shape.kind) && shapeToPath(shape));
   if (!targets.length) { statusText.value = 'Envelope distort: select paths or shapes'; return false; }
-  const box = boundsOf(targets);
+  const sources = targets.map((shape) => {
+    const outline = shapeToPath(shape);
+    const live = shape.kind === 'path' && shape.envelope && shape.envelope.appliedKey === pointsKey(outline.points);
+    return live ? { points: shape.envelope.source.points, closed: shape.envelope.source.closed } : { points: outline.points, closed: outline.closed };
+  });
+  const box = boundsOf(sources.map((src, i) => ({ ...targets[i], kind: 'path', geometry: { points: src.points, closed: src.closed } })));
   transact('Envelope distort', (draft) => {
+    targets.forEach((target, i) => {
+      const found = findShape(draft, target.id);
+      if (!found) return;
+      const src = sources[i];
+      const warped = envelopeDistort(src.points, src.closed, type, Number(amount) || 0, box);
+      if (warped.length < 2) return;
+      const next = createPath(warped, { closed: src.closed }, { ...found.shape.style });
+      next.id = found.shape.id; next.name = found.shape.name;
+      next.envelope = { type, amount: Number(amount) || 0, source: { points: src.points.map((p) => ({ ...p })), closed: src.closed }, appliedKey: pointsKey(next.geometry.points) };
+      found.siblings[found.shapeIndex] = next;
+    });
+  });
+  statusText.value = `Envelope distort: ${type}`;
+  return true;
+}
+
+/** Restore the undistorted geometry of live-envelope shapes. */
+export function releaseEnvelopeSelected() {
+  const targets = getSelectedShapes().filter((shape) => shape.envelope);
+  if (!targets.length) { statusText.value = 'Release envelope: select a distorted shape'; return false; }
+  transact('Release envelope', (draft) => {
     for (const target of targets) {
       const found = findShape(draft, target.id);
       if (!found) continue;
-      const outline = shapeToPath(found.shape);
-      const points = envelopeDistort(outline.points, outline.closed, type, Number(amount) || 0, box);
-      if (points.length < 2) continue;
-      const next = createPath(points, { closed: outline.closed }, { ...found.shape.style });
-      next.id = found.shape.id; next.name = found.shape.name;
-      found.siblings[found.shapeIndex] = next;
+      found.shape.geometry = { ...found.shape.geometry, points: found.shape.envelope.source.points.map((p) => ({ ...p })), closed: found.shape.envelope.source.closed };
+      delete found.shape.envelope;
     }
   });
-  statusText.value = `Envelope distort: ${type}`;
+  return true;
+}
+
+/** Keep the distorted result and drop the live envelope data. */
+export function expandEnvelopeSelected() {
+  const targets = getSelectedShapes().filter((shape) => shape.envelope);
+  if (!targets.length) return false;
+  transact('Expand envelope', (draft) => { for (const target of targets) { const found = findShape(draft, target.id); if (found) delete found.shape.envelope; } });
   return true;
 }
 

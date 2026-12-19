@@ -77,6 +77,14 @@ test('envelope distort and Shaper', async ({ page }) => {
   const r = await add(page, "model.createRect(100,100,200,100,{fill:'#9c9'})");
   expect(await editor(page, "store.select(arg); return store.envelopeDistortSelected('wave', 0.6);", [r])).toBe(true);
   expect(await editor(page, "const s = store.doc.peek().layers[0].shapes[0]; return [s.kind, s.geometry.points.length > 20];")).toEqual(['path', true]);
+  // live envelope: change type, release back to the original rectangle
+  const pts0 = await editor(page, 'return store.doc.peek().layers[0].shapes[0].geometry.points.length;');
+  expect(await editor(page, "store.select(arg); return store.envelopeDistortSelected('arc', 0.8);", [r])).toBe(true);
+  expect(await editor(page, 'return !!store.doc.peek().layers[0].shapes[0].envelope;')).toBe(true);
+  expect(await editor(page, "return store.releaseEnvelopeSelected();")).toBe(true);
+  expect(await editor(page, 'const s = store.doc.peek().layers[0].shapes[0]; return [!!s.envelope, s.geometry.points.length];')).toEqual([false, 4]);
+  expect(pts0).toBeGreaterThan(20);
+  await editor(page, "store.select(arg); store.envelopeDistortSelected('wave', 0.6);", [r]);
   const rough = await add(page, "model.createPath(Array.from({length:40},(_, i)=>({x:400+60*Math.cos(i/40*6.2832)+(i%3),y:200+58*Math.sin(i/40*6.2832)})).concat([{x:460,y:200}]),{closed:false},{fill:null,stroke:'#000',strokeWidth:2})");
   expect(await editor(page, "store.select(arg); return store.shaperConvertSelected();", [rough])).toBe(true);
   expect(await editor(page, "return store.doc.peek().layers[0].shapes.at(-1).kind;")).toBe('ellipse');

@@ -157,9 +157,11 @@ export function mountLibraryPanels({ store, host, onChange }) {
   const ds = section(host, 'distort-panel', 'Distort & Shaper', 'Envelope presets, rough-to-clean shapes',
     `<div class="property-row"><select id="envelope-type" class="compact-select">${['arc', 'arch', 'bulge', 'wave', 'flag', 'twist', 'squeeze'].map((t) => `<option>${t}</option>`).join('')}</select>
      <input id="envelope-amount" type="number" min="-1" max="1" step="0.1" value="0.5" aria-label="Bend" /></div>
-     <div class="property-row"><button type="button" class="ui-button" id="envelope-apply">Envelope distort</button><button type="button" class="ui-button" id="shaper-apply" title="Turn rough strokes into clean shapes">Shaper</button></div>`);
+     <div class="property-row"><button type="button" class="ui-button" id="envelope-apply">Envelope distort</button><button type="button" class="ui-button" id="envelope-release">Release</button><button type="button" class="ui-button" id="envelope-expand">Expand</button><button type="button" class="ui-button" id="shaper-apply" title="Turn rough strokes into clean shapes">Shaper</button></div>`);
   ds.addEventListener('click', (event) => {
     if (event.target.id === 'envelope-apply') { store.envelopeDistortSelected(ds.querySelector('#envelope-type').value, Number(ds.querySelector('#envelope-amount').value)); onChange(); }
+    if (event.target.id === 'envelope-release') { store.releaseEnvelopeSelected(); onChange(); }
+    if (event.target.id === 'envelope-expand') { store.expandEnvelopeSelected(); onChange(); }
     if (event.target.id === 'shaper-apply') { store.shaperConvertSelected(); onChange(); }
   });
 
