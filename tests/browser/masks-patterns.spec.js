@@ -82,3 +82,16 @@ test('envelope distort and Shaper', async ({ page }) => {
   expect(await editor(page, "return store.doc.peek().layers[0].shapes.at(-1).kind;")).toBe('ellipse');
   expect(errors).toEqual([]);
 });
+
+test('art brush and pattern brush bend artwork along a path', async ({ page }) => {
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await open(page);
+  const art = await add(page, "model.createRect(50,400,120,20,{fill:'#c60'})");
+  const spine = await add(page, "model.createPath([{x:100,y:100},{x:300,y:50},{x:500,y:200}],{closed:false},{fill:null,stroke:'#000',strokeWidth:1})");
+  expect(await editor(page, 'store.select(arg); return store.brushAlongPath({mode:"stretch"});', [art, spine])).toBe(true);
+  expect(await editor(page, 'return store.doc.peek().layers[0].shapes.some((s) => s.name === "Art brush");')).toBe(true);
+  const spine2 = await add(page, "model.createPath([{x:100,y:300},{x:500,y:300}],{closed:false},{fill:null,stroke:'#000',strokeWidth:1})");
+  expect(await editor(page, 'store.select(arg); return store.brushAlongPath({mode:"tile", tileLength:80});', [art, spine2])).toBe(true);
+  expect(await editor(page, 'return store.doc.peek().layers[0].shapes.find((s) => s.name === "Pattern brush").children.length;')).toBe(5);
+  expect(errors).toEqual([]);
+});

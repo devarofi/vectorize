@@ -15,7 +15,7 @@
 
 import { envelopeDistort, recognizeShape } from '../core/distort.js';
 import { brushById } from '../core/brushes.js';
-import { flattenSpine, sampleBySpacing, sampleSpine, mapAnchorPoints } from '../core/spine.js';
+import { flattenSpine, sampleBySpacing, sampleSpine, mapAnchorPoints, makeSpineLookup, bendOutline, polylineLength } from '../core/spine.js';
 import { normalizePattern } from '../core/patterns.js';
 import { stateOf, computed, batch } from '@daevsoft/jetz';
 import {
@@ -2629,6 +2629,44 @@ export function shaperConvertSelected() {
     for (const made of replacements) { const found = findShape(draft, made.id); if (found) found.siblings[found.shapeIndex] = made; }
   });
   statusText.value = `Shaper converted ${replacements.length}`;
+  return true;
+}
+
+/**
+ * Art / pattern brush. Select an open path (the spine) plus an artwork shape.
+ * mode 'stretch': the artwork is bent along the whole path; 'tile': repeated tiles of `tileLength`.
+ * The spine is consumed; the artwork stays so it can be reused.
+ */
+export function brushAlongPath({ mode = 'stretch', tileLength = 60, thickness = 1 } = {}) {
+  const located = selection.peek().map((id) => findShape(doc.peek(), id)).filter(Boolean);
+  const spineItem = located.find((f) => f.shape.kind === 'path' && !f.shape.geometry.closed);
+  const art = located.find((f) => f !== spineItem && f.shape.kind !== 'group' && shapeToPath(f.shape));
+  if (!spineItem || !art) { statusText.value = 'Art brush: select an open path and an artwork shape'; return false; }
+  const sp = shapeToPath(spineItem.shape);
+  const poly = flattenSpine(sp.points, false);
+  if (poly.length < 2) return false;
+  const lookup = makeSpineLookup(poly);
+  const total = polylineLength(poly);
+  const outline = shapeToPath(art.shape);
+  const box = shapeBounds(art.shape);
+  const tiles = mode === 'tile' ? Math.max(1, Math.min(200, Math.round(total / Math.max(4, tileLength)))) : 1;
+  const parts = [];
+  for (let i = 0; i < tiles; i += 1) {
+    const pts = bendOutline(outline.points, outline.closed, box, lookup, { t0: i / tiles, t1: (i + 1) / tiles, scaleY: thickness });
+    if (pts.length < 2) continue;
+    const piece = createPath(pts, { closed: outline.closed }, { ...art.shape.style });
+    piece.name = mode === 'tile' ? `Brush tile ${i + 1}` : 'Art brush';
+    parts.push(piece);
+  }
+  if (!parts.length) return false;
+  const groupId = nextId('group');
+  transact('Brush along path', (draft) => {
+    const f = findShape(draft, spineItem.shape.id);
+    if (!f) return;
+    f.siblings.splice(f.shapeIndex, 1, { id: groupId, kind: 'group', name: mode === 'tile' ? 'Pattern brush' : 'Art brush', visible: true, locked: false, children: parts });
+  });
+  selection.value = [groupId];
+  statusText.value = mode === 'tile' ? `Pattern brush: ${parts.length} tiles` : 'Art brush applied';
   return true;
 }
 

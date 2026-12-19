@@ -34,3 +34,13 @@ test('Shaper recognises line, circle, rectangle, triangle', () => {
   assert.equal(r.kind, 'polygon');
   assert.equal(r.points.length, 3);
 });
+
+import { makeSpineLookup, bendOutline } from '../../src/core/spine.js';
+test('bendOutline wraps artwork along a spine', () => {
+  const lookup = makeSpineLookup([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }]);
+  const art = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 10 }, { x: 0, y: 10 }];
+  const out = bendOutline(art, true, { x: 0, y: 0, width: 100, height: 10 }, lookup);
+  assert.ok(out.length > 8 && out.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y)));
+  const end = out.reduce((m, p) => (p.y > m.y ? p : m));
+  assert.ok(end.y > 90); // reached the bent leg
+});
