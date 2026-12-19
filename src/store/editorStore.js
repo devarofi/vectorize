@@ -3234,6 +3234,39 @@ export function recolorArtwork({ map = {}, hue = 0, saturation = 0, lightness = 
   return true;
 }
 
+/** Apply a swatch to the selection (target 'fill' | 'stroke'); global swatches stay linked by id. */
+export function applySwatchToSelection(swatch, target = 'fill') {
+  const ids = selection.peek().filter((id) => { const f = findShape(doc.peek(), id); return f && f.shape.kind !== 'group'; });
+  const link = `${target}Swatch`;
+  if (!ids.length) { setCurrentStyle({ [target]: swatch.color }); return false; }
+  transact(`Apply swatch ${swatch.name}`, (draft) => {
+    for (const id of ids) {
+      const found = findShape(draft, id);
+      if (!found) continue;
+      const style = { ...found.shape.style, [target]: swatch.color };
+      if (target === 'stroke' && !(style.strokeWidth > 0)) style.strokeWidth = 1;
+      if (swatch.global) style[link] = swatch.id; else delete style[link];
+      if (target === 'fill') { delete style.fillGradient; delete style.fillPattern; delete style.fillImage; }
+      found.shape.style = style;
+    }
+  });
+  return true;
+}
+
+/** Change a global swatch's colour everywhere it is linked. Returns how many shapes changed. */
+export function updateGlobalSwatch(id, color) {
+  let count = 0;
+  const visit = (nodes, apply) => { for (const n of nodes || []) { if (n.style) apply(n.style); if (n.children) visit(n.children, apply); } };
+  transact('Edit global swatch', (draft) => {
+    for (const layer of draft.layers) visit(layer.shapes, (style) => {
+      if (style.fillSwatch === id) { style.fill = color; count += 1; }
+      if (style.strokeSwatch === id) { style.stroke = color; count += 1; }
+    });
+  });
+  statusText.value = `Global swatch updated (${count})`;
+  return count;
+}
+
 /** Colour-harmony swatches for the Color Guide. */
 export function colorGuide(base, rule = 'complementary') { return harmony(base, rule); }
 

@@ -636,3 +636,7 @@ textarea.canvas-text-editor { resize: both; min-width: 14ch; }
 .navigator img { width: 100%; height: 100%; display: block; object-fit: contain; pointer-events: none; }
 .navigator-view { position: absolute; border: 2px solid #ef4444; background: rgba(239,68,68,.1); pointer-events: none; box-sizing: border-box; }
 .layer-search { width: 100%; box-sizing: border-box; margin: 4px 0; }
+
+.swatch-group-title { margin: 6px 0 2px; font-size: 11px; opacity: .7; text-transform: uppercase; }
+.global-dot { display: block; width: 0; height: 0; border-left: 8px solid transparent; border-bottom: 8px solid #fff; margin-left: auto; margin-top: auto; }
+.global-swatch-edit { width: 22px; height: 22px; padding: 0; border: 0; }

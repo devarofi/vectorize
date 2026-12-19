@@ -1,6 +1,7 @@
 import * as store from './store/editorStore.js';
 import { SvgRenderer } from './engine/renderer.js';
 import { Rulers } from './engine/rulers.js';
+import { LIBRARIES, normalizeSwatch, normalizeSwatches, libraryToSwatches, serializeLibrary, parseLibrary, groupSwatches } from './core/swatches.js';
 import { mountWorkspace } from './ui/workspace.js';
 import { mountLibraryPanels } from './ui/libraryPanels.js';
 import { InteractionController } from './engine/interactions.js';
@@ -133,10 +134,7 @@ const toolMemory = loadToolMemory();
 
 const CUSTOM_SWATCH_KEY = 'vectorize.custom-swatches';
 function loadCustomSwatches() {
-  try {
-    const value = JSON.parse(localStorage.getItem(CUSTOM_SWATCH_KEY) || '[]');
-    return Array.isArray(value) ? value.filter((item) => item && /^#[0-9a-f]{6}$/i.test(item.color) && typeof item.name === 'string').slice(0, 128) : [];
-  } catch { return []; }
+  try { return normalizeSwatches(JSON.parse(localStorage.getItem(CUSTOM_SWATCH_KEY) || '[]')); } catch { return []; }
 }
 let customSwatches = loadCustomSwatches();
 function saveCustomSwatches() {
@@ -145,10 +143,14 @@ function saveCustomSwatches() {
 function renderCustomSwatches() {
   const host = document.querySelector('#custom-swatch-list');
   if (!host) return;
-  host.innerHTML = customSwatches.map((item, index) => `<div class="custom-swatch-row">
-    <button type="button" class="custom-swatch-use" data-custom-swatch-use="${index}" title="Apply ${escapeHtml(item.name)}" aria-label="Apply ${escapeHtml(item.name)}"><span style="background:${item.color}"></span><small>${escapeHtml(item.name)}</small></button>
-    <button type="button" class="custom-swatch-delete" data-custom-swatch-delete="${index}" title="Delete ${escapeHtml(item.name)}" aria-label="Delete ${escapeHtml(item.name)}">×</button>
-  </div>`).join('') || '<p class="muted">No custom swatches yet.</p>';
+  const row = (item) => `<div class="custom-swatch-row">
+    <button type="button" class="custom-swatch-use" data-custom-swatch-use="${item.index}" title="Apply ${escapeHtml(item.name)}${item.global ? ' (global)' : ''}" aria-label="Apply ${escapeHtml(item.name)}"><span style="background:${item.color}">${item.global ? '<i class="global-dot"></i>' : ''}</span><small>${escapeHtml(item.name)}</small></button>
+    ${item.global ? `<input type="color" class="global-swatch-edit" data-global-edit="${item.index}" value="${item.color}" title="Edit global colour" aria-label="Edit ${escapeHtml(item.name)}" />` : ''}
+    <button type="button" class="custom-swatch-delete" data-custom-swatch-delete="${item.index}" title="Delete ${escapeHtml(item.name)}" aria-label="Delete ${escapeHtml(item.name)}">×</button>
+  </div>`;
+  host.innerHTML = customSwatches.length
+    ? groupSwatches(customSwatches).map(([group, items]) => `${group ? `<h4 class="swatch-group-title">${escapeHtml(group)}</h4>` : ''}${items.map(row).join('')}`).join('')
+    : '<p class="muted">No custom swatches yet.</p>';
 }
 
 function currentToolButtonHtml(family, tool) {
@@ -537,6 +539,19 @@ function renderEditor() {
                   <input id="custom-swatch-color" type="color" value="#4f8ef7" aria-label="New swatch colour" />
                   <input id="custom-swatch-name" type="text" maxlength="32" placeholder="Swatch name" aria-label="Swatch name" />
                   <button type="button" class="ui-button" id="add-custom-swatch">Add</button>
+                </div>
+                <div class="custom-swatch-create">
+                  <label class="property-row"><input type="checkbox" id="custom-swatch-global" /> <span>Global</span></label>
+                  <input id="custom-swatch-group" type="text" maxlength="32" placeholder="Group (optional)" aria-label="Swatch group" />
+                </div>
+                <div class="property-row">
+                  <select id="swatch-library" class="compact-select" aria-label="Swatch library">${Object.keys(LIBRARIES).map((n) => `<option>${n}</option>`).join('')}</select>
+                  <button type="button" class="ui-button" id="swatch-library-add">Add library</button>
+                </div>
+                <div class="property-row">
+                  <button type="button" class="ui-button" id="swatch-export">Export</button>
+                  <button type="button" class="ui-button" id="swatch-import">Import</button>
+                  <input type="file" id="swatch-import-file" accept="application/json,.json" hidden />
                 </div>
                 <div id="custom-swatch-list" class="custom-swatch-list"></div>
               </div>
@@ -1051,10 +1066,39 @@ function renderEditor() {
     const name = nameInput.value.trim() || color.toUpperCase();
     if (customSwatches.some((item) => item.color === color && item.name.toLowerCase() === name.toLowerCase())) return;
     if (customSwatches.length >= 128) { alert('The custom palette can contain up to 128 swatches.'); return; }
-    customSwatches = [...customSwatches, { color, name }];
+    customSwatches = [...customSwatches, normalizeSwatch({ color, name, global: document.querySelector('#custom-swatch-global').checked, group: document.querySelector('#custom-swatch-group').value })];
     saveCustomSwatches();
     renderCustomSwatches();
     nameInput.value = '';
+  });
+  document.querySelector('#custom-swatch-list').addEventListener('input', (event) => {
+    const edit = event.target.closest('[data-global-edit]');
+    if (!edit) return;
+    const item = customSwatches[Number(edit.dataset.globalEdit)];
+    if (!item) return;
+    item.color = edit.value.toLowerCase();
+    saveCustomSwatches();
+    store.updateGlobalSwatch(item.id, item.color);
+    scheduleRender();
+  });
+  document.querySelector('#swatch-library-add').addEventListener('click', () => {
+    const added = libraryToSwatches(document.querySelector('#swatch-library').value)
+      .filter((n) => !customSwatches.some((o) => o.color === n.color && o.group === n.group));
+    customSwatches = [...customSwatches, ...added].slice(0, 256);
+    saveCustomSwatches(); renderCustomSwatches();
+  });
+  document.querySelector('#swatch-export').addEventListener('click', () => {
+    downloadBlob('swatches.json', new Blob([serializeLibrary(customSwatches)], { type: 'application/json' }));
+  });
+  document.querySelector('#swatch-import').addEventListener('click', () => document.querySelector('#swatch-import-file').click());
+  document.querySelector('#swatch-import-file').addEventListener('change', async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    try {
+      customSwatches = [...customSwatches, ...parseLibrary(await file.text())].slice(0, 256);
+      saveCustomSwatches(); renderCustomSwatches();
+    } catch (error) { alert(error.message); }
   });
   document.querySelector('#custom-swatch-list').addEventListener('click', (event) => {
     const apply = event.target.closest('[data-custom-swatch-use]');
@@ -1062,8 +1106,7 @@ function renderEditor() {
     if (apply) {
       const item = customSwatches[Number(apply.dataset.customSwatchUse)];
       if (!item) return;
-      if (store.selection.peek().length) store.patchSelectedStyle(withVisibleStroke({ [colorTarget]: item.color }));
-      else store.setCurrentStyle({ [colorTarget]: item.color });
+      store.applySwatchToSelection(item, colorTarget);
       scheduleRender();
     } else if (remove) {
       customSwatches.splice(Number(remove.dataset.customSwatchDelete), 1);
