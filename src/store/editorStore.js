@@ -16,7 +16,7 @@
 import { envelopeDistort, meshWarpPoint, recognizeShape } from '../core/distort.js';
 import { loadToolKeys, saveToolKeys } from '../core/shortcuts.js';
 import { brushById } from '../core/brushes.js';
-import { flattenSpine, sampleBySpacing, sampleSpine, mapAnchorPoints, makeSpineLookup, bendOutline, polylineLength } from '../core/spine.js';
+import { flattenSpine, sampleBySpacing, sampleSpine, mapAnchorPoints, makeSpineLookup, bendOutline, polylineLength, generateBristles } from '../core/spine.js';
 import { normalizePattern } from '../core/patterns.js';
 import { stateOf, computed, batch } from '@daevsoft/jetz';
 import {
@@ -45,7 +45,7 @@ import { shapeToRings, combineRings, booleanOp, divideOperands, trimOperands, cr
 import { autoSmooth, simplifyPoints, shapeToPath, flattenOutline, dissolveFaces, capsule, distanceToTrail, resample, trailTouchesRings } from '../core/freeform.js';
 import { detectRegions, regionKeyOf } from '../core/regions.js';
 import { outlineStroke, shadeRings, widthStopsFor } from '../core/strokeShaping.js';
-import { generateHairs, toneColor } from '../core/fur.js';
+import { generateHairs, mulberry32, toneColor } from '../core/fur.js';
 import { roughenPoints } from '../core/roughen.js';
 import { adjustColor, collectColors, harmony, mapColors } from '../core/colorTools.js';
 import { blendOutlines, lerpHex } from '../core/blend.js';
@@ -2764,6 +2764,36 @@ export function brushAlongPath({ mode = 'stretch', tileLength = 60, thickness = 
   });
   selection.value = [groupId];
   statusText.value = mode === 'tile' ? `Pattern brush: ${parts.length} tiles` : 'Art brush applied';
+  return true;
+}
+
+/**
+ * Bristle brush: replace the selected open path with many fine, slightly wobbling strokes in its colour.
+ * Increase `dryness` for a dry-brush look with gaps.
+ */
+export function bristleBrushSelected({ bristles = 24, width = 24, wobble = 0.5, dryness = 0.3, seed = 7 } = {}) {
+  const target = getSelectedShapes().find((shape) => shape.kind === 'path' && !shape.geometry.closed);
+  if (!target) { statusText.value = 'Bristle brush: select an open path'; return false; }
+  const poly = flattenSpine(target.geometry.points, false);
+  const rand = mulberry32(seed);
+  const strokes = generateBristles(poly, { bristles, width, wobble, dryness, seed }, rand);
+  if (!strokes.length) return false;
+  const color = target.style.stroke || target.style.fill || '#222222';
+  const parts = strokes.map((stroke, i) => {
+    const piece = createPath(stroke.points, { closed: false }, {
+      fill: null, stroke: toneColor(color, stroke.tone * 0.25), strokeWidth: stroke.width, strokeLinecap: 'round', strokeLinejoin: 'round', opacity: stroke.opacity,
+    });
+    piece.name = `Bristle ${i + 1}`;
+    return piece;
+  });
+  const groupId = nextId('group');
+  transact('Bristle brush', (draft) => {
+    const found = findShape(draft, target.id);
+    if (!found) return;
+    found.siblings.splice(found.shapeIndex, 1, { id: groupId, kind: 'group', name: 'Bristle brush', visible: true, locked: false, children: parts });
+  });
+  selection.value = [groupId];
+  statusText.value = `Bristle brush: ${parts.length} strokes`;
   return true;
 }
 

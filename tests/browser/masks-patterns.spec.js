@@ -103,3 +103,13 @@ test('art brush and pattern brush bend artwork along a path', async ({ page }) =
   expect(await editor(page, 'return store.doc.peek().layers[0].shapes.find((s) => s.name === "Pattern brush").children.length;')).toBe(5);
   expect(errors).toEqual([]);
 });
+
+test('bristle brush replaces a path with fine strokes', async ({ page }) => {
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await open(page);
+  const id = await add(page, "model.createPath([{x:100,y:300},{x:300,y:250},{x:500,y:320}],{closed:false},{fill:null,stroke:'#553311',strokeWidth:6})");
+  expect(await editor(page, 'store.select(arg); return store.bristleBrushSelected({bristles:16,width:30,dryness:0.2,seed:5});', [id])).toBe(true);
+  const n = await editor(page, 'return store.doc.peek().layers[0].shapes.find((s) => s.name === "Bristle brush").children.length;');
+  expect(n).toBeGreaterThanOrEqual(16);
+  expect(errors).toEqual([]);
+});

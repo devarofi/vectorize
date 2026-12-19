@@ -69,3 +69,15 @@ test('mesh warp: zero offsets are identity, an offset pulls nearby points', () =
   assert.deepEqual(corner, { x: 0, y: 0 });
   assert.equal(meshGrid(box, 2, 2).length, 9);
 });
+
+import { generateBristles } from '../../src/core/spine.js';
+import { mulberry32 } from '../../src/core/fur.js';
+test('generateBristles is deterministic and stays near the spine', () => {
+  const spine = [{ x: 0, y: 0 }, { x: 200, y: 0 }];
+  const a = generateBristles(spine, { bristles: 10, width: 20, dryness: 0.5 }, mulberry32(3));
+  const b = generateBristles(spine, { bristles: 10, width: 20, dryness: 0.5 }, mulberry32(3));
+  assert.deepEqual(a, b);
+  assert.ok(a.length >= 10);
+  for (const s of a) for (const p of s.points) assert.ok(Math.abs(p.y) <= 20 && p.x >= -1 && p.x <= 201);
+  assert.deepEqual(generateBristles([{ x: 0, y: 0 }], {}, mulberry32(1)), []);
+});

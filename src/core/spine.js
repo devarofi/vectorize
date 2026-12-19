@@ -95,3 +95,42 @@ export function bendOutline(points, closed, box, lookup, { t0 = 0, t1 = 1, scale
     return { x: at.x - Math.sin(at.angle) * d, y: at.y + Math.cos(at.angle) * d };
   });
 }
+
+/**
+ * Bristle brush: many fine strokes running side by side along a spine, with per-bristle wobble,
+ * width, tone and dry gaps. Deterministic for a given seed.
+ * @returns {{points:{x:number,y:number}[], width:number, tone:number, opacity:number}[]}
+ */
+export function generateBristles(poly, { bristles = 24, width = 24, wobble = 0.5, dryness = 0.3, seed = 7, step = 6 } = {}, random) {
+  const rand = random || (() => 0.5);
+  const total = polylineLength(poly);
+  if (poly.length < 2 || total < 1) return [];
+  const lookup = makeSpineLookup(poly);
+  const samples = Math.max(3, Math.min(400, Math.round(total / step) + 1));
+  const out = [];
+  const n = Math.max(1, Math.round(bristles));
+  for (let b = 0; b < n; b += 1) {
+    const base = n === 1 ? 0 : (b / (n - 1) - 0.5) * width;
+    const phase = rand() * Math.PI * 2, freq = 1 + rand() * 3, amp = wobble * width * 0.06 * (0.5 + rand());
+    // Dry brush: bristles start late / stop early, and may skip a stretch in the middle.
+    const t0 = rand() < dryness ? rand() * 0.2 : 0;
+    const t1 = 1 - (rand() < dryness ? rand() * 0.4 : 0);
+    const gap = rand() < dryness * 0.6 ? [0.3 + rand() * 0.4, 0] : null;
+    if (gap) gap[1] = gap[0] + 0.05 + rand() * 0.2;
+    const segments = gap ? [[t0, Math.min(gap[0], t1)], [Math.min(gap[1], t1), t1]] : [[t0, t1]];
+    const w = 0.6 + rand() * 1.6, tone = rand() * 2 - 1, opacity = 0.55 + rand() * 0.4;
+    for (const [a, z] of segments) {
+      if (z - a < 0.04) continue;
+      const pts = [];
+      const count = Math.max(2, Math.round((z - a) * samples));
+      for (let k = 0; k < count; k += 1) {
+        const t = a + ((z - a) * k) / (count - 1);
+        const at = lookup(t);
+        const d = base + Math.sin(phase + t * freq * Math.PI * 2) * amp;
+        pts.push({ x: at.x - Math.sin(at.angle) * d, y: at.y + Math.cos(at.angle) * d });
+      }
+      out.push({ points: pts, width: w, tone, opacity });
+    }
+  }
+  return out;
+}

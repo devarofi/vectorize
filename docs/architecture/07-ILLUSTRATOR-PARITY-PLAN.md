@@ -34,11 +34,11 @@ All 70 entries in `toolCatalog.js` are `ready` (selection, path, type, shapes, p
 | 1 | Place images (embed / link), image object, opacity, clip to shape | ✅ | Embedded raster fills (File ▸ Place image…, drag-drop, Place into selection, Cover/Contain/Stretch). Any shape is the crop mask. Linking to external files is not applicable in a browser. |
 | 2 | Rulers, ruler origin, document guides, Snap to grid, Show grid | 🟡 | Rulers (Ctrl+R), drag-out guides, move/delete/lock/clear guides, Make Guides from selection, snapping of drawing and moves to guides, grid visibility and snapping implemented; movable ruler origin and per-artboard rulers remain missing |
 | 3 | Swatches panel (add, delete, global colour, groups, libraries) | ✅ | Named swatches with global colours (linked; editing the swatch recolours every linked object), groups, built-in libraries (Basic, Earth, Pastel, Neon, Grayscale) and JSON import/export |
-| 4 | Brushes panel (calligraphic, art, scatter, pattern, bristle) + Brush Libraries | ✅ | Brushes panel: 7 presets, Scatter along path, Art brush (stretch along path) and Pattern brush (tiles). Bristle brushes not built |
+| 4 | Brushes panel (calligraphic, art, scatter, pattern, bristle) + Brush Libraries | ✅ | Brushes panel: 7 presets, Scatter along path, Art brush, Pattern brush, Bristle brush (dryness, wobble, tone) |
 | 5 | Symbols panel (create, place, instances, sprayer exists) | ✅ | Make/place instances, redefine updates all instances, break link; persisted in this browser |
 | 6 | Graphic Styles panel + Appearance multi fill/stroke | ✅ | Capture, apply (resets unspecified keys), rename, delete; persisted in this browser. Multi fill/stroke appearance not built |
 | 7 | Opacity mask (gradient mask, "Make mask") | ✅ | Make/Invert opacity mask: top object luminance (gradients included) masks the rest; canvas + SVG export |
-| 8 | Envelope Distort (warp / mesh / top object) | 🟡 | Live Envelope Distort presets (arc, arch, bulge, wave, flag, twist, squeeze) with Release/Expand, Shaper, and a Puppet Warp tool (pins + drag). Mesh/top-object envelopes not built |
+| 8 | Envelope Distort (warp / mesh / top object) | ✅ | Live Envelope Distort presets, Envelope Mesh tool (draggable control grid) with Release/Expand, Shaper, Puppet Warp tool |
 | 9 | Object ▸ Path: Average, Expand, Expand Appearance, Split into grid | 🟡 | Average anchors and primitive Expand (rectangle/ellipse) implemented; Expand Appearance and Split into Grid remain missing |
 | 10 | Select ▸ Same fill/stroke/opacity, Inverse, Next object above/below | 🟡 | Magic Wand only |
 | 11 | Pattern: Make / edit pattern, pattern fills | 🟡 | Procedural pattern fills (dots, stripes, grid, checker, crosshatch) with size/angle/weight/colours. Custom artwork-based patterns not built |
@@ -47,8 +47,8 @@ All 70 entries in `toolCatalog.js` are `ready` (selection, path, type, shapes, p
 | 14 | Export: PDF, multi-artboard Export for Screens, Asset Export | ✅ | Vector PDF (paths, transparency, dashes, clipping; gradients, effects and text are rasterised per object), raster PDF fallback, Export for Screens for every artboard |
 | 15 | Multiple document tabs, autosave/recovery | 🟡 | Document tabs (swap documents; per-tab undo history is not kept) and autosave to this browser with Restore |
 | 16 | Outline / Preview / Pixel-preview view modes | 🟡 | Outline and Preview modes; no pixel preview or overprint preview |
-| 17 | Navigator panel, Info panel, rotate-view, artboard navigator in status bar | ✅ | Info panel, Navigator, rotate view (15° steps, angle in the status bar; rulers hide while rotated). Artboard navigator not built |
-| 18 | Preferences dialog + keyboard shortcut editor, Workspaces | 🟡 | Preferences panel (autosave) and a custom shortcut editor for commands. Built-in tool and editing shortcuts cannot be rebound; no workspaces |
+| 17 | Navigator panel, Info panel, rotate-view, artboard navigator in status bar | ✅ | Info panel, Navigator, rotate view (15° steps), artboard navigator (◀ ▶ in the status bar) |
+| 18 | Preferences dialog + keyboard shortcut editor, Workspaces | ✅ | Preferences panel: autosave, custom command shortcuts, rebindable tool keys (each tool keeps one key), workspaces (4 presets + saved). Editing shortcuts such as Ctrl+Z stay fixed |
 | 19 | Layers panel search/filter, layer colours, template layers | 🟡 | Search objects by name or kind in the Layers panel; layer colours and template layers not built |
 | 20 | Effect menu: Stylize, Blur, Texture, SVG filters | 🟡 | blur and drop shadow only |
 | 21 | Type: Character/Paragraph styles, OpenType, text wrap, threaded text | 🟡 | |

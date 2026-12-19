@@ -126,6 +126,10 @@ export function mountLibraryPanels({ store, host, onChange }) {
      <label class="property-field"><span>Size</span><input id="scatter-size" type="number" min="1" max="500" value="8" /></label>
      <label class="property-field"><span>Jitter</span><input id="scatter-jitter" type="number" min="0" max="1" step="0.1" value="0.4" /></label></div>
      <div class="property-row"><button type="button" class="ui-button" id="scatter-apply" title="Select a path (and optionally a stamp shape)">Scatter along path</button></div>
+     <div class="transform-grid fur-grid"><label class="property-field"><span>Bristles</span><input id="bristle-count" type="number" min="2" max="120" value="24" /></label>
+     <label class="property-field"><span>Width</span><input id="bristle-width" type="number" min="2" max="400" value="24" /></label>
+     <label class="property-field"><span>Dry</span><input id="bristle-dry" type="number" min="0" max="1" step="0.1" value="0.3" /></label></div>
+     <div class="property-row"><button type="button" class="ui-button" id="bristle-apply" title="Select an open path">Bristle brush</button></div>
      <div class="transform-grid fur-grid"><label class="property-field"><span>Tile</span><input id="art-tile" type="number" min="4" max="500" value="60" /></label>
      <label class="property-field"><span>Thickness</span><input id="art-thickness" type="number" min="0.1" max="5" step="0.1" value="1" /></label></div>
      <div class="property-row"><button type="button" class="ui-button" id="art-stretch" title="Select an open path and an artwork shape">Art brush</button><button type="button" class="ui-button" id="art-tile-apply">Pattern brush</button></div>`);
@@ -134,6 +138,10 @@ export function mountLibraryPanels({ store, host, onChange }) {
     if (brush) { store.applyBrush(brush.dataset.brush); onChange(); }
     if (event.target.id === 'art-stretch' || event.target.id === 'art-tile-apply') {
       store.brushAlongPath({ mode: event.target.id === 'art-stretch' ? 'stretch' : 'tile', tileLength: Number(br.querySelector('#art-tile').value), thickness: Number(br.querySelector('#art-thickness').value) });
+      onChange();
+    }
+    if (event.target.id === 'bristle-apply') {
+      store.bristleBrushSelected({ bristles: Number(br.querySelector('#bristle-count').value), width: Number(br.querySelector('#bristle-width').value), dryness: Number(br.querySelector('#bristle-dry').value), seed: Math.floor(Math.random() * 1e6) });
       onChange();
     }
     if (event.target.id === 'scatter-apply') {
