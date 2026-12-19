@@ -63,3 +63,41 @@ test('custom shortcut editor assigns, triggers, rejects reserved keys and persis
   await expect(page.locator('#shortcut-list kbd')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('tool keys can be rebound, workspaces switch, artboard navigator steps', async ({ page }) => {
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await open(page);
+  await page.evaluate(() => window.vectorizeEditor.runCommand('panel-assets'));
+  await page.locator('#toolkey-tool').selectOption('ellipse');
+  await page.locator('#toolkey-record').click();
+  await page.keyboard.press('G');
+  await page.locator('#toolkey-add').click();
+  await page.mouse.move(700, 500);
+  await page.keyboard.press('g');
+  expect(await editor(page, 'return store.activeTool.peek();')).toBe('ellipse');
+  await page.keyboard.press('v');
+  await page.keyboard.press('l'); // old default for Ellipse is now unbound
+  expect(await editor(page, 'return store.activeTool.peek();')).toBe('select');
+  await page.locator('#toolkey-reset').click();
+  await page.keyboard.press('l');
+  expect(await editor(page, 'return store.activeTool.peek();')).toBe('ellipse');
+
+  await page.locator('#workspace-select').selectOption('p:Wireframe');
+  await page.locator('#workspace-apply').click();
+  await expect(page.locator('#editor-canvas')).toHaveClass(/view-outline/);
+  await page.evaluate(() => window.vectorizeEditor.runCommand('panel-assets'));
+  await page.locator('#workspace-select').selectOption('p:Essentials');
+  await page.locator('#workspace-apply').click();
+  await expect(page.locator('#editor-canvas')).not.toHaveClass(/view-outline/);
+  await page.evaluate(() => window.vectorizeEditor.runCommand('panel-assets'));
+  await page.locator('#workspace-name').fill('Mine');
+  await page.locator('#workspace-save').click();
+  await expect(page.locator('#workspace-select option', { hasText: 'Mine' })).toHaveCount(1);
+
+  await editor(page, 'const d = store.doc.peek(); store.replaceDocument({ ...d, artboards: [{ id: "a1", name: "A", x: 0, y: 0, width: 400, height: 300 }, { id: "a2", name: "B", x: 600, y: 0, width: 500, height: 300 }] });');
+  await page.locator('#artboard-next').click();
+  await expect(page.locator('#artboard-size')).toContainText('2/2');
+  await page.locator('#artboard-prev').click();
+  await expect(page.locator('#artboard-size')).toContainText('1/2');
+  expect(errors).toEqual([]);
+});

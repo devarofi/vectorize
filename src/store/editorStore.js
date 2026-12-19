@@ -14,6 +14,7 @@
  */
 
 import { envelopeDistort, recognizeShape } from '../core/distort.js';
+import { loadToolKeys, saveToolKeys } from '../core/shortcuts.js';
 import { brushById } from '../core/brushes.js';
 import { flattenSpine, sampleBySpacing, sampleSpine, mapAnchorPoints, makeSpineLookup, bendOutline, polylineLength } from '../core/spine.js';
 import { normalizePattern } from '../core/patterns.js';
@@ -32,6 +33,7 @@ import {
   createEllipse,
   DEFAULT_STYLE,
   resizeShapeToBox,
+  artboardsOf,
 } from '../core/document.js';
 import { HistoryManager, produceCommand } from '../core/history.js';
 import { IDENTITY, multiply } from '../core/shapeMap.js';
@@ -161,6 +163,14 @@ function loadArtboardBackground() {
  */
 /** Persistent magnet: drags attach to other objects without holding a key. */
 export const snapToObjects = stateOf(false);
+/** Tool hotkey overrides: {combo: toolId | null}; see core/shortcuts.js. */
+let toolKeyMap = loadToolKeys();
+export const getToolKeys = () => toolKeyMap;
+export function setToolKeys(next) { toolKeyMap = next; saveToolKeys(next); }
+
+/** Index of the artboard the navigator last jumped to. */
+export const activeArtboard = stateOf(0);
+
 
 export const artboardBackground = stateOf(loadArtboardBackground());
 
@@ -1563,6 +1573,18 @@ export function zoom(factor, anchorScreen) {
 
 export function zoomToBox(box) {
   viewport.value = fitViewport(viewport.peek(), box, 24);
+}
+
+/** Fit artboard `index` (wraps around) into the view, keeping the view rotation. */
+export function goToArtboard(index) {
+  const boards = artboardsOf(doc.peek());
+  const i = ((index % boards.length) + boards.length) % boards.length;
+  const rotation = viewport.peek().rotation || 0;
+  const fitted = fitViewport({ ...viewport.peek(), rotation: 0 }, boards[i], 48);
+  viewport.value = rotation ? rotateView(fitted, rotation, { absolute: true }) : fitted;
+  activeArtboard.value = i;
+  statusText.value = `Artboard ${i + 1} of ${boards.length}`;
+  return i;
 }
 
 export function resetView() {

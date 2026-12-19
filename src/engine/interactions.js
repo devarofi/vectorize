@@ -9,6 +9,7 @@
  * The store never sees PointerEvent objects.
  */
 
+import { buildDefaultToolKeys, comboFromEvent, resolveToolKey } from '../core/shortcuts.js';
 import { findShape, shapeBounds, translateShape, artboardsOf } from '../core/document.js';
 import { createRect, createEllipse, createLine, createPath, createText, rectFromDrag } from '../core/document.js';
 import { pointInRings, shapeToRings } from '../core/booleans.js';
@@ -35,7 +36,9 @@ const DRAG_THRESHOLD = 3; // screen px before a press counts as a drag
 const CREATE_TOOLS = ['rect', 'roundRect', 'ellipse', 'line', 'polygon', 'star', 'arc', 'spiral', 'rectGrid', 'polarGrid'];
 const ANCHOR_TOOLS = ['directSelect', 'anchor', 'addAnchor', 'deleteAnchor'];
 const DRAWING_TOOLS = ['pen', 'curvature'];
-const HOTKEYS = { v: 'select', a: 'directSelect', m: 'rect', l: 'ellipse', '\\': 'line', p: 'pen', b: 'brush', n: 'pencil', i: 'eyedropper', t: 'type', h: 'hand', z: 'zoom', y: 'magicWand', q: 'lasso', '=': 'addAnchor', '+': 'addAnchor', '-': 'deleteAnchor' };
+
+/** Default tool keys: core table plus hotkeys declared by tool modules. */
+export const defaultToolKeys = () => (defaultToolKeys.cache ||= buildDefaultToolKeys(Object.fromEntries(Object.entries(EXTENSION_TOOLS).map(([id, tool]) => [id, tool.hotkey]))));
 
 export class InteractionController {
   /**
@@ -1253,8 +1256,8 @@ export class InteractionController {
       }
     }
     if (!mod && !e.altKey && e.key.length === 1) {
-      const wanted = `${e.shiftKey ? 'Shift+' : ''}${e.key.toLowerCase()}`;
-      const match = Object.entries(EXTENSION_TOOLS).find(([id, tool]) => tool.hotkey === wanted && findTool(id)?.status === 'ready');
+      const target = resolveToolKey(comboFromEvent(e), store.getToolKeys(), defaultToolKeys());
+      const match = target && findTool(target)?.status === 'ready' ? [target] : null;
       if (match) {
         e.preventDefault();
         store.setActiveTool(match[0]);
@@ -1461,13 +1464,9 @@ export class InteractionController {
     }
     // Tool hotkeys (Illustrator's defaults).
     if (mod) return;
-    const key = e.key.toLowerCase();
     let tool = null;
-    if (e.shiftKey && key === 'e') tool = 'eraser';
-    else if (e.shiftKey && key === 'm') tool = 'shapeBuilder';
-    else if (e.shiftKey && key === 'c') tool = 'anchor';
-    else if (e.shiftKey && e.code === 'Backquote') tool = 'curvature';
-    else tool = HOTKEYS[key] || null;
+    if (e.shiftKey && e.code === 'Backquote') tool = 'curvature';
+    else tool = resolveToolKey(comboFromEvent(e), store.getToolKeys(), defaultToolKeys());
     if (!tool) return;
     store.setActiveTool(tool);
     this.feedback.clearTransient();

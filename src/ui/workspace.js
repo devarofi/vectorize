@@ -4,7 +4,7 @@
  */
 import { exportSvg } from '../core/svgExport.js';
 import { screenToWorld, worldToScreen } from '../core/viewport.js';
-import { bindShortcut, comboFromEvent, loadShortcuts, saveShortcuts } from '../core/shortcuts.js';
+import { bindShortcut, comboFromEvent, rebindTool } from '../core/shortcuts.js';
 
 const PREF_KEY = 'vectorize.prefs';
 const SAVE_KEY = 'vectorize.autosave';
@@ -15,7 +15,7 @@ export function loadPrefs() {
 }
 function savePrefs(p) { try { localStorage.setItem(PREF_KEY, JSON.stringify(p)); } catch { /* ignore */ } }
 
-export function mountWorkspace({ store, svg, section, tabsHost, onChange, commands = [], shortcuts = null }) {
+export function mountWorkspace({ store, svg, section, tabsHost, onChange, commands = [], shortcuts = null, tools = [], layout = null, toolDefaults = undefined }) {
   const prefs = loadPrefs();
   const fmt = (n) => (Math.round(n * 100) / 100).toString();
 
@@ -73,7 +73,76 @@ export function mountWorkspace({ store, svg, section, tabsHost, onChange, comman
      <div class="property-row"><button type="button" class="ui-button" id="shortcut-record">Press keys…</button><span id="shortcut-combo" class="muted"></span><button type="button" class="ui-button" id="shortcut-add">Assign</button></div>
      <p class="muted" id="shortcut-error" role="status"></p>
      <div id="shortcut-list"></div>
-     <p class="muted">Built-in tool and editing shortcuts stay fixed; custom ones add to or override command shortcuts.</p>`);
+     <h4 class="swatch-group-title">Tool keys</h4>
+     <div class="property-row"><select id="toolkey-tool" class="compact-select" aria-label="Tool">${tools.map(([id, label, key]) => `<option value="${esc(id)}">${esc(label)}${key ? ` (${esc(key)})` : ''}</option>`).join('')}</select></div>
+     <div class="property-row"><button type="button" class="ui-button" id="toolkey-record">Press key…</button><span id="toolkey-combo" class="muted"></span><button type="button" class="ui-button" id="toolkey-add">Assign</button><button type="button" class="ui-button" id="toolkey-reset">Reset all</button></div>
+     <p class="muted" id="toolkey-error" role="status"></p>
+     <h4 class="swatch-group-title">Workspaces</h4>
+     <div class="property-row"><select id="workspace-select" class="compact-select" aria-label="Workspace"></select><button type="button" class="ui-button" id="workspace-apply">Switch</button></div>
+     <div class="property-row"><input id="workspace-name" type="text" maxlength="24" placeholder="Name" aria-label="Workspace name" /><button type="button" class="ui-button" id="workspace-save">Save current</button><button type="button" class="ui-button" id="workspace-delete">Delete</button></div>
+     <p class="muted">Command shortcuts add to or override commands; tool keys replace the tool's default key.</p>`);
+
+  // ---- Tool key rebinding --------------------------------------------------
+  {
+    const recordBtn = prefsPanel.querySelector('#toolkey-record');
+    let recording = false, pending = null;
+    recordBtn.addEventListener('click', () => { recording = true; pending = null; recordBtn.textContent = 'Listening…'; });
+    document.addEventListener('keydown', (event) => {
+      if (!recording) return;
+      const combo = comboFromEvent(event);
+      if (!combo) return;
+      event.preventDefault(); event.stopImmediatePropagation();
+      recording = false; pending = combo;
+      recordBtn.textContent = 'Press key…';
+      prefsPanel.querySelector('#toolkey-combo').textContent = combo;
+    }, { capture: true });
+    prefsPanel.querySelector('#toolkey-add').addEventListener('click', () => {
+      const err = prefsPanel.querySelector('#toolkey-error');
+      try {
+        store.setToolKeys(rebindTool(store.getToolKeys(), prefsPanel.querySelector('#toolkey-tool').value, pending, toolDefaults));
+        err.textContent = `Tool key set to ${pending}`;
+      } catch (error) { err.textContent = error.message; }
+    });
+    prefsPanel.querySelector('#toolkey-reset').addEventListener('click', () => { store.setToolKeys({}); prefsPanel.querySelector('#toolkey-error').textContent = 'Tool keys reset to defaults'; });
+  }
+
+  // ---- Workspaces ---------------------------------------------------------
+  if (layout) {
+    const KEY = 'vectorize.workspaces';
+    const PRESETS = {
+      Essentials: { panel: 'properties', rulers: false, guides: true, snap: false, outline: false },
+      Layout: { panel: 'properties', rulers: true, guides: true, snap: true, outline: false },
+      Painting: { panel: 'assets', rulers: false, guides: false, snap: false, outline: false },
+      Wireframe: { panel: 'layers', rulers: true, guides: true, snap: true, outline: true },
+    };
+    const loadUser = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; } };
+    const saveUser = (v) => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* ignore */ } };
+    const select = prefsPanel.querySelector('#workspace-select');
+    const refresh = (keep) => {
+      const user = loadUser();
+      select.innerHTML = `${Object.keys(PRESETS).map((n) => `<option value="p:${esc(n)}">${esc(n)}</option>`).join('')}${Object.keys(user).map((n) => `<option value="u:${esc(n)}">${esc(n)} (saved)</option>`).join('')}`;
+      if (keep) select.value = keep;
+    };
+    refresh();
+    prefsPanel.querySelector('#workspace-apply').addEventListener('click', () => {
+      const [kind, ...rest] = select.value.split(':');
+      const name = rest.join(':');
+      const l = kind === 'p' ? PRESETS[name] : loadUser()[name];
+      if (l) { layout.apply(l); store.statusText.value = `Workspace: ${name}`; onChange(); }
+    });
+    prefsPanel.querySelector('#workspace-save').addEventListener('click', () => {
+      const input = prefsPanel.querySelector('#workspace-name');
+      const name = input.value.trim().replace(/[^\p{L}\p{N} _-]/gu, '').slice(0, 24);
+      if (!name || Object.hasOwn(PRESETS, name)) { store.statusText.value = 'Pick an unused workspace name'; return; }
+      const user = loadUser(); user[name] = layout.get(); saveUser(user); input.value = ''; refresh(`u:${name}`);
+      store.statusText.value = `Workspace saved: ${name}`;
+    });
+    prefsPanel.querySelector('#workspace-delete').addEventListener('click', () => {
+      const [kind, ...rest] = select.value.split(':');
+      if (kind !== 'u') return;
+      const user = loadUser(); delete user[rest.join(':')]; saveUser(user); refresh();
+    });
+  }
   if (shortcuts) {
     const labelOf = (id) => commands.find(([c]) => c === id)?.[1] || id;
     const list = prefsPanel.querySelector('#shortcut-list');

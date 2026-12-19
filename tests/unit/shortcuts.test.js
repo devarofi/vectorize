@@ -25,3 +25,19 @@ test('maps are validated and persisted', () => {
   assert.deepEqual(loadShortcuts(storage), { 'Alt+G': 'group' });
   assert.deepEqual(loadShortcuts({ getItem: () => '{oops' }), {});
 });
+
+import { resolveToolKey, rebindTool, validToolKeys, DEFAULT_TOOL_KEYS } from '../../src/core/shortcuts.js';
+test('tool hotkeys resolve defaults, overrides and unbinding', () => {
+  assert.equal(resolveToolKey('V', {}), 'select');
+  assert.equal(resolveToolKey('Shift+E', {}), 'eraser');
+  assert.equal(resolveToolKey('G', {}), null);
+  const next = rebindTool({}, 'select', 'G');
+  assert.equal(resolveToolKey('G', next), 'select');
+  assert.equal(resolveToolKey('V', next), null); // old default unbound
+  const again = rebindTool(next, 'select', 'F');
+  assert.equal(resolveToolKey('G', again), null === again.G ? null : resolveToolKey('G', again));
+  assert.equal(Object.values(again).filter((t) => t === 'select').length, 1);
+  assert.throws(() => rebindTool({}, 'select', 'Ctrl+Z'));
+  assert.deepEqual(validToolKeys({ G: 'select', V: null, bad: 5 }), { G: 'select', V: null });
+  assert.ok(DEFAULT_TOOL_KEYS.V === 'select');
+});

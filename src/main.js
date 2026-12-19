@@ -6,9 +6,9 @@ import { screenToWorld } from './core/viewport.js';
 import { comboFromEvent, loadShortcuts, saveShortcuts } from './core/shortcuts.js';
 import { mountWorkspace } from './ui/workspace.js';
 import { mountLibraryPanels } from './ui/libraryPanels.js';
-import { InteractionController } from './engine/interactions.js';
+import { InteractionController, defaultToolKeys } from './engine/interactions.js';
 import { createRouter } from './app/router.js';
-import { createDocument, createRect, createEllipse, createLine, createPath, createCompound, findShape } from './core/document.js';
+import { createDocument, createRect, createEllipse, createLine, createPath, createCompound, findShape, artboardsOf } from './core/document.js';
 import { nextId } from './core/id.js';
 import { parseSvgTransform, multiplyMatrix, applyMatrixToShape, IDENTITY_MATRIX } from './core/svgTransform.js';
 import { anchorMode } from './core/pathEditing.js';
@@ -375,7 +375,7 @@ function renderEditor() {
           </div>
           <div id="open-docs" class="open-docs"></div>
           <div class="canvas-wrap"><svg id="editor-canvas" role="img" aria-label="Vector artwork canvas"></svg></div>
-          <footer class="statusbar"><span class="status-artboard" id="artboard-size">Artboard 1280 × 800</span><span id="status-text">Ready</span><span id="object-count">0 objects</span></footer>
+          <footer class="statusbar"><span class="status-artboard"><button type="button" class="status-nav" id="artboard-prev" aria-label="Previous artboard" title="Previous artboard">◀</button><span id="artboard-size">Artboard 1280 × 800</span><button type="button" class="status-nav" id="artboard-next" aria-label="Next artboard" title="Next artboard">▶</button></span><span id="status-text">Ready</span><span id="object-count">0 objects</span></footer>
         </section>
         <aside class="inspector" aria-label="Properties and document panels">
           <div class="inspector-tabs" role="tablist" aria-label="Right panels">
@@ -595,6 +595,12 @@ function renderEditor() {
   ensureProofFilter(svg);
   libraryUi = mountLibraryPanels({ store, host: document.querySelector('#panel-assets'), onChange: () => scheduleRender() });
   workspace = mountWorkspace({ store, svg, section: libraryUi.section, tabsHost: document.querySelector('#open-docs'), onChange: () => scheduleRender(),
+    tools: toolFamilies.flatMap((f) => f.tools).filter((t) => t.status === 'ready').map((t) => [t.id, t.label, t.shortcut || '']),
+    layout: {
+      get: () => ({ panel: document.querySelector('[data-panel-tab].active')?.dataset.panelTab || 'properties', rulers: store.showRulers.peek(), guides: store.showGuides.peek(), snap: store.snapToObjects.peek(), outline: viewState.outline }),
+      apply: (l) => { switchPanel(l.panel || 'properties'); store.showRulers.value = !!l.rulers; store.showGuides.value = l.guides !== false; store.snapToObjects.value = !!l.snap; viewState.outline = !!l.outline; applyViewState(); scheduleRender(); },
+    },
+    toolDefaults: defaultToolKeys(),
     commands: COMMAND_LIST, shortcuts: { get: () => customShortcuts, set: (next) => { customShortcuts = next; saveShortcuts(next); } } });
 
   // Integration hook for scripts, tests and automation (stable API):
@@ -1078,6 +1084,8 @@ function renderEditor() {
     scheduleRender();
   });
   document.querySelector('#layer-search')?.addEventListener('input', () => scheduleRender());
+  document.querySelector('#artboard-prev').addEventListener('click', () => { store.goToArtboard(store.activeArtboard.peek() - 1); scheduleRender(); });
+  document.querySelector('#artboard-next').addEventListener('click', () => { store.goToArtboard(store.activeArtboard.peek() + 1); scheduleRender(); });
   document.querySelector('#add-layer').addEventListener('click', () => {
     store.addLayer();
     scheduleRender();
@@ -1462,7 +1470,7 @@ function updatePanels() {
   const count = store.objectCount.value;
   document.querySelector('#object-count').textContent = `${count} ${count === 1 ? 'object' : 'objects'}`;
   document.querySelector('.document-name').firstChild.textContent = store.doc.peek().name || 'Untitled';
-  document.querySelector('#artboard-size').textContent = `Artboard ${store.doc.peek().width} × ${store.doc.peek().height}`;
+  { const boards = artboardsOf(store.doc.peek()); const board = boards[Math.min(store.activeArtboard.peek(), boards.length - 1)]; document.querySelector('#artboard-size').textContent = boards.length > 1 ? `Artboard ${Math.min(store.activeArtboard.peek(), boards.length - 1) + 1}/${boards.length} · ${board.width} × ${board.height}` : `Artboard ${board.width} × ${board.height}`; }
   const layerList = document.querySelector('#layer-list');
   if (layerList) {
     const documentLayers = store.doc.peek().layers;
