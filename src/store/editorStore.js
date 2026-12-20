@@ -3405,6 +3405,19 @@ export const guidePreview = stateOf(null);
 
 export const documentGuides = () => doc.peek().guides ?? [];
 
+/* Ruler origin: a user-set world point, or the active artboard's corner (per-artboard rulers). */
+let rulerOriginPoint = { x: 0, y: 0 };
+let rulerPerArtboard = false;
+export function setRulerOrigin(x, y) { rulerOriginPoint = { x: Number(x) || 0, y: Number(y) || 0 }; rulerPerArtboard = false; statusText.value = 'Ruler origin set'; }
+export function resetRulerOrigin() { rulerOriginPoint = { x: 0, y: 0 }; statusText.value = 'Ruler origin reset'; }
+export function toggleArtboardRulers() { rulerPerArtboard = !rulerPerArtboard; statusText.value = rulerPerArtboard ? 'Rulers relative to active artboard' : 'Rulers use global origin'; return rulerPerArtboard; }
+export function getRulerOrigin() {
+  if (!rulerPerArtboard) return { ...rulerOriginPoint };
+  const boards = artboardsOf(doc.peek());
+  const board = boards[Math.min(activeArtboard.peek(), boards.length - 1)] || { x: 0, y: 0 };
+  return { x: board.x, y: board.y };
+}
+export function isArtboardRulers() { return rulerPerArtboard; }
 export function toggleRulers() { showRulers.value = !showRulers.peek(); statusText.value = showRulers.peek() ? 'Rulers shown' : 'Rulers hidden'; }
 export function toggleGuides() { showGuides.value = !showGuides.peek(); statusText.value = showGuides.peek() ? 'Guides shown' : 'Guides hidden'; }
 export function toggleLockGuides() { lockGuides.value = !lockGuides.peek(); statusText.value = lockGuides.peek() ? 'Guides locked' : 'Guides unlocked'; }

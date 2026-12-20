@@ -90,3 +90,14 @@ test('layer colour and template layers', async ({ page }) => {
   expect(await editor(page, 'return JSON.stringify(store.doc.peek().layers.find((l) => l.id === arg))', trace)).toContain('"template":true');
   await expect(page.locator('[data-layer-template]').first()).toBeVisible();
 });
+
+test('ruler origin can be moved and made artboard-relative', async ({ page }) => {
+  await open(page);
+  expect(await editor(page, 'return JSON.stringify(store.getRulerOrigin())')).toBe('{"x":0,"y":0}');
+  await editor(page, 'store.setRulerOrigin(120, 40); return 1');
+  expect(await editor(page, 'return JSON.stringify(store.getRulerOrigin())')).toBe('{"x":120,"y":40}');
+  await editor(page, 'store.resetRulerOrigin(); return 1');
+  expect(await editor(page, 'return store.toggleArtboardRulers()')).toBe(true);
+  const board = await editor(page, 'return store.getRulerOrigin()');
+  expect(typeof board.x).toBe('number');
+});

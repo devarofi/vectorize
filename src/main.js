@@ -271,6 +271,8 @@ const COMMAND_LIST = [
   ['expand-appearance', 'Expand Appearance'],
   ['split-grid', 'Split into Grid…'],
   ['make-pattern', 'Make Pattern'],
+  ['reset-ruler-origin', 'Reset Ruler Origin'],
+  ['artboard-rulers', 'Rulers relative to artboard'],
   ['make-compound', 'Make compound path'],
   ['release-compound', 'Release compound path'],
   ['make-clipping', 'Make clipping mask'],
@@ -780,7 +782,7 @@ function renderEditor() {
     Select: [['Select all', 'select-all'], ['Deselect', 'deselect'], ['---1', '---'], ['Same Fill', 'select-same-fill'], ['Same Stroke', 'select-same-stroke'], ['Same Opacity', 'select-same-opacity'], ['Inverse', 'select-inverse'], ['---2', '---'], ['Next Object Above', 'select-next-object'], ['Previous Object Below', 'select-previous-object']],
     Effect: [['Effects are not available for current geometry model', 'noop']],
     // A '---*' command paints a separator instead of an item.
-    View: [['Fit artboard', 'fit'], ['Zoom in', 'zoom-in'], ['Zoom out', 'zoom-out'], ['---1', '---'], ['Show Rulers', 'toggle-rulers'], ['Show Guides', 'toggle-guides'], ['Lock Guides', 'lock-guides'], ['Make Guides from Selection', 'make-guides'], ['Clear Guides', 'clear-guides'], ['---g', '---'], ['Show Grid', 'show-grid'], ['Set Grid Spacing…', 'grid-spacing'], ['Snap to Grid', 'snap-grid'], ['Snap to objects', 'snap-objects'], ['---v', '---'], ['Rotate view clockwise', 'rotate-view-cw'], ['Rotate view counter-clockwise', 'rotate-view-ccw'], ['Reset view rotation', 'rotate-view-reset'], ['Outline view', 'view-outline'], ['CMYK soft proof', 'soft-proof'], ['High-contrast chrome', 'contrast-cycle'], ['Artboard background…', 'artboard-background']],
+    View: [['Fit artboard', 'fit'], ['Zoom in', 'zoom-in'], ['Zoom out', 'zoom-out'], ['---1', '---'], ['Show Rulers', 'toggle-rulers'], ['Rulers relative to artboard', 'artboard-rulers'], ['Reset Ruler Origin', 'reset-ruler-origin'], ['Show Guides', 'toggle-guides'], ['Lock Guides', 'lock-guides'], ['Make Guides from Selection', 'make-guides'], ['Clear Guides', 'clear-guides'], ['---g', '---'], ['Show Grid', 'show-grid'], ['Set Grid Spacing…', 'grid-spacing'], ['Snap to Grid', 'snap-grid'], ['Snap to objects', 'snap-objects'], ['---v', '---'], ['Rotate view clockwise', 'rotate-view-cw'], ['Rotate view counter-clockwise', 'rotate-view-ccw'], ['Reset view rotation', 'rotate-view-reset'], ['Outline view', 'view-outline'], ['CMYK soft proof', 'soft-proof'], ['High-contrast chrome', 'contrast-cycle'], ['Artboard background…', 'artboard-background']],
     Window: [['Properties panel', 'panel-properties'], ['Layers panel', 'panel-layers'], ['Assets panel', 'panel-assets']],
     Help: [['Keyboard shortcuts', 'shortcuts'], ['Feature support', 'support']],
   };
@@ -915,6 +917,8 @@ function renderEditor() {
       case 'zoom-in': store.zoom(1.25); break;
       case 'zoom-out': store.zoom(0.8); break;
       case 'snap-objects': store.snapToObjects.value = !store.snapToObjects.peek(); store.statusText.value = store.snapToObjects.peek() ? 'Snap to objects on (hold Ctrl/Cmd to bypass)' : 'Snap to objects off (hold Ctrl/Cmd to snap)'; break;
+      case 'artboard-rulers': store.toggleArtboardRulers(); break;
+      case 'reset-ruler-origin': store.resetRulerOrigin(); break;
       case 'toggle-rulers': store.toggleRulers(); break;
       case 'toggle-guides': store.toggleGuides(); break;
       case 'lock-guides': store.toggleLockGuides(); break;

@@ -19,6 +19,27 @@ export class Rulers {
     for (const node of [this.h, this.v, this.corner]) { node.hidden = true; host.append(node); }
     this.h.addEventListener('pointerdown', (e) => this.#drag(e, 'y'));
     this.v.addEventListener('pointerdown', (e) => this.#drag(e, 'x'));
+    this.corner.title = 'Drag to set the ruler origin; double-click to reset';
+    this.corner.addEventListener('dblclick', () => { this.store.resetRulerOrigin(); this.onChange(); });
+    this.corner.addEventListener('pointerdown', (event) => this.#dragOrigin(event));
+  }
+
+  #dragOrigin(event) {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const target = event.currentTarget;
+    target.setPointerCapture?.(event.pointerId);
+    const rect = this.host.getBoundingClientRect();
+    const up = (e) => {
+      target.removeEventListener('pointerup', up);
+      target.releasePointerCapture?.(e.pointerId);
+      if (e.clientX - rect.left > THICKNESS && e.clientY - rect.top > THICKNESS) {
+        const w = screenToWorld(this.store.viewport.peek(), { x: e.clientX - rect.left, y: e.clientY - rect.top });
+        this.store.setRulerOrigin(Math.round(w.x * 100) / 100, Math.round(w.y * 100) / 100);
+      }
+      this.onChange();
+    };
+    target.addEventListener('pointerup', up);
   }
 
   #drag(event, axis) {
@@ -69,9 +90,11 @@ export class Rulers {
     const step = rulerStep(vp.scale), sub = step / 10;
     const origin = axis === 'x' ? vp.x - THICKNESS : vp.y - THICKNESS;
     const length = axis === 'x' ? width : height;
-    const first = Math.floor(-origin / vp.scale / sub) * sub;
-    for (let value = first; value * vp.scale + origin <= length; value += sub) {
-      const pos = Math.round(value * vp.scale + origin) + 0.5;
+    const zero = this.store.getRulerOrigin();
+    const off = axis === 'x' ? zero.x : zero.y;
+    const first = Math.floor((-origin / vp.scale - off) / sub) * sub;
+    for (let value = first; (value + off) * vp.scale + origin <= length; value += sub) {
+      const pos = Math.round((value + off) * vp.scale + origin) + 0.5;
       if (pos < 0) continue;
       const major = Math.abs(value / step - Math.round(value / step)) < 1e-6;
       const half = !major && Math.abs(value / (step / 2) - Math.round(value / (step / 2))) < 1e-6;
