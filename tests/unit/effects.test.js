@@ -18,3 +18,11 @@ test('validEffects rejects out-of-range values', () => {
   assert.equal(validEffects({ adjust: { nope: 1 } }), false);
   assert.equal(validEffects({ grain: { amount: 5 } }), false);
 });
+
+import { outOfCmykGamut } from '../../src/core/colorTools.js';
+test('CMYK gamut check flags saturated colours but not greys', () => {
+  assert.equal(outOfCmykGamut('#ff0000'), true);
+  assert.equal(outOfCmykGamut('#00ff00'), true);
+  assert.equal(outOfCmykGamut('#808080'), false);
+  assert.equal(outOfCmykGamut('#d8d0c8'), false);
+});

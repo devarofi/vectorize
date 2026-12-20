@@ -3418,6 +3418,13 @@ export function getRulerOrigin() {
   return { x: board.x, y: board.y };
 }
 export function isArtboardRulers() { return rulerPerArtboard; }
+/** Document colour mode: 'cmyk' turns on soft proof and out-of-gamut warnings (colours stay stored as RGB). */
+export const colorMode = stateOf('rgb');
+export function toggleColorMode() {
+  colorMode.value = colorMode.peek() === 'cmyk' ? 'rgb' : 'cmyk';
+  statusText.value = colorMode.peek() === 'cmyk' ? 'CMYK mode: soft proof on, ⚠ marks out-of-gamut colours' : 'RGB mode';
+  return colorMode.peek();
+}
 export function toggleRulers() { showRulers.value = !showRulers.peek(); statusText.value = showRulers.peek() ? 'Rulers shown' : 'Rulers hidden'; }
 export function toggleGuides() { showGuides.value = !showGuides.peek(); statusText.value = showGuides.peek() ? 'Guides shown' : 'Guides hidden'; }
 export function toggleLockGuides() { lockGuides.value = !lockGuides.peek(); statusText.value = lockGuides.peek() ? 'Guides locked' : 'Guides unlocked'; }

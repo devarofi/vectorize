@@ -86,3 +86,21 @@ export function rgbToCmyk(hex) {
   const f = (v) => Math.round(((1 - v - k) / (1 - k)) * 100);
   return { c: f(r), m: f(g), y: f(b), k: Math.round(k * 100) };
 }
+
+/**
+ * Approximate CMYK gamut check (same matrix as the on-canvas soft proof). A colour is
+ * flagged when pulling it into the print gamut shifts any channel noticeably.
+ */
+export const PROOF_MATRIX = [[0.88, 0.09, 0.03, -0.02], [0.06, 0.9, 0.04, -0.02], [0.05, 0.08, 0.87, -0.02]];
+export function cmykProofColor(hex) {
+  const m = HEX.exec(hex || '');
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  const rgb = [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+  const out = PROOF_MATRIX.map(([a, b, c, d]) => Math.min(1, Math.max(0, a * rgb[0] + b * rgb[1] + c * rgb[2] + d)));
+  return { rgb, out, delta: Math.max(...out.map((v, i) => Math.abs(v - rgb[i]))) };
+}
+export function outOfCmykGamut(hex, threshold = 0.075) {
+  const proof = cmykProofColor(hex);
+  return proof ? proof.delta > threshold : false;
+}

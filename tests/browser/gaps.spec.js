@@ -101,3 +101,15 @@ test('ruler origin can be moved and made artboard-relative', async ({ page }) =>
   const board = await editor(page, 'return store.getRulerOrigin()');
   expect(typeof board.x).toBe('number');
 });
+
+test('CMYK document mode warns about out-of-gamut fills', async ({ page }) => {
+  await open(page);
+  const id = await add(page, "model.createRect(10,10,50,50,{fill:'#ff0000'})");
+  await editor(page, 'store.select([arg]); return 1', id);
+  await editor(page, 'window.vectorizeEditor.runCommand("color-mode-cmyk"); return 1');
+  await page.mouse.move(700, 500); await page.waitForTimeout(300);
+  await expect(page.locator('#fill-value')).toContainText('out of CMYK gamut');
+  await editor(page, 'window.vectorizeEditor.runCommand("color-mode-cmyk"); return 1');
+  await page.mouse.move(710, 510); await page.waitForTimeout(300);
+  await expect(page.locator('#fill-value')).not.toContainText('gamut');
+});
