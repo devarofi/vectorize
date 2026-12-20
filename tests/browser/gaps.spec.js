@@ -17,3 +17,25 @@ test('distribute by edges, centres and exact spacing', async ({ page }) => {
   expect(centres[1] - centres[0]).toBeCloseTo(centres[2] - centres[1], 3);
   expect(errors).toEqual([]);
 });
+
+test('effects: glow, colour adjust and grain apply, export and clear', async ({ page }) => {
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await open(page);
+  const a = await add(page, "model.createRect(100,100,160,120,{fill:'#d33',stroke:null,strokeWidth:0})");
+  const b = await add(page, "model.createEllipse({x:320,y:100,width:140,height:120},{fill:'#38c',stroke:null,strokeWidth:0})");
+  const c = await add(page, "model.createRect(100,300,160,120,{fill:'#7a3',stroke:null,strokeWidth:0})");
+  await editor(page, 'store.select([arg]); store.setEffect("glow", {radius: 14, color: "#ffd24a", opacity: 0.9});', a);
+  await editor(page, 'store.select([arg]); store.setEffect("adjust", {sepia: 1, contrast: 1.2});', b);
+  await editor(page, 'store.select([arg]); store.setEffect("grain", {amount: 0.6, size: 1});', c);
+  await editor(page, 'store.select([]);');
+  await page.mouse.move(900, 600);
+  await page.waitForTimeout(400);
+  await page.locator('#editor-canvas').screenshot({ path: '/tmp/effects.png' });
+  const svg = await editor(page, "const { exportSvg } = await import('/src/core/svgExport.js'); return exportSvg(store.doc.peek());");
+  expect(svg).toContain('sepia(1)');
+  expect(svg).toContain('drop-shadow(0px 0px 14px');
+  expect(svg).toContain('feTurbulence');
+  await editor(page, 'store.select([arg]); store.setEffect("glow", null);', a);
+  expect(await editor(page, 'return store.doc.peek().layers[0].shapes[0].style.glow ?? null;')).toBe(null);
+  expect(errors).toEqual([]);
+});

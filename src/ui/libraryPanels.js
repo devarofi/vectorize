@@ -175,5 +175,28 @@ export function mountLibraryPanels({ store, host, onChange }) {
     if (event.target.id === 'shaper-apply') { store.shaperConvertSelected(); onChange(); }
   });
 
+  // ---- Effects ---------------------------------------------------------------
+  const fx = section(host, 'effects-panel', 'Effects', 'Glow, colour adjust, grain',
+    `<div class="transform-grid fur-grid"><label class="property-field"><span>Glow</span><input id="fx-glow-radius" type="number" min="0" max="200" value="12" /></label>
+     <label class="property-field"><span>Glow ink</span><input id="fx-glow-color" type="color" value="#ffd24a" /></label>
+     <label class="property-field"><span>Grain</span><input id="fx-grain" type="number" min="0" max="1" step="0.05" value="0.3" /></label>
+     <label class="property-field"><span>Gray</span><input id="fx-gray" type="number" min="0" max="1" step="0.1" value="0" /></label>
+     <label class="property-field"><span>Sepia</span><input id="fx-sepia" type="number" min="0" max="1" step="0.1" value="0" /></label>
+     <label class="property-field"><span>Bright</span><input id="fx-bright" type="number" min="0" max="3" step="0.1" value="1" /></label>
+     <label class="property-field"><span>Contrast</span><input id="fx-contrast" type="number" min="0" max="3" step="0.1" value="1" /></label>
+     <label class="property-field"><span>Satur.</span><input id="fx-sat" type="number" min="0" max="4" step="0.1" value="1" /></label>
+     <label class="property-field"><span>Hue</span><input id="fx-hue" type="number" min="-360" max="360" step="5" value="0" /></label></div>
+     <div class="property-row"><button type="button" class="ui-button" id="fx-glow-apply">Glow</button><button type="button" class="ui-button" id="fx-grain-apply">Grain</button><button type="button" class="ui-button" id="fx-adjust-apply">Colour adjust</button><button type="button" class="ui-button" id="fx-clear">Clear effects</button></div>`);
+  fx.addEventListener('click', (event) => {
+    const n = (sel) => Number(fx.querySelector(sel).value);
+    const id = event.target.id;
+    if (id === 'fx-glow-apply') store.setEffect('glow', { radius: n('#fx-glow-radius'), color: fx.querySelector('#fx-glow-color').value, opacity: 0.85 });
+    else if (id === 'fx-grain-apply') store.setEffect('grain', { amount: n('#fx-grain'), size: 1 });
+    else if (id === 'fx-adjust-apply') store.setEffect('adjust', { grayscale: n('#fx-gray'), sepia: n('#fx-sepia'), brightness: n('#fx-bright'), contrast: n('#fx-contrast'), saturate: n('#fx-sat'), hue: n('#fx-hue') });
+    else if (id === 'fx-clear') { for (const name of ['glow', 'grain', 'adjust']) store.setEffect(name, null); }
+    else return;
+    onChange();
+  });
+
   return { refreshRecolor: renderRecolor, section: (id, title, hint, body) => section(host, id, title, hint, body), esc };
 }

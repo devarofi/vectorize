@@ -2,14 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { filterCss, validEffects } from '../../src/core/effects.js';
 
-test('filterCss builds blur and drop shadow filters', () => {
+test('filterCss composes glow, adjustments and grain', () => {
   assert.equal(filterCss({}), '');
-  assert.equal(filterCss({ blur: 6 }), 'filter:blur(6px);');
-  assert.match(filterCss({ shadow: { dx: 4, dy: 8, blur: 10, color: '#ff0000', opacity: 0.5 } }), /drop-shadow\(4px 8px 10px rgba\(255,0,0,0.5\)\)/);
-  assert.match(filterCss({ blur: 2, shadow: { dx: 1, dy: 1, blur: 0 } }), /blur\(2px\) drop-shadow/);
+  const css = filterCss({ glow: { radius: 10, color: '#ffcc00', opacity: 0.8 }, adjust: { grayscale: 1, hue: 30 }, grain: { amount: 0.4 } });
+  assert.match(css, /drop-shadow\(0px 0px 10px rgba\(255,204,0,0\.8\)\)/);
+  assert.match(css, /grayscale\(1\)/);
+  assert.match(css, /hue-rotate\(30deg\)/);
+  assert.match(css, /url\("data:image\/svg\+xml;utf8,<svg/);
+  assert.doesNotMatch(css, /brightness/); // neutral values are omitted
 });
-test('validEffects rejects nonsense', () => {
-  assert.equal(validEffects({ blur: -1 }), false);
-  assert.equal(validEffects({ shadow: { dx: 'x' } }), false);
-  assert.equal(validEffects({ blur: 4, shadow: { dx: 1, dy: 2, blur: 3, color: '#000000', opacity: 1 } }), true);
+test('validEffects rejects out-of-range values', () => {
+  assert.equal(validEffects({ glow: { radius: 5, color: '#ffffff' }, adjust: { sepia: 0.5 }, grain: { amount: 0.2 } }), true);
+  assert.equal(validEffects({ glow: { radius: -1 } }), false);
+  assert.equal(validEffects({ adjust: { sepia: 2 } }), false);
+  assert.equal(validEffects({ adjust: { nope: 1 } }), false);
+  assert.equal(validEffects({ grain: { amount: 5 } }), false);
 });

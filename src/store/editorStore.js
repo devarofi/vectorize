@@ -390,7 +390,15 @@ export function movePathHandle(shapeId, index, handle, position, options) {
 }
 
 /** Patch the style of every selected shape (one undo step). */
-export const GROUP_STYLE_KEYS = new Set(['opacity', 'blendMode', 'isolateBlending', 'blur', 'shadow']);
+export const GROUP_STYLE_KEYS = new Set(['opacity', 'blendMode', 'isolateBlending', 'blur', 'shadow', 'glow', 'adjust', 'grain']);
+
+/** Apply (or with null remove) a live effect: 'glow' | 'adjust' | 'grain' | 'blur' | 'shadow'. */
+export function setEffect(name, value) {
+  if (!['glow', 'adjust', 'grain', 'blur', 'shadow'].includes(name)) return false;
+  if (!selection.peek().length) { statusText.value = 'Effects: select an object'; return false; }
+  patchSelectedStyle({ [name]: value ?? null });
+  return true;
+}
 
 export function patchSelectedStyle(patch) {
   setCurrentStyle(patch);
