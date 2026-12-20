@@ -39,3 +39,24 @@ test('effects: glow, colour adjust and grain apply, export and clear', async ({ 
   expect(await editor(page, 'return store.doc.peek().layers[0].shapes[0].style.glow ?? null;')).toBe(null);
   expect(errors).toEqual([]);
 });
+
+test('Split into Grid and Expand Appearance', async ({ page }) => {
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await open(page);
+  const a = await add(page, "model.createRect(100,100,300,200,{fill:'#4a90d9',stroke:null,strokeWidth:0})");
+  expect(await editor(page, 'store.select([arg]); return store.splitIntoGrid({rows:2, cols:3, rowGutter:10, colGutter:10});', a)).toBe(true);
+  const grid = await editor(page, 'const g = store.doc.peek().layers[0].shapes[0]; return [g.kind, g.children.length, g.children[0].geometry.width];');
+  expect(grid[0]).toBe('group'); expect(grid[1]).toBe(6);
+  expect(grid[2]).toBeCloseTo((300 - 20) / 3, 1);
+
+  const b = await add(page, "model.createRect(500,100,100,80,{fill:'#c33',stroke:'#000',strokeWidth:6,shadow:{dx:6,dy:6,blur:8,color:'#000000',opacity:0.5}})");
+  expect(await editor(page, 'store.select([arg]); return store.expandAppearanceSelected();', b)).toBe(true);
+  const out = await editor(page, `const g = store.doc.peek().layers[0].shapes.at(-1);
+    return [g.kind, g.children.length, g.children.map((c) => !!c.style.shadow), g.children.map((c) => c.style.blur ?? 0)];`);
+  expect(out[0]).toBe('group');
+  expect(out[1]).toBe(3); // shadow copy, fill, outlined stroke
+  expect(out[2].every((v) => v === false)).toBe(true);
+  expect(out[3][0]).toBeGreaterThan(0);
+  expect(await editor(page, 'return store.expandAppearanceSelected();')).toBe(false);
+  expect(errors).toEqual([]);
+});

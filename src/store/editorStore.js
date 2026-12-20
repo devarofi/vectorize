@@ -2886,6 +2886,99 @@ export function scatterAlongPath({ spacing = 24, size = 8, sizeJitter = 0.4, rot
   return true;
 }
 
+/** Split the selection's bounds into a grid of rectangles (Object > Path > Split into Grid). */
+export function splitIntoGrid({ rows = 2, cols = 2, rowGutter = 0, colGutter = 0 } = {}) {
+  const shapes = getSelectedShapes();
+  if (!shapes.length) { statusText.value = 'Split into Grid: select an object'; return false; }
+  const r = Math.max(1, Math.min(50, Math.round(rows))), c = Math.max(1, Math.min(50, Math.round(cols)));
+  const box = boundsOf(shapes);
+  const gw = Math.max(0, Number(colGutter) || 0), gh = Math.max(0, Number(rowGutter) || 0);
+  const cellW = (box.width - gw * (c - 1)) / c, cellH = (box.height - gh * (r - 1)) / r;
+  if (!(cellW > 0.5 && cellH > 0.5)) { statusText.value = 'Split into Grid: gutters are too large'; return false; }
+  const source = shapes[0];
+  const style = { ...source.style };
+  const cells = [];
+  for (let row = 0; row < r; row += 1) for (let col = 0; col < c; col += 1) {
+    const cell = createRect(box.x + col * (cellW + gw), box.y + row * (cellH + gh), cellW, cellH, { ...style });
+    cell.name = `Grid ${row + 1}-${col + 1}`;
+    cells.push(cell);
+  }
+  const groupId = nextId('group');
+  const ids = shapes.map((shape) => shape.id);
+  transact('Split into grid', (draft) => {
+    const first = findShape(draft, ids[0]);
+    if (!first) return;
+    const list = first.siblings, at = first.shapeIndex;
+    for (const id of ids) { const f = findShape(draft, id); if (f) { const i = f.siblings.indexOf(f.shape); if (i >= 0) f.siblings.splice(i, 1); } }
+    list.splice(Math.min(at, list.length), 0, { id: groupId, kind: 'group', name: 'Grid', visible: true, locked: false, children: cells });
+  });
+  selection.value = [groupId];
+  statusText.value = `Split into ${cells.length} cells`;
+  return true;
+}
+
+const EFFECT_KEYS = ['shadow', 'glow'];
+
+/**
+ * Expand Appearance: turn live appearance into plain objects. A stroke becomes an outlined shape next to the fill,
+ * and drop shadow / glow become separate blurred copies behind the artwork.
+ */
+export function expandAppearanceSelected() {
+  const expandLeaf = (leaf) => {
+    if (leaf.kind === 'group' || leaf.kind === 'text') return null;
+    const s = leaf.style || {};
+    const pieces = [];
+    const base = shapeToPath(leaf);
+    if (s.glow?.radius > 0 && base) {
+      const glow = createPath(base.points, { closed: base.closed }, { fill: s.glow.color || '#ffffff', stroke: null, strokeWidth: 0, opacity: s.glow.opacity ?? 0.8, blur: s.glow.radius / 1.5 });
+      glow.name = `${leaf.name || 'Shape'} glow`; pieces.push(glow);
+    }
+    if (s.shadow && (s.shadow.dx || s.shadow.dy || s.shadow.blur) && base) {
+      const shadow = createPath(base.points, { closed: base.closed }, { fill: s.shadow.color || '#000000', stroke: null, strokeWidth: 0, opacity: s.shadow.opacity ?? 0.5, blur: (s.shadow.blur || 0) / 2 });
+      translateShape(shadow, s.shadow.dx || 0, s.shadow.dy || 0);
+      shadow.name = `${leaf.name || 'Shape'} shadow`; pieces.push(shadow);
+    }
+    const main = structuredClone(leaf);
+    main.id = leaf.id;
+    for (const key of EFFECT_KEYS) delete main.style[key];
+    const hasStroke = s.stroke && s.strokeWidth > 0;
+    const hasFill = s.fill || s.fillGradient || s.fillPattern || s.fillImage;
+    if (hasStroke && hasFill && base) {
+      const fillOnly = createPath(base.points, { closed: base.closed }, { ...main.style, stroke: null, strokeWidth: 0 });
+      fillOnly.id = leaf.id; fillOnly.name = `${leaf.name || 'Shape'} fill`;
+      const asPath = createPath(base.points, { closed: base.closed }, { ...main.style, fill: null });
+      if (leaf.geometry?.widths) asPath.geometry.widths = leaf.geometry.widths;
+      const outlined = outlineStroke(asPath);
+      pieces.push(fillOnly);
+      if (outlined) pieces.push(outlined);
+    } else pieces.push(main);
+    return pieces.length === 1 && pieces[0] === main && !EFFECT_KEYS.some((key) => s[key]) ? null : pieces;
+  };
+  let changed = 0;
+  const wrap = (node, pieces) => (pieces.length === 1 ? pieces[0] : { id: nextId('group'), kind: 'group', name: `${node.name || 'Shape'} (expanded)`, visible: true, locked: false, children: pieces });
+  const expandChildren = (list) => {
+    for (let i = 0; i < list.length; i += 1) {
+      const node = list[i];
+      if (node.kind === 'group') { expandChildren(node.children); continue; }
+      const pieces = expandLeaf(node);
+      if (pieces) { list[i] = wrap(node, pieces); changed += 1; }
+    }
+  };
+  const ids = [...selection.peek()];
+  transact('Expand appearance', (draft) => {
+    for (const id of ids) {
+      const found = findShape(draft, id);
+      if (!found) continue;
+      if (found.shape.kind === 'group') { expandChildren(found.shape.children); continue; }
+      const pieces = expandLeaf(found.shape);
+      if (pieces) { found.siblings[found.shapeIndex] = wrap(found.shape, pieces); changed += 1; }
+    }
+  });
+  if (!changed) { statusText.value = 'Expand Appearance: nothing to expand'; return false; }
+  statusText.value = `Expanded appearance of ${changed} object${changed === 1 ? '' : 's'}`;
+  return true;
+}
+
 /** Convert the selected stroked paths into filled shapes (Object > Outline Stroke). */
 export function outlineSelectedStrokes() {
   const ids = selection.peek();
