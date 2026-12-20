@@ -758,21 +758,21 @@ test('SVG import and export preserve nested groups and cubic Bézier paths', asy
 });
 
 test('tool flyouts support keyboard navigation, selection and Escape dismissal', async ({ page }) => {
-  const trigger = page.getByRole('button', { name: 'More Selection tools' });
+  const trigger = page.getByRole('button', { name: 'More Pen tools' });
   await trigger.click();
-  const menu = page.getByRole('menu', { name: 'Selection tools' });
+  const menu = page.getByRole('menu', { name: 'Pen tools' });
   await expect(menu).toBeVisible();
-  const directSelect = menu.getByRole('menuitemradio', { name: 'Direct Selection Tool' });
-  await expect(directSelect).toHaveAttribute('aria-checked', 'false');
-  await expect(directSelect).toBeFocused();
+  const addAnchor = menu.getByRole('menuitemradio', { name: 'Add Anchor Point Tool' });
+  await expect(addAnchor).toHaveAttribute('aria-checked', 'false');
+  await expect(addAnchor).toBeFocused();
 
   await page.keyboard.press('ArrowDown');
-  await expect(menu.getByRole('menuitemradio', { name: 'Group Selection Tool' })).toBeFocused();
+  await expect(menu.getByRole('menuitemradio', { name: 'Delete Anchor Point Tool' })).toBeFocused();
   await page.keyboard.press('ArrowDown');
-  await expect(menu.getByRole('menuitemradio', { name: 'Magic Wand Tool' })).toBeFocused();
+  await expect(menu.getByRole('menuitemradio', { name: /^Anchor Point Tool/ })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(menu).toBeHidden();
-  await expect(page.locator('[data-tool="magicWand"]')).toHaveClass(/active/);
+  await expect(page.locator('.tool-family[data-family="pen"] [data-tool="anchor"]')).toHaveClass(/active/);
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
 
   await trigger.click();

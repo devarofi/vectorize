@@ -93,3 +93,15 @@ Remaining P0 work: image placement/embed model, ruler and guide interaction, gri
 - Tests remain intentionally deferred until feature implementation is complete; no test/build execution is claimed.
 
 - Swatches: added a persistent user palette in the Assets panel. Users can create named hex-colour swatches, apply them to the selected Fill/Stroke target or the current drawing style, and delete entries. Global colour propagation, swatch groups and external libraries remain outstanding.
+
+## Toolbar audit (Tools panel)
+
+| Area | Status | Notes |
+|---|---|---|
+| Slot order | ✅ | 27 slots in Illustrator's Advanced order (Selection, Direct Selection, Magic Wand, Lasso, Pen, Curvature, Type, Line, Shape, Paintbrush, Pencil, Eraser, Rotate, Scale, Width, Free Transform, Shape Builder, Perspective Grid, Mesh, Gradient, Eyedropper, Symbol Sprayer, Graph, Artboard, Slice, Hand, Zoom) |
+| Icons | ✅ | Original SVG pictograms in `src/ui/toolIcons.js` (no third-party artwork); Unicode glyph fallback |
+| Layout | ✅ | Single/double column toggle (auto double on short windows), corner triangles for grouped tools, flyouts with icon, name and shortcut |
+| Group interactions | ✅ | Click-and-hold / right-click flyout, remembered tool, Alt+click cycles the group, tear-off palettes |
+| Footer | ✅ | Fill/Stroke with swap and default corners, Color/Gradient/None, Draw Normal/Behind/Inside, Screen mode (F), Edit Toolbar |
+| Edit Toolbar | 🟡 | Show/hide slots with Basic/Advanced presets; drag-to-reorder and moving tools between slots not built |
+| Blend tool (W) | ❌ | Blend is available from Object ▸ Make blend only |

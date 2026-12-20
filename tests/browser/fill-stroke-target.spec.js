@@ -37,7 +37,7 @@ test.describe('fill and stroke colours', () => {
   test('the None button and None swatch clear the active target', async ({ page }) => {
     const id = await setup(page, "model.createRect(200,160,220,150,{fill:'#e2574c',stroke:'#1e3a8a',strokeWidth:6})");
     await page.locator('#footer-stroke').click({ position: { x: 12, y: 21 } });
-    await page.locator('.footer-none').click();
+    await page.locator('.footer-nofill').click();
     expect((await styleOf(page, id)).stroke).toBeNull();
     await page.locator('#footer-fill').click({ position: { x: 4, y: 4 } });
     await page.locator('.swatch[data-swatch="none"]').click();

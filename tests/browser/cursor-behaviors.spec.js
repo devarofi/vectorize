@@ -29,7 +29,7 @@ test('hover lights up the object under the pointer and clears when leaving', asy
   const [x, y] = await at(page, 300, 210);
   await page.mouse.move(x - 5, y - 5); await page.mouse.move(x, y);
   await expect(page.locator('.hover-path')).toHaveCount(1);
-  expect(await page.locator('svg').first().evaluate((el) => el.style.cursor)).toContain('svg');
+  expect(await page.locator('#editor-canvas').evaluate((el) => el.style.cursor)).toContain('svg');
   const [ox, oy] = await at(page, 700, 600);
   await page.mouse.move(ox, oy);
   await expect(page.locator('.hover-path')).toHaveCount(0);
@@ -48,7 +48,7 @@ test('Direct Selection labels anchors and paths; Pen shows add/delete cursors', 
   await expect(page.locator('.interaction-label')).toHaveText('path');
   await useTool(page, 'pen');
   await page.mouse.move(sx, sy + 20); await page.mouse.move(sx, sy);
-  const cursor = () => page.locator('svg').first().evaluate((el) => decodeURIComponent(el.style.cursor));
+  const cursor = () => page.locator('#editor-canvas').evaluate((el) => decodeURIComponent(el.style.cursor));
   expect(await cursor()).toContain("M20 19H26M23 16V22");
   await page.mouse.move(ax, ay + 20); await page.mouse.move(ax, ay);
   expect(await cursor()).toContain("M20 19H26'");
