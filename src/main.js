@@ -13,7 +13,8 @@ import { createDocument, createRect, createEllipse, createLine, createPath, crea
 import { nextId } from './core/id.js';
 import { parseSvgTransform, multiplyMatrix, applyMatrixToShape, IDENTITY_MATRIX } from './core/svgTransform.js';
 import { anchorMode } from './core/pathEditing.js';
-import { toolFamilies, findTool, currentToolOfFamily, toolFamilyOf } from './engine/toolCatalog.js';
+import { toolFamilies, findTool, currentToolOfFamily, toolFamilyOf, SECTION_STARTS, ADVANCED_ONLY } from './engine/toolCatalog.js';
+import { toolIconHtml } from './ui/toolIcons.js';
 import { buildContextualActions, selectionDescriptor } from './engine/contextualActions.js';
 import { escapeHtml } from './utils/html.js';
 
@@ -162,14 +163,14 @@ function currentToolButtonHtml(family, tool) {
   const shortcut = tool.shortcut && !planned ? `<small>${escapeHtml(tool.shortcut)}</small>` : '';
   const title = planned ? `${tool.label} — not implemented yet` : `${tool.label}${tool.shortcut ? ` (${tool.shortcut})` : ''}`;
   const data = planned ? 'data-feature-tool' : `data-tool="${tool.id}"`;
-  return `<button class="tool-button" type="button" ${data} data-family-current="${family.id}" data-tool-id="${tool.id}" ${planned ? 'disabled aria-disabled="true"' : ''} title="${escapeHtml(title)}" aria-label="${escapeHtml(tool.label)}"><span class="tool-glyph">${escapeHtml(tool.glyph)}</span>${shortcut}</button>`;
+  return `<button class="tool-button" type="button" ${data} data-family-current="${family.id}" data-tool-id="${tool.id}" ${planned ? 'disabled aria-disabled="true"' : ''} title="${escapeHtml(title)}" aria-label="${escapeHtml(tool.label)}"><span class="tool-glyph">${toolIconHtml(tool.id) || escapeHtml(tool.glyph)}</span>${shortcut}</button>`;
 }
 
 function flyoutItemHtml(tool, activeToolId) {
   if (tool.status !== 'ready') {
     return `<button type="button" class="tool-flyout-item planned" data-feature-tool data-flyout-item="${tool.id}" role="menuitem" aria-disabled="true" title="${escapeHtml(tool.label)} — not implemented yet"><span class="tool-flyout-glyph">${escapeHtml(tool.glyph)}</span><span>${escapeHtml(tool.label)}</span><span class="tool-flyout-note">planned</span></button>`;
   }
-  return `<button type="button" class="tool-flyout-item" data-tool="${tool.id}" data-flyout-item="${tool.id}" role="menuitemradio" aria-checked="${String(tool.id === activeToolId)}" title="${escapeHtml(tool.label)}${tool.shortcut ? ` (${escapeHtml(tool.shortcut)})` : ''}"><span class="tool-flyout-glyph">${escapeHtml(tool.glyph)}</span><span>${escapeHtml(tool.label)}</span><kbd>${escapeHtml(tool.shortcut)}</kbd></button>`;
+  return `<button type="button" class="tool-flyout-item" data-tool="${tool.id}" data-flyout-item="${tool.id}" role="menuitemradio" aria-checked="${String(tool.id === activeToolId)}" title="${escapeHtml(tool.label)}${tool.shortcut ? ` (${escapeHtml(tool.shortcut)})` : ''}"><span class="tool-flyout-glyph">${toolIconHtml(tool.id, 18) || escapeHtml(tool.glyph)}</span><span>${escapeHtml(tool.label)}</span><kbd>${escapeHtml(tool.shortcut)}</kbd></button>`;
 }
 
 function toolFamilyHtml(family) {
@@ -187,9 +188,11 @@ function toolFamilyHtml(family) {
 }
 
 function toolRailHtml() {
-  return toolFamilies.map((family, index) =>
-    `${index ? '<div class="tool-divider"></div>' : ''}${toolFamilyHtml(family)}`
+  const head = `<div class="tool-rail-head"><button type="button" class="toolbar-columns" id="toolbar-columns" title="Toggle single / double column toolbar" aria-label="Toggle single or double column toolbar" aria-pressed="false">«</button></div>`;
+  const list = toolFamilies.map((family, index) =>
+    `${index && SECTION_STARTS.has(family.id) ? '<div class="tool-divider"></div>' : ''}${toolFamilyHtml(family)}`
   ).join('');
+  return `${head}<div class="tool-list" id="tool-list">${list}</div>`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -274,6 +277,13 @@ const COMMAND_LIST = [
   ['make-pattern', 'Make Pattern'],
   ['reset-ruler-origin', 'Reset Ruler Origin'],
   ['pixel-preview', 'Pixel Preview'],
+  ['solid-fill', 'Fill: solid colour'],
+  ['gradient-fill', 'Fill: gradient'],
+  ['screen-mode', 'Cycle screen mode'],
+  ['draw-normal', 'Draw Normal'],
+  ['draw-behind', 'Draw Behind'],
+  ['cycle-draw-mode', 'Cycle drawing mode'],
+  ['toolbar-columns', 'Toggle toolbar columns'],
   ['color-mode-cmyk', 'Document colour mode: CMYK / RGB'],
   ['artboard-rulers', 'Rulers relative to artboard'],
   ['make-compound', 'Make compound path'],
@@ -375,12 +385,24 @@ function renderEditor() {
             <div class="color-swatch-button" role="group" aria-label="Fill and stroke">
               <button type="button" class="footer-swatch footer-fill" id="footer-fill" data-color-target="fill" title="Fill (X). Click to select, click again to edit"><span class="swatch-fill"></span></button>
               <button type="button" class="footer-swatch footer-stroke" id="footer-stroke" data-color-target="stroke" title="Stroke (X). Click to select, click again to edit"><span class="swatch-stroke"></span></button>
-              <button type="button" class="footer-none" data-action="none-fill" title="None (/)">⁄</button>
+              <button type="button" class="footer-corner footer-swap" data-action="swap-colors" title="Swap fill and stroke (Shift+X)" aria-label="Swap fill and stroke">⤨</button>
+              <button type="button" class="footer-corner footer-default" data-action="default-colors" title="Default fill and stroke (D)" aria-label="Default fill and stroke"><span class="default-fill"></span><span class="default-stroke"></span></button>
             </div>
-            <button type="button" class="tool-button tool-footer-button" data-action="default-colors" title="Default fill and stroke">↺</button>
-            <button type="button" class="tool-button tool-footer-button" data-action="swap-colors" title="Swap fill and stroke">⇄</button>
+            <div class="footer-row" role="group" aria-label="Fill type">
+              <button type="button" class="footer-mini" data-action="solid-fill" title="Color (,)" aria-label="Color"><span class="mini-solid"></span></button>
+              <button type="button" class="footer-mini" data-action="gradient-fill" title="Gradient (.)" aria-label="Gradient"><span class="mini-gradient"></span></button>
+              <button type="button" class="footer-mini footer-nofill" data-action="none-fill" title="None (/)" aria-label="None"><span class="mini-none"></span></button>
+            </div>
+            <div class="footer-row" role="group" aria-label="Drawing mode">
+              <button type="button" class="footer-mini" data-draw-mode="normal" title="Draw Normal (Shift+D cycles)" aria-label="Draw Normal" aria-pressed="true"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2.500" y="2.500" width="9" height="9"/><rect x="5.500" y="5.500" width="8" height="8" fill="currentColor" fill-opacity=".35"/></svg></button>
+              <button type="button" class="footer-mini" data-draw-mode="behind" title="Draw Behind" aria-label="Draw Behind" aria-pressed="false"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="5.500" y="5.500" width="8" height="8"/><rect x="2.500" y="2.500" width="9" height="9" fill="currentColor" fill-opacity=".35"/></svg></button>
+              <button type="button" class="footer-mini" data-draw-mode="inside" title="Draw Inside" aria-label="Draw Inside" aria-pressed="false"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2.500" y="2.500" width="11" height="11" stroke-dasharray="2 1.500"/><rect x="6" y="6" width="4" height="4" fill="currentColor" fill-opacity=".5"/></svg></button>
+            </div>
+            <button type="button" class="footer-mini footer-wide" id="screen-mode" data-action="screen-mode" title="Change screen mode (F)" aria-label="Change screen mode"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="1.500" y="3" width="13" height="10" rx="1"/><path d="M1.500 5.500h13"/></svg></button>
+            <button type="button" class="footer-mini footer-wide" id="edit-toolbar" title="Edit toolbar" aria-label="Edit toolbar" aria-haspopup="dialog" aria-expanded="false">···</button>
           </div>
-        </aside>        </aside>
+          <div class="toolbar-editor" id="toolbar-editor" role="dialog" aria-label="Edit toolbar" hidden></div>
+        </aside>
         <input id="open-document-input" type="file" accept=".json,.vectorize.json,application/json" hidden />
         <input id="open-svg-input" type="file" accept=".svg,image/svg+xml" hidden />
         <input id="place-image-input" type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/avif" hidden />
@@ -643,7 +665,7 @@ function renderEditor() {
       menu.innerHTML = family.tools
         .filter((tool) => tool.id !== currentId)
         .map((tool) => flyoutItemHtml(tool, store.activeTool.peek()))
-        .join('');
+        .join('') + `<button type="button" class="tool-tearoff-handle" data-tearoff="${family.id}" title="Tear off this tool group" aria-label="Tear off ${escapeHtml(family.label)} tools">⋮</button>`;
     };
 
     const close = (restoreFocus = false) => {
@@ -929,6 +951,28 @@ function renderEditor() {
       case 'clear-guides': store.clearGuides(); break;
       case 'view-outline': viewState.outline = !viewState.outline; applyViewState(); store.statusText.value = viewState.outline ? 'Outline view' : 'Preview view'; break;
       case 'color-mode-cmyk': { const mode = store.toggleColorMode(); viewState.proof = mode === 'cmyk'; applyViewState(); updatePanels?.(); break; }
+      case 'solid-fill': {
+        const leaf = firstLeaf(store.getSelectedShapes()[0]);
+        store.patchSelectedStyle({ fill: leaf?.style?.fill || leaf?.style?.fillGradient?.stops?.[0]?.color || '#4f8ef7', fillGradient: null });
+        break;
+      }
+      case 'gradient-fill': {
+        const leaf = firstLeaf(store.getSelectedShapes()[0]);
+        const base = leaf?.style?.fill || '#4f8ef7';
+        store.patchSelectedStyle({ fill: base, fillGradient: leaf?.style?.fillGradient || { type: 'linear', angle: 0, stops: [{ offset: 0, color: base, opacity: 1 }, { offset: 1, color: '#ffffff', opacity: 1 }] } });
+        break;
+      }
+      case 'draw-normal': store.setDrawMode('normal'); break;
+      case 'draw-behind': store.setDrawMode('behind'); break;
+      case 'cycle-draw-mode': store.setDrawMode({ normal: 'behind', behind: 'inside', inside: 'normal' }[store.currentDrawMode()]); break;
+      case 'screen-mode': {
+        const next = { normal: 'menu', menu: 'full', full: 'normal' }[document.body.dataset.screenMode || 'normal'];
+        document.body.dataset.screenMode = next;
+        store.statusText.value = { normal: 'Normal screen mode', menu: 'Full screen with menu bar', full: 'Full screen (Esc or F to exit)' }[next];
+        window.dispatchEvent(new Event('resize'));
+        break;
+      }
+      case 'toolbar-columns': document.querySelector('#toolbar-columns')?.click(); break;
       case 'pixel-preview': viewState.pixel = !viewState.pixel; applyViewState(); store.statusText.value = viewState.pixel ? 'Pixel preview (aliased, no anti-aliasing)' : 'Pixel preview off'; break;
       case 'soft-proof': viewState.proof = !viewState.proof; applyViewState(); store.statusText.value = viewState.proof ? 'CMYK soft proof (display only)' : 'Soft proof off'; break;
       case 'contrast-cycle': applyChromeContrast(nextChromeContrast()); break;
@@ -1235,9 +1279,139 @@ function renderEditor() {
   document.querySelector('.tool-rail').addEventListener('click', (event) => {
     const button = event.target.closest('[data-tool]');
     if (!button) return;
+    // Alt+click on a grouped tool cycles to the next tool of its group.
+    if (event.altKey && button.hasAttribute('data-family-current')) {
+      const family = toolFamilies.find((item) => item.id === button.dataset.familyCurrent);
+      const ready = family?.tools.filter((tool) => tool.status === 'ready') || [];
+      if (ready.length > 1) {
+        const index = ready.findIndex((tool) => tool.id === button.dataset.toolId);
+        const next = ready[(index + 1) % ready.length];
+        toolMemory[family.id] = next.id;
+        saveToolMemory(toolMemory);
+        store.setActiveTool(next.id);
+        syncFamilyTools();
+        scheduleRender();
+        return;
+      }
+    }
     store.setActiveTool(button.dataset.tool);
     syncFamilyTools();
     scheduleRender();
+  });
+
+  /* ---- Toolbar chrome: single/double column, Edit Toolbar, tear-off, screen mode ---- */
+  const TOOLBAR_KEY = 'vectorize.toolbar';
+  let toolbarPrefs = { columns: null, hidden: [] };
+  try { toolbarPrefs = { ...toolbarPrefs, ...JSON.parse(localStorage.getItem(TOOLBAR_KEY) || '{}') }; } catch { /* defaults */ }
+  const saveToolbarPrefs = () => { try { localStorage.setItem(TOOLBAR_KEY, JSON.stringify(toolbarPrefs)); } catch { /* private mode */ } };
+  const railElement = document.querySelector('.tool-rail');
+  const workspaceElement = document.querySelector('.workspace');
+  const columnsButton = document.querySelector('#toolbar-columns');
+  const applyToolbar = () => {
+    const double = toolbarPrefs.columns == null ? window.innerHeight < 1000 : toolbarPrefs.columns === 2;
+    railElement.classList.toggle('two-col', double);
+    workspaceElement.style.setProperty('--rail-w', double ? '92px' : '48px');
+    columnsButton.textContent = double ? '»' : '«';
+    columnsButton.setAttribute('aria-pressed', String(double));
+    const hidden = new Set(toolbarPrefs.hidden);
+    document.querySelectorAll('.tool-family').forEach((node) => { node.hidden = hidden.has(node.dataset.family); });
+  };
+  columnsButton.addEventListener('click', () => {
+    const double = railElement.classList.contains('two-col');
+    toolbarPrefs.columns = double ? 1 : 2;
+    saveToolbarPrefs(); applyToolbar(); scheduleRender();
+  });
+  applyToolbar();
+
+  const toolbarEditor = document.querySelector('#toolbar-editor');
+  const editButton = document.querySelector('#edit-toolbar');
+  const renderToolbarEditor = () => {
+    const hidden = new Set(toolbarPrefs.hidden);
+    toolbarEditor.innerHTML = `<div class="toolbar-editor-head"><strong>Toolbar</strong><span><button type="button" data-toolbar-preset="basic">Basic</button><button type="button" data-toolbar-preset="advanced">Advanced</button></span></div>
+      <div class="toolbar-editor-list">${toolFamilies.map((family) => `<label class="toolbar-editor-row"><input type="checkbox" data-toolbar-family="${family.id}" ${hidden.has(family.id) ? '' : 'checked'} /><span class="toolbar-editor-icon">${toolIconHtml(family.tools[0].id, 16)}</span><span>${escapeHtml(family.label)}</span><small>${family.tools.length > 1 ? family.tools.length : ''}</small></label>`).join('')}</div>
+      <p class="muted toolbar-editor-hint">Hidden tools keep their keyboard shortcuts.</p>`;
+  };
+  const closeToolbarEditor = () => { toolbarEditor.hidden = true; editButton.setAttribute('aria-expanded', 'false'); };
+  editButton.addEventListener('click', () => {
+    if (!toolbarEditor.hidden) { closeToolbarEditor(); return; }
+    renderToolbarEditor();
+    toolbarEditor.hidden = false;
+    editButton.setAttribute('aria-expanded', 'true');
+    const rect = railElement.getBoundingClientRect();
+    toolbarEditor.style.left = `${Math.round(rect.right + 8)}px`;
+    toolbarEditor.style.bottom = '12px';
+  });
+  toolbarEditor.addEventListener('change', (event) => {
+    const box = event.target.closest('[data-toolbar-family]');
+    if (!box) return;
+    const hidden = new Set(toolbarPrefs.hidden);
+    if (box.checked) hidden.delete(box.dataset.toolbarFamily); else hidden.add(box.dataset.toolbarFamily);
+    toolbarPrefs.hidden = [...hidden]; saveToolbarPrefs(); applyToolbar();
+  });
+  toolbarEditor.addEventListener('click', (event) => {
+    const preset = event.target.closest('[data-toolbar-preset]');
+    if (!preset) return;
+    toolbarPrefs.hidden = preset.dataset.toolbarPreset === 'basic' ? [...ADVANCED_ONLY] : [];
+    saveToolbarPrefs(); applyToolbar(); renderToolbarEditor();
+  });
+  addRenderListener(document, 'pointerdown', (event) => {
+    if (!toolbarEditor.hidden && !event.target.closest('#toolbar-editor, #edit-toolbar')) closeToolbarEditor();
+  });
+
+  // Footer: drawing modes.
+  document.querySelectorAll('[data-draw-mode]').forEach((button) => button.addEventListener('click', () => {
+    store.setDrawMode(button.dataset.drawMode); updatePanels(); scheduleRender();
+  }));
+
+  // Tear-off: drag a flyout's handle out to keep that tool group as a floating palette.
+  const tearOff = (familyId) => {
+    const family = toolFamilies.find((item) => item.id === familyId);
+    if (!family || document.querySelector(`.tool-tearoff[data-tearoff-family="${familyId}"]`)) return;
+    const palette = document.createElement('div');
+    palette.className = 'tool-tearoff';
+    palette.dataset.tearoffFamily = familyId;
+    palette.setAttribute('role', 'toolbar');
+    palette.setAttribute('aria-label', `${family.label} tools`);
+    palette.innerHTML = `<div class="tool-tearoff-head"><span>${escapeHtml(family.label)}</span><button type="button" class="tool-tearoff-close" aria-label="Close ${escapeHtml(family.label)} palette">×</button></div>${family.tools.filter((tool) => tool.status === 'ready').map((tool) => `<button type="button" class="tool-button tool-tearoff-tool" data-tool="${tool.id}" title="${escapeHtml(tool.label)}${tool.shortcut ? ` (${escapeHtml(tool.shortcut)})` : ''}" aria-label="${escapeHtml(tool.label)}"><span class="tool-glyph">${toolIconHtml(tool.id) || escapeHtml(tool.glyph)}</span></button>`).join('')}`;
+    const rail = railElement.getBoundingClientRect();
+    palette.style.left = `${Math.round(rail.right + 24 + document.querySelectorAll('.tool-tearoff').length * 14)}px`;
+    palette.style.top = `${Math.round(rail.top + 24 + document.querySelectorAll('.tool-tearoff').length * 14)}px`;
+    document.body.append(palette);
+    palette.addEventListener('click', (event) => {
+      if (event.target.closest('.tool-tearoff-close')) { palette.remove(); return; }
+      const toolButton = event.target.closest('[data-tool]');
+      if (!toolButton) return;
+      store.setActiveTool(toolButton.dataset.tool); syncFamilyTools(); updatePanels(); scheduleRender();
+    });
+    const head = palette.querySelector('.tool-tearoff-head');
+    head.addEventListener('pointerdown', (event) => {
+      if (event.target.closest('button')) return;
+      const startX = event.clientX - palette.offsetLeft, startY = event.clientY - palette.offsetTop;
+      const move = (e) => { palette.style.left = `${e.clientX - startX}px`; palette.style.top = `${e.clientY - startY}px`; };
+      const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+      window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+    });
+    updatePanels();
+  };
+  document.addEventListener('click', (event) => {
+    const handle = event.target.closest('[data-tearoff]');
+    if (!handle) return;
+    tearOff(handle.dataset.tearoff);
+    flyoutMenus.forEach((entry) => entry.close());
+  });
+
+  // Illustrator's drawing and screen-mode keys (not while typing).
+  addRenderListener(document, 'keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+    const key = event.key;
+    if (key === 'Escape' && document.body.dataset.screenMode === 'full') { runCommand('screen-mode'); return; }
+    const map = { x: 'x', X: 'swap-colors', d: 'default-colors', D: 'cycle-draw-mode', '/': 'none-fill', ',': 'solid-fill', '.': 'gradient-fill', f: 'screen-mode', F: 'screen-mode' };
+    const command = map[key];
+    if (!command) return;
+    event.preventDefault();
+    if (command === 'x') { colorTarget = colorTarget === 'fill' ? 'stroke' : 'fill'; syncColorTarget(); return; }
+    runCommand(command); scheduleRender();
   });
     document.querySelector('#undo').addEventListener('click', () => { store.undo(); scheduleRender(); });
   document.querySelector('#redo').addEventListener('click', () => { store.redo(); scheduleRender(); });
@@ -1948,6 +2122,8 @@ function updatePanels() {
     button.classList.toggle('active', active);
     if (button.hasAttribute('data-flyout-item')) button.setAttribute('aria-checked', String(active));
   });
+  const drawMode = store.currentDrawMode();
+  document.querySelectorAll('[data-draw-mode]').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.drawMode === drawMode)));
 }
 
 

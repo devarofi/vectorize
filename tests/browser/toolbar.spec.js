@@ -59,14 +59,16 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('compact toolbar keeps one current tool per family and lists every other tool in its flyout', async ({ page }) => {
-  await expect(page.locator('.tool-family')).toHaveCount(8);
-  for (const familyId of ['selection', 'path', 'type', 'shape', 'paint', 'transform', 'symbolGraph', 'navigation']) {
-    await expect(page.locator(`.tool-family[data-family="${familyId}"] [data-family-current]`)).toHaveCount(1);
-    await expect(page.locator(`.tool-family[data-family="${familyId}"] .tool-flyout-trigger`)).toHaveCount(1);
+  // Illustrator order: one slot per group, single-tool slots have no flyout.
+  const families = await page.evaluate(async () => (await import('/src/engine/toolCatalog.js')).toolFamilies);
+  await expect(page.locator('.tool-family')).toHaveCount(families.length);
+  expect(families.map((family) => family.id).slice(0, 8)).toEqual(['selection', 'directSelection', 'magicWand', 'lasso', 'pen', 'curvature', 'type', 'line']);
+  for (const family of families) {
+    await expect(page.locator(`.tool-family[data-family="${family.id}"] [data-family-current]`)).toHaveCount(1);
+    await expect(page.locator(`.tool-family[data-family="${family.id}"] .tool-flyout-trigger`)).toHaveCount(family.tools.length > 1 ? 1 : 0);
   }
   // Every flyout entry is enabled or disabled according to the catalog.
-  const families = await page.evaluate(async () => (await import('/src/engine/toolCatalog.js')).toolFamilies);
-  for (const family of families) {
+  for (const family of families.filter((item) => item.tools.length > 1)) {
     await page.locator(`.tool-family[data-family="${family.id}"] .tool-flyout-trigger`).click();
     const current = await page.locator(`.tool-family[data-family="${family.id}"] [data-family-current]`).getAttribute('data-tool-id');
     for (const tool of family.tools.filter((item) => item.id !== current)) {
@@ -113,8 +115,8 @@ test('flyout menus stay inside narrow viewports', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 700 });
   const viewport = page.viewportSize();
 
-  await page.getByRole('button', { name: 'More Transform tools' }).click();
-  const transformMenu = page.getByRole('menu', { name: 'Transform tools' });
+  await page.getByRole('button', { name: 'More Width tools' }).click();
+  const transformMenu = page.getByRole('menu', { name: 'Width tools' });
   await expect(transformMenu).toBeVisible();
   let box = await transformMenu.boundingBox();
   expect(box.x).toBeGreaterThanOrEqual(0);
@@ -123,8 +125,8 @@ test('flyout menus stay inside narrow viewports', async ({ page }) => {
   expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
   await page.keyboard.press('Escape');
 
-  await page.getByRole('button', { name: 'More Selection tools' }).click();
-  const selectionMenu = page.getByRole('menu', { name: 'Selection tools' });
+  await page.getByRole('button', { name: 'More Direct Selection tools' }).click();
+  const selectionMenu = page.getByRole('menu', { name: 'Direct Selection tools' });
   await expect(selectionMenu).toBeVisible();
   box = await selectionMenu.boundingBox();
   expect(box.x).toBeGreaterThanOrEqual(0);
@@ -137,13 +139,13 @@ test.describe('touch interaction', () => {
   test.use({ hasTouch: true });
 
   test('touch tap opens a family flyout and tapping outside dismisses it', async ({ page }) => {
-    const trigger = page.getByRole('button', { name: 'More Selection tools' });
+    const trigger = page.getByRole('button', { name: 'More Direct Selection tools' });
     await trigger.tap();
-    await expect(page.getByRole('menu', { name: 'Selection tools' })).toBeVisible();
+    await expect(page.getByRole('menu', { name: 'Direct Selection tools' })).toBeVisible();
     await expect(trigger).toHaveAttribute('aria-expanded', 'true');
     const canvas = await page.locator('#editor-canvas').boundingBox();
     await page.touchscreen.tap(canvas.x + canvas.width / 2, canvas.y + canvas.height / 2);
-    await expect(page.getByRole('menu', { name: 'Selection tools' })).toBeHidden();
+    await expect(page.getByRole('menu', { name: 'Direct Selection tools' })).toBeHidden();
     await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   });
 });
@@ -222,4 +224,37 @@ test('taskbar keyboard shortcuts duplicate and arrange the selection', async ({ 
   await page.keyboard.press('Control+Shift+]');
   await page.keyboard.press('Control+z');
   await expect(page.locator('#status-text')).toContainText('Undo: Bring to front');
+});
+
+test('Illustrator toolbar chrome: columns, Edit Toolbar, Alt+click cycling, draw modes, tear-off', async ({ page }) => {
+  // Columns toggle persists.
+  const rail = page.locator('.tool-rail');
+  const before = await rail.evaluate((node) => node.classList.contains('two-col'));
+  await page.locator('#toolbar-columns').click();
+  expect(await rail.evaluate((node) => node.classList.contains('two-col'))).toBe(!before);
+
+  // Edit Toolbar hides a slot, keeps its hotkey.
+  await page.locator('#edit-toolbar').click();
+  await page.locator('[data-toolbar-family="slice"]').uncheck();
+  await expect(page.locator('.tool-family[data-family="slice"]')).toBeHidden();
+  await page.locator('[data-toolbar-preset="advanced"]').click();
+  await expect(page.locator('.tool-family[data-family="slice"]')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // Alt+click cycles the group's tool (rect → roundRect).
+  const shape = page.locator('.tool-family[data-family="shape"] [data-family-current]');
+  await shape.click({ modifiers: ['Alt'] });
+  await expect(page.locator('.tool-family[data-family="shape"] [data-family-current]')).toHaveAttribute('data-tool', 'roundRect');
+
+  // Draw Behind sends new shapes to the bottom.
+  await page.locator('[data-draw-mode="behind"]').click();
+  expect(await page.evaluate(() => window.vectorizeEditor.store.currentDrawMode())).toBe('behind');
+  await page.locator('[data-draw-mode="normal"]').click();
+
+  // Tear-off creates a floating palette whose tools are selectable.
+  await page.locator('.tool-family[data-family="shape"] .tool-flyout-trigger').click();
+  await page.locator('[data-tearoff="shape"]').click();
+  await expect(page.locator('.tool-tearoff[data-tearoff-family="shape"]')).toBeVisible();
+  await page.locator('.tool-tearoff [data-tool="star"]').click();
+  expect(await page.evaluate(() => window.vectorizeEditor.store.activeTool.peek())).toBe('star');
 });

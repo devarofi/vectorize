@@ -18,7 +18,7 @@
 /** @type {ToolDefinition[]} */
 const tool = (id, label, glyph, shortcut = '', status = 'ready') => ({ id, label, glyph, shortcut, status });
 
-export const toolFamilies = [
+const legacyFamilies = [
   {
     id: 'selection',
     label: 'Selection',
@@ -151,6 +151,51 @@ export const toolFamilies = [
     ],
   },
 ];
+
+const flatTools = new Map(legacyFamilies.flatMap((family) => family.tools.map((entry) => [entry.id, entry])));
+
+/**
+ * Toolbar slots in the same top-to-bottom order as Illustrator's Advanced toolbar.
+ * Each slot is one rail button; the other tools of the slot live in its flyout.
+ * [slotId, label, toolIds]
+ */
+const LAYOUT = [
+  ['selection', 'Selection', ['select']],
+  ['directSelection', 'Direct Selection', ['directSelect', 'groupSelect']],
+  ['magicWand', 'Magic Wand', ['magicWand']],
+  ['lasso', 'Lasso', ['lasso']],
+  ['pen', 'Pen', ['pen', 'addAnchor', 'deleteAnchor', 'anchor', 'convertAnchor']],
+  ['curvature', 'Curvature', ['curvature']],
+  ['type', 'Type', ['type', 'areaType', 'typeOnPath', 'verticalType', 'touchType']],
+  ['line', 'Line Segment', ['line', 'arc', 'spiral', 'rectGrid', 'polarGrid']],
+  ['shape', 'Shape', ['rect', 'roundRect', 'ellipse', 'polygon', 'star', 'flare']],
+  ['paintbrush', 'Paintbrush', ['brush', 'blobBrush']],
+  ['pencil', 'Pencil', ['pencil', 'smooth', 'pathEraser', 'join']],
+  ['eraser', 'Eraser', ['eraser', 'scissors', 'knife']],
+  ['rotate', 'Rotate', ['rotate', 'reflect']],
+  ['scale', 'Scale', ['scale', 'shear', 'reshape']],
+  ['width', 'Width', ['width', 'warp', 'twirl', 'pucker', 'bloat', 'scallop', 'crystallize', 'wrinkle']],
+  ['freeTransform', 'Free Transform', ['freeTransform', 'puppet', 'envelopeMesh']],
+  ['shapeBuilder', 'Shape Builder', ['shapeBuilder', 'livePaintBucket', 'livePaintSelection']],
+  ['perspective', 'Perspective Grid', ['perspectiveGrid', 'perspectiveSelection']],
+  ['mesh', 'Mesh', ['mesh']],
+  ['gradient', 'Gradient', ['gradient']],
+  ['eyedropper', 'Eyedropper', ['eyedropper', 'measure']],
+  ['symbols', 'Symbol Sprayer', ['symbolSprayer', 'symbolShifter', 'symbolScruncher', 'symbolSizer', 'symbolSpinner', 'symbolStainer', 'symbolScreener', 'symbolStyler']],
+  ['graph', 'Graph', ['columnGraph', 'stackedColumnGraph', 'barGraph', 'stackedBarGraph', 'lineGraph', 'areaGraph', 'scatterGraph', 'pieGraph', 'radarGraph']],
+  ['artboard', 'Artboard', ['artboard']],
+  ['slice', 'Slice', ['slice', 'sliceSelection']],
+  ['hand', 'Hand', ['hand']],
+  ['zoom', 'Zoom', ['zoom']],
+];
+
+export const toolFamilies = LAYOUT.map(([id, label, ids]) => ({ id, label, tools: ids.map((toolId) => flatTools.get(toolId)).filter(Boolean) }));
+
+/** Thin separators between logical blocks of the rail (family ids that start a new block). */
+export const SECTION_STARTS = new Set(['pen', 'eraser', 'mesh', 'hand']);
+
+/** Illustrator's reduced "Basic" toolbar: everything except these slots. */
+export const ADVANCED_ONLY = new Set(['perspective', 'mesh', 'symbols', 'graph', 'slice']);
 
 const toolIndex = new Map(toolFamilies.flatMap((family) => family.tools.map((entry) => [entry.id, { entry, family }])));
 

@@ -24,8 +24,7 @@ test('Curvature tool bends a selected path anchor with realtime preview', async 
   await page.waitForTimeout(120);
 
   // Curvature lives in the Path family flyout.
-  await page.locator('.tool-family[data-family="path"] [data-family-trigger]').click();
-  await page.locator('[data-flyout-item="curvature"]').click();
+  await page.locator('.tool-family[data-family="curvature"] [data-tool="curvature"]').click();
   await page.waitForTimeout(120);
 
   const t = await page.evaluate(() => {

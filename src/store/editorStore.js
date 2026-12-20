@@ -242,6 +242,18 @@ export function transact(label, mutate) {
 }
 
 /** Add a shape to a layer (default: top-most visible layer). */
+/** Draw Behind: new objects go to the bottom of the active layer instead of the top. */
+export const drawBehind = stateOf(false);
+export function setDrawMode(mode) {
+  if (mode === 'behind') { drawInsideTarget.value = null; drawBehind.value = true; statusText.value = 'Draw Behind'; return 'behind'; }
+  drawBehind.value = false;
+  if (mode === 'inside') { if (!drawInsideTarget.peek()) toggleDrawInside(); return drawInsideTarget.peek() ? 'inside' : 'normal'; }
+  if (drawInsideTarget.peek()) toggleDrawInside();
+  statusText.value = 'Draw Normal';
+  return 'normal';
+}
+export function currentDrawMode() { return drawInsideTarget.peek() ? 'inside' : drawBehind.peek() ? 'behind' : 'normal'; }
+
 export function addShape(shape, layerId = null) {
   if (drawInsideTarget.peek() && addShapeInside(shape)) return;
   transact(`Add ${shape.name}`, (draft) => {
@@ -249,7 +261,7 @@ export function addShape(shape, layerId = null) {
     const layer = (requested && draft.layers.find((l) => l.id === requested && l.visible && !l.template)) ||
       [...draft.layers].reverse().find((l) => l.visible && !l.template);
     if (!layer) return;
-    layer.shapes.push(shape);
+    if (drawBehind.peek()) layer.shapes.unshift(shape); else layer.shapes.push(shape);
   });
   // A newly created object becomes the sole selection. Keeping older
   // objects selected made consecutive creations look like a multi-select,
@@ -268,7 +280,8 @@ export function addShapes(shapes, layerId = null) {
     const layer = (requested && draft.layers.find((item) => item.id === requested && item.visible && !item.template)) ||
       [...draft.layers].reverse().find((item) => item.visible && !item.template);
     if (!layer) return;
-    for (const shape of shapes) layer.shapes.push(cloneDocument(shape));
+    if (drawBehind.peek()) layer.shapes.unshift(...shapes.map((shape) => cloneDocument(shape)));
+    else for (const shape of shapes) layer.shapes.push(cloneDocument(shape));
   });
   selection.value = ids;
 }

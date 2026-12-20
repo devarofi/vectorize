@@ -74,8 +74,8 @@ test('every catalog shortcut selects its tool', async ({ page }) => {
 
 test('the longest flyout can reach its last tool', async ({ page }) => {
   await open(page);
-  await page.locator('.tool-family[data-family="symbolGraph"] .tool-flyout-trigger').click();
+  await page.locator('.tool-family[data-family="symbols"] .tool-flyout-trigger').click();
   await page.screenshot({ path: 'test-results/flyout.png' });
-  await page.locator('[data-flyout-item="artboard"]').click();
-  expect(await editor(page, 'return store.activeTool.peek();')).toBe('artboard');
+  await page.locator('[data-flyout-item="symbolStyler"]').click();
+  expect(await editor(page, 'return store.activeTool.peek();')).toBe('symbolStyler');
 });
