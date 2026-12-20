@@ -26,6 +26,7 @@ export function summarizeSelection(shapes = []) {
     hasPath: shapes.some(isPathLike),
     hasOpenPath: shapes.some((s) => s.kind === 'path' && !s.geometry?.closed),
     hasEnvelope: shapes.some((s) => Boolean(s.envelope)),
+    hasBlend: shapes.some((s) => s.kind === 'group' && /^Blend/.test(s.name || '') && (s.children || []).some((c) => /^Blend step /.test(c.name || ''))),
     pathCount: shapes.filter(isPathLike).length,
     isGroupSingle: shapes.length === 1 && shapes[0].kind === 'group',
   };
@@ -123,7 +124,8 @@ function objectItems(ctx) {
   return [
     ...when(ctx.isolated, cmd('Exit Isolation Mode', 'exit-isolation'), sep),
     ...historyItems(ctx), sep,
-    ...when(s.isGroupSingle, cmd('Isolate Selected Group', 'isolate')),
+    ...when(s.isGroupSingle && !s.hasClip, cmd('Isolate Selected Group', 'isolate')),
+    ...when(s.isGroupSingle && s.hasClip, cmd('Edit Contents (Isolate)', 'isolate')),
     ...when(many, cmd('Group', 'group', { shortcut: 'Ctrl+G' })),
     ...when(s.hasGroup || s.hasClip || s.hasOpacityMask, cmd('Ungroup', 'ungroup', { shortcut: 'Ctrl+Shift+G' })),
     ...when(many && s.pathCount >= 2, cmd('Make Compound Path', 'make-compound', { shortcut: 'Ctrl+8' })),
@@ -132,11 +134,17 @@ function objectItems(ctx) {
     ...when(s.hasClip, cmd('Release Clipping Mask', 'release-clipping', { shortcut: 'Ctrl+Alt+7' })),
     ...when(s.hasOpacityMask, cmd('Invert Opacity Mask', 'invert-opacity-mask')),
     ...when(many && paths, cmd('Make Blend', 'make-blend', { shortcut: 'Ctrl+Alt+B' })),
+    ...when(s.hasBlend, cmd('Release Blend', 'release-blend')),
+    ...when(paths && !s.hasEnvelope, {
+      label: 'Make Envelope',
+      items: ['Arc', 'Arch', 'Bulge', 'Wave', 'Flag', 'Twist', 'Squeeze'].map((name) => cmd(name, `envelope-${name.toLowerCase()}`)),
+    }),
     ...when(s.hasEnvelope, cmd('Release Envelope', 'release-envelope'), cmd('Expand Envelope', 'expand-envelope')),
     sep,
     {
       label: 'Transform',
       items: [
+        cmd('Move…', 'move-by', { shortcut: 'Ctrl+Shift+M' }),
         cmd('Rotate 90°', 'rotate-90'),
         cmd('Flip Horizontal', 'flip-horizontal'),
         cmd('Flip Vertical', 'flip-vertical'), sep,
@@ -189,7 +197,8 @@ function objectItems(ctx) {
       label: 'Effect',
       items: [
         cmd('Expand Appearance', 'expand-appearance'),
-        cmd('Make Pattern', 'make-pattern'), sep,
+        cmd('Make Pattern', 'make-pattern'),
+        cmd('Recolor Artwork…', 'panel-assets'), sep,
         cmd('Add Shading', 'shade'), cmd('Add Fur', 'add-fur'), cmd('Roughen', 'roughen'),
         ...when(paths, cmd('Scatter along Path', 'scatter-path')),
       ],

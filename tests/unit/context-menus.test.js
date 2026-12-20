@@ -67,3 +67,14 @@ test('layer menu disables deleting the last layer', () => {
 test('an object menu without a selection falls back to the canvas menu', () => {
   assert.ok(labels(buildContextMenu({ target: 'object' })).includes('Select All'));
 });
+
+test('blend groups offer Release Blend; paths offer Make Envelope presets; Move… is under Transform', () => {
+  const blend = { kind: 'group', id: 'b', name: 'Blend', children: [{ kind: 'path', name: 'Blend step 1' }] };
+  const menu = buildContextMenu({ target: 'object', selection: summarizeSelection([blend]) });
+  assert.ok(labels(menu).includes('Release Blend'));
+  const path = buildContextMenu({ target: 'object', selection: summarizeSelection([rect]) });
+  assert.equal(find(path, 'Make Envelope').items.length, 7);
+  assert.equal(find(find(path, 'Transform').items, 'Move…').command, 'move-by');
+  const clip = buildContextMenu({ target: 'object', selection: summarizeSelection([{ ...group, clip: true }]) });
+  assert.ok(labels(clip).includes('Edit Contents (Isolate)'));
+});

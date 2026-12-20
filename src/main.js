@@ -279,6 +279,8 @@ const COMMAND_LIST = [
   ['make-pattern', 'Make Pattern'],
   ['reset-ruler-origin', 'Reset Ruler Origin'],
   ['pixel-preview', 'Pixel Preview'],
+  ['release-blend', 'Release Blend'],
+  ['move-by', 'Move by offset…'],
   ['solid-fill', 'Fill: solid colour'],
   ['gradient-fill', 'Fill: gradient'],
   ['screen-mode', 'Cycle screen mode'],
@@ -1062,6 +1064,14 @@ function renderEditor() {
         break;
       }
       case 'toolbar-columns': document.querySelector('#toolbar-columns')?.click(); break;
+      case 'release-blend': store.releaseBlendSelected(); break;
+      case 'move-by': {
+        const answer = prompt('Move by (horizontal, vertical) in px', '10, 0');
+        if (answer) { const [dx, dy] = answer.split(/[ ,]+/).map(Number); if (Number.isFinite(dx)) store.moveSelectedBy(dx, Number.isFinite(dy) ? dy : 0); }
+        break;
+      }
+      case 'envelope-arc': case 'envelope-arch': case 'envelope-bulge': case 'envelope-wave': case 'envelope-flag': case 'envelope-twist': case 'envelope-squeeze':
+        store.envelopeDistortSelected(command.slice(9), 0.5); break;
       case 'pixel-preview': viewState.pixel = !viewState.pixel; applyViewState(); store.statusText.value = viewState.pixel ? 'Pixel preview (aliased, no anti-aliasing)' : 'Pixel preview off'; break;
       case 'soft-proof': viewState.proof = !viewState.proof; applyViewState(); store.statusText.value = viewState.proof ? 'CMYK soft proof (display only)' : 'Soft proof off'; break;
       case 'contrast-cycle': applyChromeContrast(nextChromeContrast()); break;

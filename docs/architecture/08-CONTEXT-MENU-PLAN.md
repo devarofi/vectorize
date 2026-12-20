@@ -84,7 +84,7 @@ Release Compound Path       Ctrl+Alt+8          a compound path is selected
 Make Clipping Mask          Ctrl+7              ≥ 2 objects
 Release Clipping Mask       Ctrl+Alt+7          a clipping group is selected
 Make Opacity Mask / Release / Invert            by selection
-Make Blend                                       ≥ 2 paths (Release Blend is not implemented yet)
+Make Blend                                       ≥ 2 paths (Release Blend removes the generated steps)
 Release Envelope / Expand Envelope               an envelope-distorted object (Make Envelope lives in the Distort panel)
 ──────────
 Transform ▸   Move… (Shift+Ctrl+M) · Rotate 90° · Flip Horizontal · Flip Vertical · Transform Each… · Transform Again (Ctrl+D)
@@ -152,7 +152,7 @@ The deleted layer is never the last layer (item disabled).
 Right-click on an object row in the Layers panel selects it and shows the Object menu (Section 6).
 
 ## 10. Implementation status
-Sections 1–9 are implemented. Items listed as 'not implemented' above are left out of the menu rather than shown disabled, except Create Outlines for text (shown disabled).
+Sections 1–9 are implemented, including Release Blend, Make Envelope presets, Transform ▸ Move… (prompt), Edit Contents for clipping groups and Recolor Artwork… (opens the Assets panel). Items listed as 'not implemented' above are left out of the menu rather than shown disabled, except Create Outlines for text (shown disabled).
 
 ## 11. Out of scope (documented gaps)
 Recent-fonts / Type context items, Perspective Grid items, "Collect for Export", cloud Libraries, "Place and link", Recolor Artwork submenu contents (opens the panel instead), live-effects editing items.

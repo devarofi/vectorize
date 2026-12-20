@@ -3475,6 +3475,33 @@ export function makeBlend(steps = 5) {
   return true;
 }
 
+/** A group produced by Make Blend: first shape, "Blend step N" shapes, last shape. */
+export const isBlendGroup = (shape) => shape?.kind === 'group' && /^Blend/.test(shape.name || '') && (shape.children || []).some((child) => /^Blend step /.test(child.name || ''));
+
+/** Release Blend: drop the generated steps and leave the two original shapes in place. */
+export function releaseBlendSelected() {
+  const groups = getSelectedShapes().filter(isBlendGroup);
+  if (!groups.length) { statusText.value = 'Release Blend: select a blend'; return false; }
+  const released = [];
+  transact('Release blend', (draft) => {
+    for (const group of groups) {
+      const found = findShape(draft, group.id);
+      if (!found) continue;
+      const keep = found.shape.children.filter((child) => !/^Blend step /.test(child.name || ''));
+      found.siblings.splice(found.shapeIndex, 1, ...keep);
+      released.push(...keep.map((child) => child.id));
+    }
+  });
+  selection.value = released;
+  statusText.value = 'Blend released';
+  return true;
+}
+
+/** Move the selection by an exact offset (Transform ▸ Move…). */
+export function moveSelectedBy(dx, dy) {
+  return nudgeSelected(dx, dy);
+}
+
 /**
  * Gradient shade: a multiply-blended copy of each selected shape filled with a
  * transparent-to-dark linear gradient. Gives broad volume (a lit side and a
