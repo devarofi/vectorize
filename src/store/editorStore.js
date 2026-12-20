@@ -1587,7 +1587,15 @@ export function setKeyObject(shapeId) {
 }
 
 /** Replace the active document after validating a JSON import payload. */
-export function replaceDocument(nextDocument) {
+/** Per-tab undo history: snapshot the stacks so a tab can park them while another is active. */
+export function takeHistory() { return { undo: [...history.undoStack], redo: [...history.redoStack] }; }
+export function restoreHistory(saved) {
+  history.undoStack.length = 0; history.redoStack.length = 0;
+  if (saved) { history.undoStack.push(...saved.undo); history.redoStack.push(...saved.redo); }
+  historyRevision.value += 1;
+}
+
+export function replaceDocument(nextDocument, { history: parked } = {}) {
   if (!nextDocument || !Array.isArray(nextDocument.layers) ||
       !Number.isFinite(nextDocument.width) || !Number.isFinite(nextDocument.height)) {
     throw new TypeError('Invalid Vectorize document');
@@ -1599,6 +1607,7 @@ export function replaceDocument(nextDocument) {
     rotationPreview.value = null;
     pathEditPreview.value = null;
     history.clear();
+    if (parked) { history.undoStack.push(...parked.undo); history.redoStack.push(...parked.redo); }
     historyRevision.value += 1;
     resetView();
     statusText.value = 'Document opened';

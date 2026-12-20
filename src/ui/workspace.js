@@ -209,8 +209,9 @@ export function mountWorkspace({ store, svg, section, tabsHost, onChange, comman
   const switchTo = (index) => {
     if (index === active || !tabs[index]) return;
     tabs[active].doc = store.doc.peek();
+    tabs[active].history = store.takeHistory();
     active = index;
-    store.replaceDocument(tabs[index].doc);
+    store.replaceDocument(tabs[index].doc, { history: tabs[index].history });
     onChange();
   };
   tabsHost?.addEventListener('click', (event) => {
@@ -218,6 +219,7 @@ export function mountWorkspace({ store, svg, section, tabsHost, onChange, comman
     const close = event.target.closest('[data-tab-close]');
     if (event.target.closest('#open-doc-new')) {
       tabs[active].doc = store.doc.peek();
+      tabs[active].history = store.takeHistory();
       store.newDocument();
       tabs.push({ id: nextTab++, name: store.doc.peek().name || 'Untitled', doc: null });
       active = tabs.length - 1;
@@ -226,7 +228,7 @@ export function mountWorkspace({ store, svg, section, tabsHost, onChange, comman
       const i = Number(close.dataset.tabClose);
       const wasActive = i === active;
       tabs.splice(i, 1);
-      if (wasActive) { active = Math.min(i, tabs.length - 1); store.replaceDocument(tabs[active].doc || store.doc.peek()); }
+      if (wasActive) { active = Math.min(i, tabs.length - 1); store.replaceDocument(tabs[active].doc || store.doc.peek(), { history: tabs[active].history }); }
       else if (i < active) active -= 1;
       onChange();
     } else if (sel) switchTo(Number(sel.dataset.tabSelect));

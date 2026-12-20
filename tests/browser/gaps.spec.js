@@ -132,3 +132,13 @@ test('text styles save and apply character and paragraph formatting', async ({ p
   const g = await editor(page, 'const s = store.doc.peek().layers[0].shapes.find((x) => x.id === arg); return { ...s.geometry, fill: s.style.fill }', b);
   expect(g).toMatchObject({ fontSize: 30, fontWeight: 700, letterSpacing: 2, anchor: 'middle', fill: '#aa0000', text: 'Two' });
 });
+
+test('each document tab keeps its own undo history', async ({ page }) => {
+  await open(page);
+  await add(page, "model.createRect(10,10,40,40,{fill:'#c33'})");
+  expect(await editor(page, 'return store.canUndo.peek()')).toBe(true);
+  await page.locator('#open-doc-new').click();
+  expect(await editor(page, 'return store.canUndo.peek()')).toBe(false);
+  await page.locator('#open-docs .open-doc-name').first().click();
+  expect(await editor(page, 'return store.canUndo.peek()')).toBe(true);
+});
