@@ -3317,6 +3317,50 @@ export function setPatternFill(spec) {
   return true;
 }
 
+/**
+ * Make Pattern: turn the selected artwork into a tile and fill every other
+ * (or a new rectangle beside the art) with it. The artwork's bounds define the tile.
+ */
+export function makePatternFromSelection({ padding = 0, apply = 'new' } = {}) {
+  const nodes = selectedNodes();
+  if (!nodes.length) { statusText.value = 'Make Pattern: select artwork first'; return false; }
+  const box = boundsOf(nodes);
+  if (!box || box.width < 1 || box.height < 1) return false;
+  const pad = Math.max(0, Number(padding) || 0);
+  const strip = (node) => {
+    if (node.style?.fillPattern?.type === 'tile') { node.style = { ...node.style }; delete node.style.fillPattern; }
+    node.children?.forEach(strip);
+    return node;
+  };
+  const shapes = nodes.map((node) => {
+    const copy = strip(reId(structuredClone(node)));
+    translateShape(copy, -box.x + pad, -box.y + pad);
+    copy.visible = true; copy.locked = false;
+    return copy;
+  });
+  const tile = { type: 'tile', width: Math.round((box.width + pad * 2) * 100) / 100, height: Math.round((box.height + pad * 2) * 100) / 100, shapes, angle: 0 };
+  const ids = selection.peek();
+  if (apply === 'new') {
+    const rect = createRect(box.x + box.width + 40, box.y, box.width * 3, box.height * 3, { ...DEFAULT_STYLE, stroke: '#1f2937', strokeWidth: 1, fill: '#ffffff' });
+    rect.style.fillPattern = tile;
+    rect.name = 'Pattern swatch';
+    transact('Make pattern', (draft) => {
+      const found = findShape(draft, ids[0]);
+      (found?.siblings || draft.layers[0].shapes).push(rect);
+    });
+    select([rect.id]);
+  } else {
+    transact('Make pattern', (draft) => {
+      for (const id of ids) {
+        const found = findShape(draft, id);
+        if (found && found.shape.kind !== 'group') found.shape.style = { ...found.shape.style, fillPattern: tile };
+      }
+    });
+  }
+  statusText.value = 'Pattern created';
+  return true;
+}
+
 /* ------------------------------------------------------------------ */
 /* Rulers and guides                                                    */
 /* ------------------------------------------------------------------ */

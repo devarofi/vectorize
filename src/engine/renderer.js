@@ -13,6 +13,7 @@
 
 import { viewTransform } from '../core/viewport.js';
 import { patternAttrs, patternInner } from '../core/patterns.js';
+import '../core/svgExport.js';
 import { artboardsOf, findShape, shapeBounds } from '../core/document.js';
 import { renderableShape, shapeToPath } from '../core/freeform.js';
 import { handleVisibleSet } from '../core/pathEditing.js';

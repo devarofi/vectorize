@@ -547,6 +547,12 @@ export function validateDocument(value) {
         image.href.length > 25_000_000 || !finite(image.width) || !finite(image.height) || image.width <= 0 || image.height <= 0 ||
         !['cover', 'contain', 'stretch'].includes(image.fit || 'cover'))) throw new TypeError('Invalid image fill');
     if (style.fillPattern != null && !validPattern(style.fillPattern)) throw new TypeError('Invalid pattern fill');
+    if (style.fillPattern?.type === 'tile') {
+      const tile = style.fillPattern;
+      const nested = (list) => list.some((n) => n?.style?.fillPattern?.type === 'tile' || (n?.children && nested(n.children)));
+      if (nested(tile.shapes)) throw new TypeError('Nested tile patterns are not supported');
+      validateDocument({ id: 'tile', name: 'tile', width: tile.width, height: tile.height, layers: [{ id: 'tile-layer', name: 'Tile', visible: true, shapes: tile.shapes }] });
+    }
     const g = node.geometry;
     if (gradient != null && [gradient.from, gradient.to].some((p) => p != null && (!finite(p.x) || !finite(p.y)))) throw new TypeError('Invalid gradient appearance');
     if (g.widths != null && (!Array.isArray(g.widths) || g.widths.some((s) => !s || !finite(s.t) || !finite(s.width) || s.width < 0))) throw new TypeError('Invalid stroke width profile');

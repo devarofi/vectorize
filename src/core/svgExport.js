@@ -7,7 +7,7 @@
  * compound paths serialize with the export-wide even-odd fill rule.
  */
 
-import { patternMarkup } from './patterns.js';
+import { patternMarkup, setTileRenderer } from './patterns.js';
 import { renderableShape } from './freeform.js';
 import { arrowheadsOf, arrowMarkerMarkup } from './arrowheads.js';
 import { escapeHtml } from '../utils/html.js';
@@ -144,3 +144,9 @@ export function exportSvg(doc, frame = doc.artboards?.[0] || { x: 0, y: 0, width
   const nodes = doc.layers.filter((layer) => layer.visible).flatMap((layer) => layer.shapes).map(renderNode).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${frame.width}" height="${frame.height}" viewBox="${frame.x} ${frame.y} ${frame.width} ${frame.height}"><defs>${defs}${imageDefs}${patternDefs}</defs>${nodes}</svg>`;
 }
+
+/** Serialize a custom tile's artwork (tile-local coordinates) as inner <pattern> markup. */
+setTileRenderer((tile) => {
+  const tileDoc = { width: tile.width, height: tile.height, layers: [{ id: 'tile-layer', name: 'Tile', visible: true, locked: false, shapes: tile.shapes }] };
+  return exportSvg(tileDoc, { x: 0, y: 0, width: tile.width, height: tile.height }).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
+});

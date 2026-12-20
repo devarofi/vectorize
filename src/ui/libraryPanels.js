@@ -108,7 +108,7 @@ export function mountLibraryPanels({ store, host, onChange }) {
      <label class="property-field"><span>Weight</span><input id="pattern-weight" type="number" min="0.05" max="1" step="0.05" value="0.3" /></label>
      <label class="property-field"><span>Ink</span><input id="pattern-color" type="color" value="#1f2937" /></label>
      <label class="property-field"><span>Paper</span><input id="pattern-bg" type="color" value="#ffffff" /></label></div>
-     <div class="property-row"><button type="button" class="ui-button" id="pattern-remove">Remove pattern</button></div>`);
+     <div class="property-row"><button type="button" class="ui-button" id="pattern-make">Make pattern from selection</button><button type="button" class="ui-button" id="pattern-remove">Remove pattern</button></div>`);
   pt.addEventListener('click', (event) => {
     const preset = event.target.closest('[data-pattern]');
     if (preset) {
@@ -116,6 +116,7 @@ export function mountLibraryPanels({ store, host, onChange }) {
         thickness: Number(pt.querySelector('#pattern-weight').value), color: pt.querySelector('#pattern-color').value, background: pt.querySelector('#pattern-bg').value });
       onChange();
     }
+    if (event.target.id === 'pattern-make') { store.makePatternFromSelection(); onChange(); return; }
     if (event.target.id === 'pattern-remove') { store.setPatternFill(null); onChange(); }
   });
 

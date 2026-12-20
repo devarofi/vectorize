@@ -60,3 +60,15 @@ test('Split into Grid and Expand Appearance', async ({ page }) => {
   expect(await editor(page, 'return store.expandAppearanceSelected();')).toBe(false);
   expect(errors).toEqual([]);
 });
+
+test('Make Pattern turns artwork into a tiled fill and exports it', async ({ page }) => {
+  await open(page);
+  const id = await add(page, 'model.createEllipse({ x: 100, y: 100, width: 20, height: 20 }, { fill: "#ef4444" })');
+  await editor(page, 'store.select([arg]); return store.makePatternFromSelection({ padding: 5 });', id);
+  const info = await editor(page, `
+    const shape = store.doc.peek().layers[0].shapes.find((s) => s.style?.fillPattern?.type === 'tile');
+    return { tile: shape.style.fillPattern, svg: (await import("/src/core/svgExport.js")).exportSvg(store.doc.peek()) };`);
+  expect(info.tile.width).toBe(30);
+  expect(info.svg).toContain('<pattern');
+  expect(info.svg).toContain('#ef4444');
+});
