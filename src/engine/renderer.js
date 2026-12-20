@@ -44,6 +44,13 @@ function el(tag, attrs = {}) {
   return node;
 }
 
+/** The live path-edit preview that applies to one shape (primary or from a multi-path edit). */
+function pathPreviewFor(preview, id) {
+  if (!preview) return null;
+  if (preview.shapeId === id) return preview;
+  return preview.others?.find((entry) => entry.shapeId === id) || null;
+}
+
 export class SvgRenderer {
   /**
    * @param {{ svg: SVGSVGElement, store: Object }} opts
@@ -434,9 +441,10 @@ export class SvgRenderer {
 
   #syncShape(group, shape, vp, isSelected, preview, resizePreview, rotationPreview, liveIds = new Set(), pathEditPreview = null, selectedIds = new Set()) {
     shape = renderableShape(shape); // per-corner radii draw as a path
-    if (pathEditPreview?.shapeId === shape.id) {
-      const closed = pathEditPreview.closed ?? shape.geometry.closed;
-      shape = { ...shape, kind: 'path', geometry: { closed, points: pathEditPreview.points } };
+    const editPreview = pathPreviewFor(pathEditPreview, shape.id);
+    if (editPreview) {
+      const closed = editPreview.closed ?? shape.geometry.closed;
+      shape = { ...shape, kind: 'path', geometry: { closed, points: editPreview.points } };
     }
     if (this._draft?.replace?.has(shape.id)) shape = this._draft.replace.get(shape.id);
     liveIds.add(shape.id);
@@ -766,9 +774,10 @@ export class SvgRenderer {
       const found = findShape(doc, id);
       if (!found || found.layer?.visible === false) continue;
       let shape = this._draft?.replace?.get(id) || found.shape;
-      if (pathEditPreview?.shapeId === id) {
-        const closed = pathEditPreview.closed ?? shape.geometry.closed;
-        shape = { ...shape, kind: 'path', geometry: { closed, points: pathEditPreview.points } };
+      const editPreview = pathPreviewFor(pathEditPreview, id);
+      if (editPreview) {
+        const closed = editPreview.closed ?? shape.geometry.closed;
+        shape = { ...shape, kind: 'path', geometry: { closed, points: editPreview.points } };
       }
       const toScreen = this.#previewMapper(id, vp, preview, resizePreview, rotationPreview);
       const at = (p) => { const s = toScreen(p); return `${fmt(s.x)} ${fmt(s.y)}`; };
@@ -835,12 +844,14 @@ export class SvgRenderer {
   #renderPathEditing(doc, vp, selected, pathEditPreview) {
     this.pathEditingRoot.replaceChildren();
     if (!PATH_TOOLS.includes(this.store.activeTool.peek())) return;
-    const picked = this.store.selectedAnchors?.peek?.() || { shapeId: null, indices: [] };
+    const pickedState = this.store.selectedAnchors?.peek?.() || { shapeId: null, indices: [], sets: {} };
+    const pickedSets = pickedState.sets && Object.keys(pickedState.sets).length ? pickedState.sets : { [pickedState.shapeId]: pickedState.indices };
     for (const id of selected) {
+      const picked = { shapeId: id, indices: pickedSets[id] || [] };
       const shape = findShape(doc, id)?.shape;
       const outline = shapeToPath(shape);
       if (!outline) continue;
-      const points = pathEditPreview?.shapeId === id ? pathEditPreview.points : outline.points;
+      const points = pathPreviewFor(pathEditPreview, id)?.points || outline.points;
       const showFor = handleVisibleSet(points.length, picked.shapeId === id ? picked.indices : [], { closed: outline.closed });
       points.forEach((point, index) => {
         const isPicked = picked.shapeId === id && picked.indices.includes(index);

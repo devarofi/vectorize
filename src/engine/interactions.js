@@ -35,6 +35,7 @@ const MIN_CREATE_SIZE = 2; // world units — ignore accidental micro-drags
 const DRAG_THRESHOLD = 3; // screen px before a press counts as a drag
 const CREATE_TOOLS = ['rect', 'roundRect', 'ellipse', 'line', 'polygon', 'star', 'arc', 'spiral', 'rectGrid', 'polarGrid'];
 const ANCHOR_TOOLS = ['directSelect', 'anchor', 'addAnchor', 'deleteAnchor'];
+const PATH_TOOL_IDS = ['directSelect', 'anchor'];
 const DRAWING_TOOLS = ['pen', 'curvature'];
 
 /** Default tool keys: core table plus hotkeys declared by tool modules. */
@@ -751,6 +752,12 @@ export class InteractionController {
         const position = this.#constrainHandle(g, anchor, this.#world(e), e.shiftKey);
         if (g.handle) {
           g.points = moveAnchorHandle(g.originalPoints, g.index, g.handle, position, { mirrored: g.mirrored, independent: g.breakHandles || e.altKey });
+        } else if (g.multiSets) {
+          const edits = store.moveAnchorSets(g.multiSets, g.multiOriginals, position.x - anchor.x, position.y - anchor.y);
+          g.multiEdits = edits;
+          store.previewPathEditMulti(edits);
+          this.renderer.render();
+          break;
         } else if (g.group) {
           const ddx = position.x - anchor.x, ddy = position.y - anchor.y;
           g.points = g.group.reduce((pts, i) => moveAnchor(pts, i, { x: g.originalPoints[i].x + ddx, y: g.originalPoints[i].y + ddy }), g.originalPoints);
@@ -1037,7 +1044,9 @@ export class InteractionController {
         break;
       }
       case 'anchor-edit': {
-        if (g.moved) {
+        if (g.moved && g.multiEdits) {
+          store.commitPathEditMulti(g.multiEdits, 'Move anchors');
+        } else if (g.moved) {
           store.commitPathEdit(g.shapeId, g.points, g.handle ? 'Edit Bézier handle' : 'Move path anchor');
         } else {
           store.pathEditPreview.value = null;
@@ -1164,10 +1173,27 @@ export class InteractionController {
       case 'anchor-marquee': {
         this.feedback.hideMarquee();
         if (g.box && (g.box.width > 2 || g.box.height > 2)) {
-          const inside = anchorsInBox(g.points, g.box);
-          const prior = store.selectedAnchors.peek();
-          const keep = g.additive && prior.shapeId === g.shapeId ? prior.indices : [];
-          store.selectAnchors(g.shapeId, [...keep, ...inside]);
+          // Picks anchors inside the box on every path of the document, not just the selected one.
+          const found = {};
+          const visit = (node) => {
+            if (node.visible === false || node.locked) return;
+            if (node.kind === 'group') { node.children.forEach(visit); return; }
+            const outline = shapeToPath(node);
+            if (!outline) return;
+            const inside = anchorsInBox(outline.points, g.box);
+            if (inside.length) found[node.id] = inside;
+          };
+          store.selectableShapes().forEach(visit);
+          const ids = Object.keys(found);
+          const prior = g.additive ? store.anchorSets() : {};
+          const merged = { ...prior };
+          for (const id of ids) merged[id] = [...new Set([...(prior[id] || []), ...found[id]])];
+          const mergedIds = Object.keys(merged);
+          if (mergedIds.length) {
+            store.select(mergedIds);
+            const [first, ...rest] = mergedIds;
+            store.selectAnchors(first, merged[first], Object.fromEntries(rest.map((id) => [id, merged[id]])));
+          }
         }
         this.renderer.render();
         break;
@@ -1412,7 +1438,8 @@ export class InteractionController {
     }
     if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();
-      store.deleteSelected();
+      if (PATH_TOOL_IDS.includes(store.activeTool.peek()) && store.anchorCount() > 0) store.deleteSelectedAnchors();
+      else store.deleteSelected();
       this.renderer.render();
       return;
     }
@@ -1439,7 +1466,11 @@ export class InteractionController {
       e.preventDefault();
       const [dx, dy] = arrows[e.key];
       const step = e.shiftKey ? 10 : 1;
-      if (store.nudgeSelected(dx * step, dy * step)) this.renderer.render();
+      // Direct Selection: arrows move only the picked anchors, like Illustrator.
+      const moved = PATH_TOOL_IDS.includes(store.activeTool.peek()) && store.anchorCount() > 0
+        ? store.nudgeAnchors(dx * step, dy * step)
+        : store.nudgeSelected(dx * step, dy * step);
+      if (moved) this.renderer.render();
       return;
     }
     if (e.key === 'Enter' && store.activeTool.peek() === 'shapeBuilder') {
@@ -1556,7 +1587,9 @@ export class InteractionController {
     const doc = store.doc.peek();
     const tolerance = 10 / Math.max(store.viewport.peek().scale, 1e-6);
     const editable = (shape) => (shape && shapeToPath(shape) ? shape : null);
-    let shape = store.selection.peek().map((id) => editable(findShape(doc, id)?.shape)).find(Boolean);
+    const selectedPaths = store.selection.peek().map((id) => editable(findShape(doc, id)?.shape)).filter(Boolean);
+    // With several paths selected, the one whose anchor is under the pointer is the one being edited.
+    let shape = selectedPaths.find((candidate) => shapeToPath(candidate).points.some((anchor) => Math.hypot(anchor.x - point.x, anchor.y - point.y) < tolerance)) || selectedPaths[0];
     const hit = hitTest(store.selectableShapes(), point, 6, store.viewport.peek().scale);
     if (!shape || (hit && hit.id !== shape.id)) {
       if (hit) {
@@ -1564,6 +1597,10 @@ export class InteractionController {
         shape = editable(hit);
       } else if (!shape) {
         store.clearSelection();
+        if (tool === 'directSelect') {
+          store.clearAnchorSelection();
+          this.gesture = { mode: 'anchor-marquee', profile: this.activeProfile, shapeId: null, start: point, additive: e.shiftKey, box: null };
+        }
       }
     }
     this.renderer.render();
@@ -1654,21 +1691,31 @@ export class InteractionController {
       // Empty space: drag a box to pick the anchors inside it.
       if (tool === 'directSelect') {
         if (!e.shiftKey) store.clearAnchorSelection();
-        this.gesture = { mode: 'anchor-marquee', profile: this.activeProfile, shapeId: shape.id, points, start: point, additive: e.shiftKey, box: null };
+        this.gesture = { mode: 'anchor-marquee', profile: this.activeProfile, shapeId: shape.id, start: point, additive: e.shiftKey, box: null };
       } else store.clearAnchorSelection();
       this.renderer.render();
       return;
     }
     // Click picks the anchor (Shift adds/removes). Dragging one of several picked anchors moves them all.
-    const picked = store.selectedAnchors.peek();
-    const already = picked.shapeId === shape.id ? picked.indices : [];
+    const sets = store.anchorSets();
+    const already = sets[shape.id] || [];
+    const keepOthers = Object.fromEntries(Object.entries(sets).filter(([id]) => id !== shape.id));
     let indices;
-    if (e.shiftKey && !target.handle) indices = already.includes(target.index) ? already.filter((i) => i !== target.index) : [...already, target.index];
-    else indices = already.includes(target.index) && !target.handle ? already : [target.index];
-    store.selectAnchors(shape.id, indices);
+    let others = {};
+    if (e.shiftKey && !target.handle) {
+      indices = already.includes(target.index) ? already.filter((i) => i !== target.index) : [...already, target.index];
+      others = keepOthers;
+    } else if (already.includes(target.index) && !target.handle) {
+      indices = already;
+      others = keepOthers;
+    } else indices = [target.index];
+    store.selectAnchors(shape.id, indices, others);
+    const multi = !target.handle && Object.keys(others).length > 0 && indices.includes(target.index);
+    const multiSets = multi ? store.anchorSets() : null;
+    const multiOriginals = multi ? Object.fromEntries(Object.keys(multiSets).map((id) => { const o = shapeToPath(findShape(doc, id)?.shape); return [id, { points: structuredClone(o.points), closed: o.closed }]; })) : null;
     const createHandle = tool === 'anchor' && !target.handle;
     this.gesture = {
-      mode: 'anchor-edit', tool, shapeId: shape.id, index: target.index, closed,
+      mode: 'anchor-edit', tool, shapeId: shape.id, index: target.index, closed, multiSets, multiOriginals,
       hitHandle: Boolean(target.handle), handle: target.handle || (createHandle ? 'outHandle' : null),
       mirrored: createHandle, breakHandles: e.altKey && Boolean(target.handle),
       group: !target.handle && !createHandle && indices.length > 1 && indices.includes(target.index) ? indices : null,

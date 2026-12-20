@@ -339,12 +339,141 @@ export function commitPathEdit(shapeId, points, label = 'Edit path anchors') {
 /** Convenience commands for non-gesture path editing operations. */
 /** Editable outline of any primitive the anchor tools can work on. */
 /** Anchors picked with the Direct Selection tool: { shapeId, indices }. */
-export const selectedAnchors = snapshotState({ shapeId: null, indices: [] });
-export function selectAnchors(shapeId, indices) {
-  selectedAnchors.value = { shapeId, indices: [...new Set(indices)].sort((a, b) => a - b) };
+export const selectedAnchors = snapshotState({ shapeId: null, indices: [], sets: {} });
+const uniqSorted = (list) => [...new Set(list)].sort((a, b) => a - b);
+/**
+ * Pick anchors. `shapeId`/`indices` is the primary path; `others` maps further
+ * path ids to their picked indices so one gesture can span several paths.
+ */
+export function selectAnchors(shapeId, indices, others = {}) {
+  const primary = uniqSorted(indices);
+  const sets = {};
+  if (shapeId && primary.length) sets[shapeId] = primary;
+  for (const [id, list] of Object.entries(others)) {
+    const clean = uniqSorted(list);
+    if (id !== shapeId && clean.length) sets[id] = clean;
+  }
+  selectedAnchors.value = { shapeId, indices: primary, sets };
 }
 export function clearAnchorSelection() {
-  if (selectedAnchors.peek().indices.length) selectedAnchors.value = { shapeId: null, indices: [] };
+  const now = selectedAnchors.peek();
+  if (now.indices.length || Object.keys(now.sets || {}).length) selectedAnchors.value = { shapeId: null, indices: [], sets: {} };
+}
+/** Every picked anchor, keyed by path id. */
+export function anchorSets() {
+  const { shapeId, indices, sets } = selectedAnchors.peek();
+  if (sets && Object.keys(sets).length) return sets;
+  return shapeId && indices.length ? { [shapeId]: indices } : {};
+}
+export function anchorCount() { return Object.values(anchorSets()).reduce((sum, list) => sum + list.length, 0); }
+
+const normEdit = (edit) => ({ shapeId: edit.shapeId, points: normalizePathPoints(edit.points), closed: edit.closed });
+/** Live preview of an anchor edit that spans several paths. */
+export function previewPathEditMulti(edits) {
+  if (!edits.length) { pathEditPreview.value = null; return; }
+  const [first, ...rest] = edits.map(normEdit);
+  pathEditPreview.value = { ...first, others: rest };
+}
+/** Commit edits to several paths as one undo step. */
+export function commitPathEditMulti(edits, label = 'Edit path anchors') {
+  pathEditPreview.value = null;
+  const changes = edits.map(normEdit).filter((edit) => {
+    const outline = shapeToPath(findShape(doc.peek(), edit.shapeId)?.shape);
+    return outline && JSON.stringify(normalizePathPoints(outline.points)) !== JSON.stringify(edit.points);
+  });
+  if (!changes.length) return false;
+  transact(label, (draft) => {
+    for (const edit of changes) {
+      const shape = findShape(draft, edit.shapeId)?.shape;
+      if (!shape) continue;
+      if (shape.kind !== 'path') { shape.geometry = { closed: shapeToPath(shape).closed }; shape.kind = 'path'; }
+      shape.geometry.points = edit.points;
+    }
+  });
+  return true;
+}
+
+/** Arrow-key nudge of the picked anchors (their handles travel with them). */
+export function nudgeAnchors(dx, dy) {
+  const sets = anchorSets();
+  const mx = Number(dx) || 0, my = Number(dy) || 0;
+  if (!Object.keys(sets).length || (!mx && !my)) return false;
+  const edits = [];
+  for (const [id, indices] of Object.entries(sets)) {
+    const outline = pathOf(id);
+    if (!outline) continue;
+    const points = indices.reduce((pts, i) => (outline.points[i] ? moveAnchor(pts, i, { x: outline.points[i].x + mx, y: outline.points[i].y + my }) : pts), outline.points);
+    edits.push({ shapeId: id, points, closed: outline.closed });
+  }
+  const changed = commitPathEditMulti(edits, indicesLabel('Move', sets));
+  return changed;
+}
+const indicesLabel = (verb, sets) => { const n = Object.values(sets).reduce((a, l) => a + l.length, 0); return `${verb} ${n} anchor${n === 1 ? '' : 's'}`; };
+
+/** Move every picked anchor by the same offset (used by drag gestures after preview). */
+export function moveAnchorSets(sets, originals, dx, dy) {
+  return Object.entries(sets).map(([id, indices]) => {
+    const base = originals[id];
+    return { shapeId: id, closed: base.closed, points: indices.reduce((pts, i) => (base.points[i] ? moveAnchor(pts, i, { x: base.points[i].x + dx, y: base.points[i].y + dy }) : pts), base.points) };
+  });
+}
+
+/**
+ * Delete key with anchors picked: the anchors go and the path opens there
+ * (the Delete Anchor Point tool is the one that heals). Emptied paths vanish.
+ */
+export function deleteSelectedAnchors() {
+  const sets = anchorSets();
+  const ids = Object.keys(sets);
+  if (!ids.length) return false;
+  const plans = ids.map((id) => {
+    const outline = pathOf(id);
+    if (!outline) return null;
+    const removed = new Set(sets[id]);
+    const { points, closed } = outline;
+    const n = points.length;
+    const runs = [];
+    if (closed && removed.size === 0) return null;
+    // Start walking just after a removed anchor so runs never wrap.
+    let start = 0;
+    if (closed) start = (points.findIndex((_, i) => removed.has(i)) + 1) % n;
+    let run = [];
+    for (let step = 0; step < n; step += 1) {
+      const i = (start + step) % n;
+      if (removed.has(i)) { if (run.length) runs.push(run); run = []; } else run.push(i);
+    }
+    if (run.length) runs.push(run);
+    const kept = runs.filter((r) => r.length >= 2).map((r) => r.map((i, k) => {
+      const point = structuredClone(points[i]);
+      if (k === 0) delete point.inHandle;
+      if (k === r.length - 1) delete point.outHandle;
+      return point;
+    }));
+    return { id, kept };
+  }).filter(Boolean);
+  if (!plans.length) return false;
+  transact(indicesLabel('Delete', sets), (draft) => {
+    for (const { id, kept } of plans) {
+      const found = findShape(draft, id);
+      if (!found) continue;
+      if (!kept.length) { removeShapeIds(draft, new Set([id])); continue; }
+      found.shape.kind = 'path';
+      found.shape.geometry = { closed: false, points: normalizePathPoints(kept[0]) };
+      kept.slice(1).forEach((run, offset) => {
+        const copy = cloneDocument(found.shape);
+        copy.id = nextId('shape');
+        copy.geometry = { closed: false, points: normalizePathPoints(run) };
+        found.siblings.splice(found.shapeIndex + 1 + offset, 0, copy);
+      });
+    }
+  });
+  const alive = new Set();
+  const collect = (nodes) => nodes.forEach((node) => { alive.add(node.id); if (node.children) collect(node.children); });
+  doc.peek().layers.forEach((layer) => collect(layer.shapes));
+  selection.value = selection.peek().filter((sid) => alive.has(sid));
+  clearAnchorSelection();
+  statusText.value = 'Deleted anchors';
+  return true;
 }
 
 /** Make the selected anchors corner, smooth, symmetric or cusp points (one undo step). */
