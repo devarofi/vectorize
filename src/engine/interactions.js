@@ -147,6 +147,12 @@ export class InteractionController {
     on(window, 'pointercancel', () => this.#onPointerCancel());
     on(this.svg, 'wheel', (e) => this.#onWheel(e), { passive: false });
     on(this.svg, 'dblclick', (e) => this.#onDoubleClick(e));
+    on(this.svg, 'contextmenu', (e) => {
+      e.preventDefault();
+      if (this.penPoints.length || this.textEditor) return;
+      if (this.gesture) this.#onPointerCancel();
+      this.onContextMenu?.({ x: e.clientX, y: e.clientY, ...this.resolveContextTarget(e) });
+    });
     on(window, 'keydown', (e) => this.#onKeyDown(e));
     on(window, 'keyup', (e) => this.#onKeyUp(e));
   }
@@ -165,6 +171,43 @@ export class InteractionController {
     const tol = 4 / (store.viewport.peek().scale || 1);
     const guides = store.documentGuides();
     return nearestGuide(guides, 'x', point.x, tol) || nearestGuide(guides, 'y', point.y, tol);
+  }
+
+  /**
+   * What a right-click at `e` means (docs/architecture/08-CONTEXT-MENU-PLAN.md): selects the object under the
+   * pointer when it is not already part of the selection and reports which menu applies.
+   */
+  resolveContextTarget(e) {
+    const doc = store.doc.peek();
+    const vp = store.viewport.peek();
+    const point = this.#world(e);
+    const tool = store.activeTool.peek();
+    const anchorTool = tool === 'directSelect' || tool === 'anchor';
+    const tolerance = 10 / Math.max(vp.scale, 1e-6);
+    if (anchorTool) {
+      // Right-click on an anchor of a selected path picks it (unless it is already picked).
+      for (const id of store.selection.peek()) {
+        const outline = shapeToPath(findShape(doc, id)?.shape);
+        const index = outline ? outline.points.findIndex((a) => Math.hypot(a.x - point.x, a.y - point.y) < tolerance) : -1;
+        if (index >= 0) {
+          if (!(store.anchorSets()[id] || []).includes(index)) store.selectAnchors(id, [index]);
+          this.renderer.render();
+          return { kind: 'anchors' };
+        }
+      }
+    }
+    const leaf = hitTest(store.selectableShapes(), point, 6, vp.scale);
+    if (!leaf) return { kind: 'canvas' };
+    const chain = [...(findShape(doc, leaf.id)?.path || []), leaf.id];
+    const isolated = chain.indexOf(store.isolationId.peek());
+    const topId = anchorTool ? leaf.id : (chain[isolated + 1] ?? leaf.id);
+    const selected = store.selection.peek();
+    if (!selected.includes(topId) && !selected.some((id) => chain.includes(id))) {
+      store.select([topId]);
+      this.renderer.render();
+    }
+    if (anchorTool && store.anchorCount() > 0 && Object.keys(store.anchorSets()).some((id) => chain.includes(id))) return { kind: 'anchors' };
+    return { kind: 'object' };
   }
 
   #toCanvasPoint(e) {

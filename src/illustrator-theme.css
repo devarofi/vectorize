@@ -390,3 +390,20 @@ body[data-screen-mode="full"] .workspace { grid-template-columns: 1fr; }
 .footer-stroke .swatch-stroke { left: 0; top: 0; width: 24px; height: 24px; box-sizing: border-box; border-width: 5px; }
 .footer-stroke { left: 12px; top: 12px; width: 26px; height: 26px; }
 .tool-rail.two-col .tool-divider { display: none; }
+
+/* ---- Context menus ---------------------------------------------------------- */
+.context-menu {
+  position: fixed; z-index: 200; min-width: 200px; max-width: 320px; max-height: calc(100vh - 8px); overflow-y: auto; padding: 4px 0;
+  border: 1px solid #1a1a1a; border-radius: 3px; background: #3a3a3a; color: var(--ui-text); font-size: 12px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .55); outline: none; user-select: none;
+}
+.context-menu-item { display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 6px; height: 24px; padding: 0 12px 0 6px; cursor: default; outline: none; }
+.context-menu-item.active { background: var(--ui-accent, #4f80ff); color: #fff; }
+.context-menu-item[aria-disabled="true"] { opacity: .45; }
+.context-menu-item[aria-disabled="true"].active { background: transparent; color: inherit; }
+.context-menu-check { text-align: center; font-size: 11px; }
+.context-menu-shortcut { color: var(--ui-text-dim, #a0a0a0); font-size: 11px; padding-left: 24px; }
+.context-menu-item.active .context-menu-shortcut { color: #e6edff; }
+.context-menu-arrow { font-size: 10px; padding-left: 20px; }
+.context-menu-separator { height: 1px; margin: 4px 0; background: #2a2a2a; }
+.context-menu-header { padding: 4px 12px; color: var(--ui-text-dim, #a0a0a0); font-size: 11px; }

@@ -15,6 +15,8 @@ import { parseSvgTransform, multiplyMatrix, applyMatrixToShape, IDENTITY_MATRIX 
 import { anchorMode } from './core/pathEditing.js';
 import { toolFamilies, findTool, currentToolOfFamily, toolFamilyOf, SECTION_STARTS, ADVANCED_ONLY } from './engine/toolCatalog.js';
 import { toolIconHtml } from './ui/toolIcons.js';
+import { ContextMenu } from './ui/contextMenu.js';
+import { buildContextMenu, summarizeSelection } from './core/contextMenus.js';
 import { buildContextualActions, selectionDescriptor } from './engine/contextualActions.js';
 import { escapeHtml } from './utils/html.js';
 
@@ -644,6 +646,93 @@ function renderEditor() {
     },
     toolDefaults: defaultToolKeys(),
     commands: COMMAND_LIST, shortcuts: { get: () => customShortcuts, set: (next) => { customShortcuts = next; saveShortcuts(next); } } });
+
+  /* ---- Context menus (docs/architecture/08-CONTEXT-MENU-PLAN.md) ---- */
+  let lastPointer = { x: 200, y: 200 };
+  const contextMenu = new ContextMenu({ onRun: (item) => runContextItem(item), onClose: () => scheduleRender() });
+  const documentHas = (test) => {
+    const visit = (node) => test(node) || (node.children || []).some(visit);
+    return store.doc.peek().layers.some((layer) => layer.shapes.some(visit));
+  };
+  const openContextMenu = ({ x, y, kind = 'canvas', layerId = null }) => {
+    const layers = store.doc.peek().layers;
+    const layer = layerId ? layers.find((item) => item.id === layerId) : null;
+    const ctx = {
+      target: layer ? 'layer' : kind,
+      layer, layerCount: layers.length,
+      selection: summarizeSelection(store.getSelectedShapes()),
+      anchors: store.anchorCount(),
+      isolated: Boolean(store.isolationId.peek()),
+      canUndo: store.canUndo.peek(), canRedo: store.canRedo.peek(), canPaste: store.canPaste.peek(),
+      canIsolate: store.getSelectedShapes().length === 1,
+      hasLocked: documentHas((node) => node.locked), hasHidden: documentHas((node) => node.visible === false),
+      flags: { outline: viewState.outline, pixel: viewState.pixel, proof: viewState.proof, rulers: store.showRulers.peek(), grid: store.showGrid.peek(), snapGrid: store.gridSize.peek() > 0, snapObjects: store.snapToObjects.peek(), guides: store.showGuides.peek(), guidesLocked: store.lockGuides.peek() },
+    };
+    contextMenu.open(x, y, buildContextMenu(ctx), { restoreFocus: null });
+  };
+  const runContextItem = (item) => {
+    const command = item.command || '';
+    const id = item.arg;
+    if (command.startsWith('layer:')) {
+      const action = command.slice(6);
+      if (action === 'new') store.addLayer();
+      else if (action === 'duplicate') store.duplicateLayer(id);
+      else if (action === 'delete') store.deleteLayer(id);
+      else if (action === 'toggle-visible') store.toggleLayerVisible(id);
+      else if (action === 'toggle-template') store.toggleLayerTemplate(id);
+      else if (action === 'select-objects') store.selectLayerObjects(id);
+      else if (action === 'rename') { const name = prompt('Layer name', store.doc.peek().layers.find((l) => l.id === id)?.name || ''); if (name) store.renameLayer(id, name); }
+      else if (action === 'colour') document.querySelector(`[data-layer-color="${id}"]`)?.click();
+    } else if (command.startsWith('anchor')) {
+      const modes = { 'anchor-corner': 'corner', 'anchor-smooth': 'smooth', 'anchor-symmetric': 'symmetric', 'anchor-cusp': 'cusp' };
+      if (modes[command]) store.setSelectedAnchorMode(modes[command]);
+      else if (command === 'anchor-delete') store.deleteSelectedAnchors();
+      else if (command === 'anchor-add-midpoints') store.addAnchorMidpoints();
+      else if (command === 'anchors-all') store.selectAllAnchorsOfPath();
+      else if (command === 'anchors-inverse') store.invertAnchorSelection();
+      else if (command === 'anchors-none') store.clearAnchorSelection();
+    } else if (command) runCommand(command);
+    updatePanels();
+    scheduleRender();
+  };
+  interactions.onContextMenu = openContextMenu;
+  svg.addEventListener('pointermove', (event) => { lastPointer = { x: event.clientX, y: event.clientY }; });
+  // Keyboard: Menu key / Shift+F10 opens at the selection (or the last pointer position).
+  addRenderListener(document, 'keydown', (event) => {
+    if (!(event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey))) return;
+    if (event.target.closest?.('input, textarea, select')) return;
+    event.preventDefault();
+    const box = store.selection.peek().length ? svg.querySelector('.selection-paths') : null;
+    const rect = box?.getBoundingClientRect?.();
+    const at = rect && rect.width ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : lastPointer;
+    openContextMenu({ ...at, kind: store.selection.peek().length ? 'object' : 'canvas' });
+  });
+  // Touch: long-press opens the menu.
+  let press = null;
+  svg.addEventListener('pointerdown', (event) => {
+    clearTimeout(press?.timer);
+    if (event.pointerType !== 'touch') return;
+    const start = { x: event.clientX, y: event.clientY };
+    press = { start, timer: setTimeout(() => { press = null; svg.dispatchEvent(new MouseEvent('contextmenu', { clientX: start.x, clientY: start.y, bubbles: true, cancelable: true })); }, 550) };
+  });
+  svg.addEventListener('pointermove', (event) => { if (press && Math.hypot(event.clientX - press.start.x, event.clientY - press.start.y) > 8) { clearTimeout(press.timer); press = null; } });
+  const cancelPress = () => { clearTimeout(press?.timer); press = null; };
+  svg.addEventListener('pointerup', cancelPress);
+  svg.addEventListener('pointercancel', cancelPress);
+  // Layers panel rows.
+  document.querySelector('#layer-list').addEventListener('contextmenu', (event) => {
+    const objectRow = event.target.closest('[data-object-id]');
+    const layerRow = event.target.closest('[data-layer-id]');
+    if (!objectRow && !layerRow) return;
+    event.preventDefault();
+    if (objectRow) {
+      if (!store.selection.peek().includes(objectRow.dataset.objectId)) store.select([objectRow.dataset.objectId]);
+      scheduleRender();
+      openContextMenu({ x: event.clientX, y: event.clientY, kind: 'object' });
+    } else openContextMenu({ x: event.clientX, y: event.clientY, kind: 'canvas', layerId: layerRow.dataset.layerId });
+  });
+  // The tool rail and panels never show the browser's native menu.
+  document.querySelector('.tool-rail')?.addEventListener('contextmenu', (event) => { if (!event.target.closest('[data-family-trigger], .tool-family')) event.preventDefault(); });
 
   // Integration hook for scripts, tests and automation (stable API):
   window.vectorizeEditor = { store, exportSvg, runCommand: (command) => runCommand(command) };

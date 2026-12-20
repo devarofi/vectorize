@@ -393,6 +393,45 @@ export function commitPathEditMulti(edits, label = 'Edit path anchors') {
   return true;
 }
 
+/** Insert an anchor halfway along every segment that joins two picked anchors. */
+export function addAnchorMidpoints() {
+  const sets = anchorSets();
+  let added = 0;
+  const edits = [];
+  for (const [id, indices] of Object.entries(sets)) {
+    const outline = pathOf(id);
+    if (!outline) continue;
+    const picked = new Set(indices);
+    const n = outline.points.length;
+    const segments = [];
+    for (let i = 0; i < (outline.closed ? n : n - 1); i += 1) if (picked.has(i) && picked.has((i + 1) % n)) segments.push(i);
+    let points = outline.points;
+    // Insert from the end so earlier indices stay valid.
+    for (const index of segments.reverse()) { points = insertAnchor(points, index, 0.5, { closed: outline.closed }); added += 1; }
+    if (segments.length) edits.push({ shapeId: id, points, closed: outline.closed });
+  }
+  if (!added) { statusText.value = 'Pick two neighbouring anchors first'; return false; }
+  commitPathEditMulti(edits, 'Add anchor points');
+  clearAnchorSelection();
+  return true;
+}
+export function selectAllAnchorsOfPath() {
+  const sets = anchorSets();
+  const first = Object.keys(sets)[0];
+  const outline = first ? pathOf(first) : null;
+  if (!outline) return false;
+  selectAnchors(first, outline.points.map((_, i) => i));
+  return true;
+}
+export function invertAnchorSelection() {
+  const sets = anchorSets();
+  const ids = Object.keys(sets);
+  if (!ids.length) return false;
+  const [first, ...rest] = ids.map((id) => [id, pathOf(id)?.points.map((_, i) => i).filter((i) => !sets[id].includes(i)) || []]);
+  selectAnchors(first[0], first[1], Object.fromEntries(rest));
+  return true;
+}
+
 /** Arrow-key nudge of the picked anchors (their handles travel with them). */
 export function nudgeAnchors(dx, dy) {
   const sets = anchorSets();
@@ -1088,6 +1127,37 @@ export function addLayer(name) {
   });
   activeLayerId.value = id;
 }
+/** Delete a layer together with its objects (the last layer is never deleted). */
+export function deleteLayer(id) {
+  const layers = doc.peek().layers;
+  if (layers.length <= 1 || !layers.some((layer) => layer.id === id)) return false;
+  transact('Delete layer', (draft) => { draft.layers = draft.layers.filter((layer) => layer.id !== id); });
+  selection.value = [];
+  if (activeLayerId.peek() === id) activeLayerId.value = doc.peek().layers.find((layer) => layer.visible && !layer.template)?.id || doc.peek().layers[0].id;
+  return true;
+}
+export function duplicateLayer(id) {
+  const source = doc.peek().layers.find((layer) => layer.id === id);
+  if (!source) return null;
+  const copy = cloneDocument(source);
+  copy.id = nextId('layer');
+  copy.name = `${source.name} copy`;
+  const reid = (node) => { node.id = nextId(node.kind === 'group' ? 'group' : 'shape'); node.children?.forEach(reid); };
+  copy.shapes.forEach(reid);
+  transact('Duplicate layer', (draft) => {
+    const index = draft.layers.findIndex((layer) => layer.id === id);
+    draft.layers.splice(index + 1, 0, copy);
+  });
+  activeLayerId.value = copy.id;
+  return copy.id;
+}
+export function selectLayerObjects(id) {
+  const layer = doc.peek().layers.find((item) => item.id === id);
+  if (!layer || layer.template) return false;
+  select(layer.shapes.filter((shape) => shape.visible !== false && !shape.locked).map((shape) => shape.id));
+  return true;
+}
+
 export function setActiveLayer(id) {
   if (doc.peek().layers.some((layer) => layer.id === id && layer.visible && !layer.template)) activeLayerId.value = id;
 }
