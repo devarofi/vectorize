@@ -1517,9 +1517,11 @@ function updatePanels() {
       </div>${children}`;
     };
     const layerHtml = documentLayers.slice().reverse().map((layer) => `
-      <div class="layer-list-row ${store.activeLayerId.peek() === layer.id ? 'active' : ''}" data-layer-id="${escapeHtml(layer.id)}">
+      <div class="layer-list-row ${store.activeLayerId.peek() === layer.id ? 'active' : ''} ${layer.template ? 'template' : ''}" data-layer-id="${escapeHtml(layer.id)}" style="border-left:4px solid ${layer.color || '#4f80ff'}">
         <button type="button" class="layer-visibility" data-layer-visible="${escapeHtml(layer.id)}" title="Toggle visibility" ${layer.visible && visibleLayerCount <= 1 ? 'disabled' : ''}>${layer.visible ? '◉' : '○'}</button>
         <button type="button" class="layer-select" data-layer-select="${escapeHtml(layer.id)}" title="Set active layer">${escapeHtml(layer.name)}</button>
+        <input type="color" class="layer-color" data-layer-color="${escapeHtml(layer.id)}" value="${layer.color || '#4f80ff'}" title="Layer colour" aria-label="Layer colour" />
+        <button type="button" class="layer-template" data-layer-template="${escapeHtml(layer.id)}" title="Template layer (dimmed, not selectable or exported)" aria-pressed="${layer.template ? 'true' : 'false'}">${layer.template ? '▣' : '▢'}</button>
         <span class="layer-list-count">${layer.shapes.length}</span>
         <button type="button" class="layer-rename" data-layer-rename="${escapeHtml(layer.id)}" title="Rename layer">✎</button>
         <button type="button" class="layer-delete" data-layer-delete="${escapeHtml(layer.id)}" title="Delete empty layer" ${layer.shapes.length || documentLayers.length <= 1 ? 'disabled' : ''}>×</button>
@@ -1586,6 +1588,12 @@ function updatePanels() {
     }));
     layerList.querySelectorAll('[data-layer-select]').forEach((button) => button.addEventListener('click', () => {
       store.setActiveLayer(button.dataset.layerSelect); scheduleRender();
+    }));
+    layerList.querySelectorAll('[data-layer-color]').forEach((input) => input.addEventListener('change', () => {
+      store.setLayerColor(input.dataset.layerColor, input.value); scheduleRender();
+    }));
+    layerList.querySelectorAll('[data-layer-template]').forEach((button) => button.addEventListener('click', () => {
+      store.toggleLayerTemplate(button.dataset.layerTemplate); scheduleRender();
     }));
     layerList.querySelectorAll('[data-layer-rename]').forEach((button) => button.addEventListener('click', () => {
       const layer = store.doc.peek().layers.find((item) => item.id === button.dataset.layerRename);

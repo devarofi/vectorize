@@ -306,3 +306,6 @@ kbd { border-color: var(--ui-line); border-radius: 2px; color: var(--ui-text-dim
 .custom-swatch-use small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
 .custom-swatch-delete { width: 22px; height: 25px; border: 0; color: var(--ui-text-dim); background: transparent; cursor: pointer; }
 .custom-swatch-delete:hover { color: #e05252; }
+.layer-list-row .layer-color { width: 18px; height: 18px; padding: 0; border: 0; background: none; cursor: pointer; }
+.layer-list-row .layer-template { background: none; border: 0; color: inherit; cursor: pointer; }
+.layer-list-row.template .layer-select { font-style: italic; opacity: .7; }

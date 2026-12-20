@@ -191,6 +191,8 @@ export class SvgRenderer {
       const g = this.layerGroup.get(layer.id);
       if (!layer.visible) { g.setAttribute('display', 'none'); continue; }
       g.removeAttribute('display');
+      if (layer.template) { g.setAttribute('opacity', '0.4'); g.style.pointerEvents = 'none'; }
+      else { g.removeAttribute('opacity'); g.style.pointerEvents = ''; }
       for (const shape of layer.shapes) this.#syncShape(g, shape, vp, selected.has(shape.id), preview, resizePreview, rotationPreview, liveIds, pathEditPreview, selected);
       // The scene DOM must always paint in document order: when an object is
       // reordered without a geometry change, #syncShape leaves its node in the

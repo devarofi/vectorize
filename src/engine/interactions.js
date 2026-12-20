@@ -247,7 +247,7 @@ export class InteractionController {
       };
       gesture.magnetTargets = [
         ...artboardsOf(doc).map((a) => ({ x: a.x, y: a.y, width: a.width, height: a.height })),
-        ...doc.layers.filter((layer) => layer.visible).flatMap((layer) => collect(layer.shapes, false, [])),
+        ...doc.layers.filter((layer) => layer.visible && !layer.template).flatMap((layer) => collect(layer.shapes, false, [])),
       ];
     }
     const scale = store.viewport.peek().scale || 1;

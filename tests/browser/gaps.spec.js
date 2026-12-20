@@ -72,3 +72,21 @@ test('Make Pattern turns artwork into a tiled fill and exports it', async ({ pag
   expect(info.svg).toContain('<pattern');
   expect(info.svg).toContain('#ef4444');
 });
+
+test('layer colour and template layers', async ({ page }) => {
+  await open(page);
+  await editor(page, 'window.vectorizeEditor.runCommand("panel-layers")');
+  const base = await editor(page, 'return store.doc.peek().layers[0].id');
+  await add(page, "model.createRect(10,10,50,50,{fill:'#c33'})");
+  await editor(page, 'store.addLayer("Trace"); return 1');
+  const trace = await editor(page, 'return store.activeLayerId.peek()');
+  await add(page, "model.createRect(100,100,50,50,{fill:'#33c'})");
+  expect(await editor(page, 'return store.toggleLayerTemplate(arg)', trace)).toBe(true);
+  expect(await editor(page, 'return store.activeLayerId.peek() !== arg', trace)).toBe(true);
+  const svg = await editor(page, "const { exportSvg } = await import('/src/core/svgExport.js'); return exportSvg(store.doc.peek());");
+  expect(svg).toContain('#c33'); expect(svg).not.toContain('#33c');
+  expect(await editor(page, 'return store.toggleLayerTemplate(arg)', base)).toBe(false);
+  expect(await editor(page, 'return store.setLayerColor(arg, "#00aa00")', trace)).toBe(true);
+  expect(await editor(page, 'return JSON.stringify(store.doc.peek().layers.find((l) => l.id === arg))', trace)).toContain('"template":true');
+  await expect(page.locator('[data-layer-template]').first()).toBeVisible();
+});

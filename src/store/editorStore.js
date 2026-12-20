@@ -246,8 +246,8 @@ export function addShape(shape, layerId = null) {
   if (drawInsideTarget.peek() && addShapeInside(shape)) return;
   transact(`Add ${shape.name}`, (draft) => {
     const requested = layerId || activeLayerId.peek();
-    const layer = (requested && draft.layers.find((l) => l.id === requested && l.visible)) ||
-      [...draft.layers].reverse().find((l) => l.visible);
+    const layer = (requested && draft.layers.find((l) => l.id === requested && l.visible && !l.template)) ||
+      [...draft.layers].reverse().find((l) => l.visible && !l.template);
     if (!layer) return;
     layer.shapes.push(shape);
   });
@@ -265,8 +265,8 @@ export function addShapes(shapes, layerId = null) {
   const requested = layerId || activeLayerId.peek();
   const ids = shapes.map((shape) => shape.id);
   transact(shapes.length > 1 ? `Add ${shapes.length} objects` : `Add ${shapes[0].name}`, (draft) => {
-    const layer = (requested && draft.layers.find((item) => item.id === requested && item.visible)) ||
-      [...draft.layers].reverse().find((item) => item.visible);
+    const layer = (requested && draft.layers.find((item) => item.id === requested && item.visible && !item.template)) ||
+      [...draft.layers].reverse().find((item) => item.visible && !item.template);
     if (!layer) return;
     for (const shape of shapes) layer.shapes.push(cloneDocument(shape));
   });
@@ -908,6 +908,37 @@ export function toggleShapeVisible(shapeId) {
   }
 }
 
+export function setLayerColor(id, color) {
+  if (color != null && !/^#[0-9a-fA-F]{6}$/.test(color)) return false;
+  transact('Layer colour', (draft) => {
+    const layer = draft.layers.find((item) => item.id === id);
+    if (!layer) return;
+    if (color) layer.color = color; else delete layer.color;
+  });
+  return true;
+}
+
+/** Template layers are dimmed guides: not selectable, never exported or printed. */
+export function toggleLayerTemplate(id) {
+  const layers = doc.peek().layers;
+  const target = layers.find((item) => item.id === id);
+  if (!target) return false;
+  if (!target.template && layers.filter((item) => !item.template && item.id !== id).length < 1) return false;
+  transact(target.template ? 'Release template layer' : 'Make template layer', (draft) => {
+    const layer = draft.layers.find((item) => item.id === id);
+    if (layer.template) delete layer.template; else { layer.template = true; layer.visible = true; }
+  });
+  const now = doc.peek().layers.find((item) => item.id === id);
+  if (now.template) {
+    const ids = new Set();
+    const collect = (nodes) => nodes.forEach((node) => { ids.add(node.id); if (node.kind === 'group') collect(node.children); });
+    collect(now.shapes);
+    selection.value = selection.peek().filter((sid) => !ids.has(sid));
+    if (activeLayerId.peek() === id) activeLayerId.value = doc.peek().layers.find((item) => item.visible && !item.template)?.id || null;
+  }
+  return true;
+}
+
 export function addLayer(name) {
   const id = nextId('layer');
   transact('Add layer', (draft) => {
@@ -916,7 +947,7 @@ export function addLayer(name) {
   activeLayerId.value = id;
 }
 export function setActiveLayer(id) {
-  if (doc.peek().layers.some((layer) => layer.id === id && layer.visible)) activeLayerId.value = id;
+  if (doc.peek().layers.some((layer) => layer.id === id && layer.visible && !layer.template)) activeLayerId.value = id;
 }
 export function renameLayer(id, name) {
   const value = String(name || '').trim();
@@ -931,7 +962,7 @@ export function deleteEmptyLayer(id) {
   const layer = doc.peek().layers.find((item) => item.id === id);
   if (!layer || layer.shapes.length) return;
   transact('Delete layer', (draft) => { draft.layers = draft.layers.filter((item) => item.id !== id); });
-  if (activeLayerId.peek() === id) activeLayerId.value = doc.peek().layers.find((item) => item.visible)?.id || null;
+  if (activeLayerId.peek() === id) activeLayerId.value = doc.peek().layers.find((item) => item.visible && !item.template)?.id || null;
 }
 export function setDocumentSize(width, height) {
   const w = Math.max(1, Math.min(100000, Number(width)));
@@ -1272,7 +1303,7 @@ export function cutSelected() {
 /** Resolve the sibling array a clipboard entry should paste back into. */
 function pasteContainer(target, entry) {
   const layer = target.layers.find((item) => item.id === entry.layerId)
-    || [...target.layers].reverse().find((item) => item.visible)
+    || [...target.layers].reverse().find((item) => item.visible && !item.template)
     || target.layers[0];
   if (!layer) return null;
   let nodes = layer.shapes;
@@ -1309,7 +1340,7 @@ export function showAll() {
         if (node.kind === 'group') visit(node.children);
       }
     };
-    for (const layer of draft.layers) if (layer.visible) visit(layer.shapes);
+    for (const layer of draft.layers) if (layer.visible && !layer.template) visit(layer.shapes);
   });
   if (revealed.length) selection.value = revealed;
   return revealed.length;
@@ -1563,7 +1594,7 @@ export function replaceDocument(nextDocument) {
   }
   batch(() => {
     doc.setState(validateDocument(nextDocument));
-    activeLayerId.value = doc.peek().layers.find((layer) => layer.visible)?.id || null;
+    activeLayerId.value = doc.peek().layers.find((layer) => layer.visible && !layer.template)?.id || null;
     selection.value = [];
     rotationPreview.value = null;
     pathEditPreview.value = null;
@@ -1880,7 +1911,7 @@ export function selectableShapes() {
       out.push(node);
     }
   };
-  for (const layer of doc.peek().layers) if (layer.visible) visit(layer.shapes);
+  for (const layer of doc.peek().layers) if (layer.visible && !layer.template) visit(layer.shapes);
   return out;
 }
 
@@ -1942,7 +1973,7 @@ function allNodes(doc) {
       if (node.kind === 'group') visit(node.children);
     }
   };
-  for (const layer of doc.layers) if (layer.visible) visit(layer.shapes);
+  for (const layer of doc.layers) if (layer.visible && !layer.template) visit(layer.shapes);
   return out;
 }
 
@@ -2559,8 +2590,8 @@ export function applyNodes(label, { replace = new Map(), add = [], select: ids =
     }
     if (add.length) {
       const requested = activeLayerId.peek();
-      const layer = draft.layers.find((item) => item.id === requested && item.visible) ||
-        [...draft.layers].reverse().find((item) => item.visible);
+      const layer = draft.layers.find((item) => item.id === requested && item.visible && !item.template) ||
+        [...draft.layers].reverse().find((item) => item.visible && !item.template);
       layer?.shapes.push(...add.map((node) => cloneDocument(node)));
     }
   });

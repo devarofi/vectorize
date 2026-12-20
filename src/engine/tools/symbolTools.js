@@ -11,7 +11,7 @@ import { distance, leaves } from './shared.js';
 
 const falloff = (d, radius) => (d < radius ? 1 - (d / radius) ** 2 : 0);
 const group = (name, children, extra) => ({ id: nextId('group'), kind: 'group', name, visible: true, locked: false, children, ...extra });
-const topNodes = (ctx) => ctx.store.doc.peek().layers.filter((l) => l.visible).flatMap((l) => l.shapes);
+const topNodes = (ctx) => ctx.store.doc.peek().layers.filter((l) => l.visible && !l.template).flatMap((l) => l.shapes);
 const isSet = (node) => node.kind === 'group' && node.symbolSet;
 
 /** Sets to work on: the selected ones, else all of them. */

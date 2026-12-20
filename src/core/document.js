@@ -269,7 +269,7 @@ export function allShapes(doc) {
       else if (visible) out.push(node);
     }
   };
-  for (const layer of doc.layers) if (layer.visible) visit(layer.shapes);
+  for (const layer of doc.layers) if (layer.visible && !layer.template) visit(layer.shapes);
   return out;
 }
 
@@ -596,6 +596,7 @@ export function validateDocument(value) {
   for (const layer of value.layers) {
     if (!layer || typeof layer.id !== 'string' || typeof layer.name !== 'string' || typeof layer.visible !== 'boolean' || !Array.isArray(layer.shapes)) throw new TypeError('Invalid layer data');
     if (ids.has(layer.id)) throw new TypeError('Duplicate document ID');
+    if ((layer.color != null && !/^#[0-9a-fA-F]{6}$/.test(layer.color)) || (layer.template != null && typeof layer.template !== 'boolean')) throw new TypeError('Invalid layer appearance');
     ids.add(layer.id);
     layer.shapes.forEach(validateNode);
   }
