@@ -250,6 +250,12 @@ const COMMAND_LIST = [
   ['align-bottom', 'Align bottom'],
   ['distribute-x', 'Distribute horizontal spacing'],
   ['distribute-y', 'Distribute vertical spacing'],
+  ['distribute-left', 'Distribute left edges'],
+  ['distribute-center-x', 'Distribute horizontal centers'],
+  ['distribute-right', 'Distribute right edges'],
+  ['distribute-top', 'Distribute top edges'],
+  ['distribute-center-y', 'Distribute vertical centers'],
+  ['distribute-bottom', 'Distribute bottom edges'],
   ['pf-unite', 'Pathfinder: Unite'],
   ['pf-minus', 'Pathfinder: Minus front'],
   ['pf-intersect', 'Pathfinder: Intersect'],
@@ -448,6 +454,11 @@ function renderEditor() {
               <div class="property-row"><label for="align-target">Align to</label><select id="align-target" class="compact-select"><option value="selection">Selection bounds</option><option value="keyObject">Key object</option><option value="artboard">Artboard</option></select></div>
               <div class="icon-action-grid distribute-grid">
                 <button type="button" data-distribute="x" title="Distribute horizontal spacing">⇹</button><button type="button" data-distribute="y" title="Distribute vertical spacing">⇳</button><button type="button" data-distribute="x" title="Distribute horizontal spacing">☷</button>
+              </div>
+              <div class="property-row distribute-fixed">
+                <input id="distribute-value" type="number" value="16" aria-label="Spacing in px" />
+                <button type="button" class="ui-button" id="distribute-fixed-x" title="Distribute horizontally with this exact gap">Space H</button>
+                <button type="button" class="ui-button" id="distribute-fixed-y" title="Distribute vertically with this exact gap">Space V</button>
               </div>
             </section>
 
@@ -761,7 +772,7 @@ function renderEditor() {
   const menuItems = {
     File: [['New', 'new'], ['Open JSON…', 'open'], ['Import SVG…', 'open-svg'], ['Place image…', 'place-image'], ['Place image into selection…', 'place-image-into'], ['Save JSON', 'save'], ['Export SVG', 'svg'], ['Export PNG (1×)', 'png'], ['Restore autosave', 'restore-autosave'], ['Export PDF', 'export-pdf'], ['Export for Screens', 'export-screens']],
     Edit: [['Undo', 'undo'], ['Redo', 'redo'], ['Cut', 'cut'], ['Copy', 'copy'], ['Paste', 'paste'], ['Paste in front', 'paste-front'], ['Paste in back', 'paste-back'], ['Paste in place', 'paste-place'], ['Select all', 'select-all'], ['Deselect', 'deselect'], ['Duplicate', 'duplicate'], ['Delete', 'delete']],
-    Object: [['Group', 'group'], ['Ungroup', 'ungroup'], ['Average Anchors', 'average-both'], ['Average Horizontally', 'average-horizontal'], ['Average Vertically', 'average-vertical'], ['Expand', 'expand'], ['Outline stroke', 'outline-stroke'], ['Add shading', 'shade'], ['Add soft shading', 'soft-shade'], ['Add gradient shade', 'gradient-shade'], ['Add highlight', 'highlight'], ['Add fur', 'add-fur'], ['Scatter along path', 'scatter-path'], ['Release envelope', 'release-envelope'], ['Expand envelope', 'expand-envelope'], ['Bristle brush along path', 'bristle-brush'], ['Art brush along path', 'art-brush'], ['Pattern brush along path', 'pattern-brush'], ['Make opacity mask', 'make-opacity-mask'], ['Invert opacity mask', 'invert-opacity-mask'], ['Image fit: Cover', 'image-fit-cover'], ['Image fit: Contain', 'image-fit-contain'], ['Image fit: Stretch', 'image-fit-stretch'], ['Roughen', 'roughen'], ['Make blend', 'make-blend'], ['Draw inside', 'draw-inside'], ['Bring to front', 'front'], ['Bring forward', 'forward'], ['Send backward', 'backward'], ['Send to back', 'back'], ['Hide', 'hide'], ['Show all', 'show-all'], ['Rotate 90°', 'rotate-90'], ['Flip horizontal', 'flip-horizontal'], ['Flip vertical', 'flip-vertical'], ['Align left', 'align-left'], ['Center horizontally', 'align-center-x'], ['Align right', 'align-right'], ['Align top', 'align-top'], ['Center vertically', 'align-center-y'], ['Align bottom', 'align-bottom'], ['Distribute horizontally', 'distribute-x'], ['Distribute vertically', 'distribute-y']],
+    Object: [['Group', 'group'], ['Ungroup', 'ungroup'], ['Average Anchors', 'average-both'], ['Average Horizontally', 'average-horizontal'], ['Average Vertically', 'average-vertical'], ['Expand', 'expand'], ['Outline stroke', 'outline-stroke'], ['Add shading', 'shade'], ['Add soft shading', 'soft-shade'], ['Add gradient shade', 'gradient-shade'], ['Add highlight', 'highlight'], ['Add fur', 'add-fur'], ['Scatter along path', 'scatter-path'], ['Release envelope', 'release-envelope'], ['Expand envelope', 'expand-envelope'], ['Bristle brush along path', 'bristle-brush'], ['Art brush along path', 'art-brush'], ['Pattern brush along path', 'pattern-brush'], ['Make opacity mask', 'make-opacity-mask'], ['Invert opacity mask', 'invert-opacity-mask'], ['Image fit: Cover', 'image-fit-cover'], ['Image fit: Contain', 'image-fit-contain'], ['Image fit: Stretch', 'image-fit-stretch'], ['Roughen', 'roughen'], ['Make blend', 'make-blend'], ['Draw inside', 'draw-inside'], ['Bring to front', 'front'], ['Bring forward', 'forward'], ['Send backward', 'backward'], ['Send to back', 'back'], ['Hide', 'hide'], ['Show all', 'show-all'], ['Rotate 90°', 'rotate-90'], ['Flip horizontal', 'flip-horizontal'], ['Flip vertical', 'flip-vertical'], ['Align left', 'align-left'], ['Center horizontally', 'align-center-x'], ['Align right', 'align-right'], ['Align top', 'align-top'], ['Center vertically', 'align-center-y'], ['Align bottom', 'align-bottom'], ['Distribute horizontally', 'distribute-x'], ['Distribute vertically', 'distribute-y'], ['Distribute left edges', 'distribute-left'], ['Distribute horizontal centers', 'distribute-center-x'], ['Distribute right edges', 'distribute-right'], ['Distribute top edges', 'distribute-top'], ['Distribute vertical centers', 'distribute-center-y'], ['Distribute bottom edges', 'distribute-bottom']],
     Type: [['Create text', 'unsupported-type']],
     Select: [['Select all', 'select-all'], ['Deselect', 'deselect'], ['---1', '---'], ['Same Fill', 'select-same-fill'], ['Same Stroke', 'select-same-stroke'], ['Same Opacity', 'select-same-opacity'], ['Inverse', 'select-inverse'], ['---2', '---'], ['Next Object Above', 'select-next-object'], ['Previous Object Below', 'select-previous-object']],
     Effect: [['Effects are not available for current geometry model', 'noop']],
@@ -853,6 +864,12 @@ function renderEditor() {
       case 'align-bottom': store.alignSelected('bottom'); break;
       case 'distribute-x': store.distributeSelected('x'); break;
       case 'distribute-y': store.distributeSelected('y'); break;
+      case 'distribute-left': store.distributeSelected('x', 'start'); break;
+      case 'distribute-center-x': store.distributeSelected('x', 'center'); break;
+      case 'distribute-right': store.distributeSelected('x', 'end'); break;
+      case 'distribute-top': store.distributeSelected('y', 'start'); break;
+      case 'distribute-center-y': store.distributeSelected('y', 'center'); break;
+      case 'distribute-bottom': store.distributeSelected('y', 'end'); break;
       case 'pf-unite': store.pathfinderOp('unite'); break;
       case 'pf-minus': store.pathfinderOp('minus-front'); break;
       case 'pf-intersect': store.pathfinderOp('intersect'); break;
@@ -1167,6 +1184,9 @@ function renderEditor() {
   document.querySelectorAll('[data-align]').forEach((button) => button.addEventListener('click', () => {
     store.alignSelected(button.dataset.align); scheduleRender();
   }));
+  for (const axis of ['x', 'y']) document.querySelector(`#distribute-fixed-${axis}`)?.addEventListener('click', () => {
+    store.distributeSelected(axis, 'gap', Number(document.querySelector('#distribute-value').value) || 0); scheduleRender();
+  });
   document.querySelectorAll('[data-distribute]').forEach((button) => button.addEventListener('click', () => {
     store.distributeSelected(button.dataset.distribute); scheduleRender();
   }));

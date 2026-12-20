@@ -430,33 +430,46 @@ export function patchSelectedStyle(patch) {
 
 
 
-/** Distribute selected objects with equal gaps along one axis. */
-export function distributeSelected(axis = 'x') {
+/**
+ * Distribute selected objects along one axis.
+ * mode 'gap': equal gaps between objects (or exactly `value` px when given, starting from the first object);
+ * 'start' | 'center' | 'end': equal spacing between left/top edges, centres or right/bottom edges.
+ */
+export function distributeSelected(axis = 'x', mode = 'gap', value = null) {
   const shapes = getSelectedShapes();
-  if (shapes.length < 3) return;
-  const ids = selection.peek();
-  const sorted = shapes.map((shape) => ({ id: shape.id, box: shapeBounds(shape) }))
-    .sort((a, b) => axis === 'x' ? a.box.x - b.box.x : a.box.y - b.box.y);
-  const start = axis === 'x' ? sorted[0].box.x : sorted[0].box.y;
-  const last = sorted[sorted.length - 1].box;
-  const end = axis === 'x' ? last.x + last.width : last.y + last.height;
-  const total = sorted.reduce((sum, item) => sum + (axis === 'x' ? item.box.width : item.box.height), 0);
-  const gap = (end - start - total) / (sorted.length - 1);
-  let cursor = start;
-  transact(axis === 'x' ? 'Distribute horizontal spacing' : 'Distribute vertical spacing', (draft) => {
-    for (const item of sorted) {
-      const shape = findShape(draft, item.id)?.shape;
+  if (shapes.length < (value != null && mode === 'gap' ? 2 : 3)) return false;
+  const horizontal = axis === 'x';
+  const pos = (box) => (horizontal ? box.x : box.y);
+  const size = (box) => (horizontal ? box.width : box.height);
+  const sorted = shapes.map((shape) => ({ id: shape.id, box: shapeBounds(shape) })).sort((a, b) => pos(a.box) - pos(b.box));
+  const anchorOf = (box) => (mode === 'center' ? pos(box) + size(box) / 2 : mode === 'end' ? pos(box) + size(box) : pos(box));
+  const targets = new Map();
+  if (mode === 'gap') {
+    const start = pos(sorted[0].box);
+    const last = sorted.at(-1).box;
+    const total = sorted.reduce((sum, item) => sum + size(item.box), 0);
+    const gap = value != null ? Number(value) : (pos(last) + size(last) - start - total) / (sorted.length - 1);
+    let cursor = start;
+    for (const item of sorted) { targets.set(item.id, cursor); cursor += size(item.box) + gap; }
+  } else {
+    const first = anchorOf(sorted[0].box), lastAnchor = anchorOf(sorted.at(-1).box);
+    const step = (lastAnchor - first) / (sorted.length - 1);
+    sorted.forEach((item, i) => {
+      const want = first + step * i;
+      targets.set(item.id, mode === 'center' ? want - size(item.box) / 2 : mode === 'end' ? want - size(item.box) : want);
+    });
+  }
+  transact(`Distribute ${axis === 'x' ? 'horizontal' : 'vertical'} ${mode}`, (draft) => {
+    for (const [id, at] of targets) {
+      const shape = findShape(draft, id)?.shape;
       if (!shape) continue;
-      const box = shapeBounds(shape);
-      const next = { ...box };
-      if (axis === 'x') { next.x = cursor; cursor += box.width + gap; }
-      else { next.y = cursor; cursor += box.height + gap; }
+      const next = { ...shapeBounds(shape) };
+      if (horizontal) next.x = at; else next.y = at;
       applyBoxToShape(shape, next);
     }
   });
+  return true;
 }
-
-
 
 function shapePointsForTransform(shape) {
   const g = shape.geometry;
