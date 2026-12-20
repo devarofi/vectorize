@@ -49,6 +49,26 @@ export function mountLibraryPanels({ store, host, onChange }) {
   });
   renderStyles();
 
+  // ---- Text styles ----------------------------------------------------
+  load('vectorize.textStyles', store.setTextStyles);
+  const ts = section(host, 'text-styles-panel', 'Character / Paragraph Styles', 'Click to apply to selected text',
+    `<div class="custom-swatch-create"><input id="tstyle-name" type="text" maxlength="32" placeholder="Style name" aria-label="Text style name" /><button type="button" class="ui-button" id="tstyle-add" title="Save the selected text's formatting">Save</button></div><div id="tstyle-list" class="library-grid"></div>`);
+  const renderTextStyles = () => {
+    ts.querySelector('#tstyle-list').innerHTML = store.textStyles.peek().map((item) => {
+      const g = item.geometry;
+      return `<div class="library-item" data-id="${esc(item.id)}"><button type="button" class="library-thumb text-style-thumb" data-apply-text="${esc(item.id)}" title="${esc(item.name)} · ${esc(g.fontFamily || '')} ${g.fontSize || ''}px" style="font-family:${esc(g.fontFamily || 'inherit')};font-weight:${g.fontWeight || 400};font-style:${g.fontStyle === 'italic' ? 'italic' : 'normal'};color:${esc(item.fill || 'inherit')}">Aa</button><span class="library-name">${esc(item.name)}</span><button type="button" class="mini-icon-button" data-redefine-text="${esc(item.id)}" title="Redefine from selection" aria-label="Redefine ${esc(item.name)}">↻</button><button type="button" class="mini-icon-button" data-remove-text="${esc(item.id)}" aria-label="Delete ${esc(item.name)}">×</button></div>`;
+    }).join('') || '<p class="muted">Select a text object and press Save.</p>';
+  };
+  ts.addEventListener('click', (event) => {
+    const apply = event.target.closest('[data-apply-text]'), redefine = event.target.closest('[data-redefine-text]'), remove = event.target.closest('[data-remove-text]');
+    if (apply) store.applyTextStyle(apply.dataset.applyText);
+    if (redefine) store.redefineTextStyle(redefine.dataset.redefineText);
+    if (remove) store.removeTextStyle(remove.dataset.removeText);
+    if (event.target.id === 'tstyle-add') { store.addTextStyleFromSelection(ts.querySelector('#tstyle-name').value); ts.querySelector('#tstyle-name').value = ''; }
+    save('vectorize.textStyles', store.textStyles.peek()); renderTextStyles(); onChange();
+  });
+  renderTextStyles();
+
   // ---- Symbols --------------------------------------------------------
   const sy = section(host, 'symbols-panel', 'Symbols', 'Reusable art',
     `<div class="custom-swatch-create"><input id="symbol-name" type="text" maxlength="32" placeholder="Symbol name" aria-label="Symbol name" /><button type="button" class="ui-button" id="symbol-add" title="Make a symbol from the selection">New</button></div><div id="symbol-list" class="library-grid"></div><div class="property-row"><button type="button" class="ui-button" id="symbol-break">Break link</button></div>`);

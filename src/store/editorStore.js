@@ -3503,6 +3503,54 @@ export function applyGraphicStyle(id) {
   return true;
 }
 
+/* Text styles: character (font, size, weight, tracking, decoration) + paragraph (alignment) + colour. */
+const TEXT_STYLE_KEYS = ['fontFamily', 'fontSize', 'fontWeight', 'letterSpacing', 'anchor', 'fontStyle', 'textDecoration'];
+export const textStyles = snapshotState(/** @type {{id:string,name:string,geometry:object,fill:string|null}[]} */ ([]));
+export function setTextStyles(list) { textStyles.value = Array.isArray(list) ? list.filter((item) => item && item.id && item.name && item.geometry) : []; }
+const textStyleFrom = (shape) => {
+  const geometry = {};
+  for (const key of TEXT_STYLE_KEYS) if (shape.geometry[key] !== undefined) geometry[key] = shape.geometry[key];
+  return { geometry, fill: shape.style?.fill ?? null };
+};
+const firstText = () => {
+  const visit = (node) => (node.kind === 'text' ? node : node.kind === 'group' ? (node.children || []).map(visit).find(Boolean) : null);
+  return selectedNodes().map(visit).find(Boolean) || null;
+};
+export function addTextStyleFromSelection(name = '') {
+  const text = firstText();
+  if (!text) { statusText.value = 'Text style: select a text object first'; return null; }
+  const entry = { id: nextId('tstyle'), name: name.trim() || `Text style ${textStyles.peek().length + 1}`, ...textStyleFrom(text) };
+  textStyles.value = [...textStyles.peek(), entry];
+  statusText.value = `Saved text style "${entry.name}"`;
+  return entry.id;
+}
+export function applyTextStyle(id) {
+  const entry = textStyles.peek().find((item) => item.id === id);
+  const ids = selection.peek();
+  if (!entry || !ids.length) return false;
+  let changed = 0;
+  transact(`Apply text style "${entry.name}"`, (draft) => {
+    const apply = (node) => {
+      if (node.kind === 'group') { node.children.forEach(apply); return; }
+      if (node.kind !== 'text') return;
+      Object.assign(node.geometry, structuredClone(entry.geometry));
+      delete node.geometry.measuredWidth;
+      if (entry.fill) node.style = { ...node.style, fill: entry.fill };
+      changed++;
+    };
+    for (const sid of ids) { const found = findShape(draft, sid); if (found) apply(found.shape); }
+  });
+  statusText.value = changed ? `Applied text style "${entry.name}"` : 'Text style: select text objects';
+  return changed > 0;
+}
+export function redefineTextStyle(id) {
+  const text = firstText();
+  if (!text) return false;
+  textStyles.value = textStyles.peek().map((item) => (item.id === id ? { ...item, ...textStyleFrom(text) } : item));
+  return true;
+}
+export function removeTextStyle(id) { textStyles.value = textStyles.peek().filter((item) => item.id !== id); }
+
 export function removeGraphicStyle(id) { graphicStyles.value = graphicStyles.peek().filter((item) => item.id !== id); }
 export function renameGraphicStyle(id, name) { graphicStyles.value = graphicStyles.peek().map((item) => (item.id === id && name.trim() ? { ...item, name: name.trim() } : item)); }
 

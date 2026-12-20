@@ -121,3 +121,14 @@ test('pixel preview toggles aliased rendering', async ({ page }) => {
   await editor(page, 'window.vectorizeEditor.runCommand("pixel-preview"); return 1');
   await expect(page.locator('#editor-canvas')).not.toHaveClass(/view-pixel/);
 });
+
+test('text styles save and apply character and paragraph formatting', async ({ page }) => {
+  await open(page);
+  const a = await add(page, "model.createText({x:10,y:50},{content:'One',fontSize:30,fontWeight:700,letterSpacing:2,anchor:'middle',style:{fill:'#aa0000'}})");
+  const b = await add(page, "model.createText({x:10,y:150},{content:'Two',fontSize:12})");
+  const id = await editor(page, 'store.select([arg]); return store.addTextStyleFromSelection("Heading")', a);
+  expect(id).toBeTruthy();
+  await editor(page, 'store.select([arg]); return store.applyTextStyle(' + JSON.stringify(id) + ')', b);
+  const g = await editor(page, 'const s = store.doc.peek().layers[0].shapes.find((x) => x.id === arg); return { ...s.geometry, fill: s.style.fill }', b);
+  expect(g).toMatchObject({ fontSize: 30, fontWeight: 700, letterSpacing: 2, anchor: 'middle', fill: '#aa0000', text: 'Two' });
+});
