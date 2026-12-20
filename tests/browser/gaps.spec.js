@@ -113,3 +113,11 @@ test('CMYK document mode warns about out-of-gamut fills', async ({ page }) => {
   await page.mouse.move(710, 510); await page.waitForTimeout(300);
   await expect(page.locator('#fill-value')).not.toContainText('gamut');
 });
+
+test('pixel preview toggles aliased rendering', async ({ page }) => {
+  await open(page);
+  await editor(page, 'window.vectorizeEditor.runCommand("pixel-preview"); return 1');
+  await expect(page.locator('#editor-canvas')).toHaveClass(/view-pixel/);
+  await editor(page, 'window.vectorizeEditor.runCommand("pixel-preview"); return 1');
+  await expect(page.locator('#editor-canvas')).not.toHaveClass(/view-pixel/);
+});

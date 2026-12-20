@@ -645,3 +645,4 @@ textarea.canvas-text-editor { resize: both; min-width: 14ch; }
 kbd { font: 11px ui-monospace, monospace; padding: 1px 5px; border: 1px solid rgba(128,128,128,.5); border-radius: 4px; }
 
 .status-nav { background: none; border: 0; color: inherit; cursor: pointer; padding: 0 6px; font-size: 10px; }
+#editor-canvas.view-pixel g.scene, #editor-canvas.view-pixel g.scene * { shape-rendering: crispEdges; image-rendering: pixelated; text-rendering: optimizeSpeed; }
