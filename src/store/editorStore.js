@@ -2338,8 +2338,8 @@ function replaceOperandsWith(ids, result, label) {
 
 /**
  * Run a Pathfinder Boolean operation over the selected closed shapes.
- * Only Unite, Minus Front, Intersect and Exclude are enabled; unsupported
- * geometry is rejected with a status message instead of corrupting output.
+ * All nine Pathfinder operations are supported; unsupported geometry is
+ * rejected with a status message instead of corrupting output.
  */
 export function pathfinderOp(kind) {
   const spec = PATHFINDER_OPS[kind];

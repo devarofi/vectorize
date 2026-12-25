@@ -200,6 +200,8 @@ kbd { padding: 2px 5px; border: 1px solid #3b475b; border-radius: 4px; color: #c
 .icon-action-grid button:hover { color: #e2e8f0; background: #25334a; }
 .distribute-grid { grid-template-columns: repeat(3, 1fr); }
 .pathfinder-grid { grid-template-columns: repeat(4, 1fr); }
+.pathfinder-grid button { display: grid; place-items: center; padding: 0; }
+.pathfinder-icon { display: block; width: 16px; height: 16px; overflow: visible; }
 .quick-action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .quick-action-grid button { height: 27px; border: 1px solid #344158; border-radius: 5px; color: #aebbd0; background: #172235; font-size: 9px; }
 .layers-preview .layer-row { padding: 7px 0 0; }
